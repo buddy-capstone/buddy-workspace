@@ -83,6 +83,10 @@ API 포트 직접 접근은 GitHub 로그인으로 redirect되어 비공개임�
 공개 합성 데모: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg-3000.app.github.dev
 편집기: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg.github.dev
 웹 링크는 로그인 없이 누구나 열 수 있습니다. 편집기와 저장소 접근은 별도 권한이 필요합니다.
+재시작하면 GitHub가 공개 포트를 private으로 되돌리므로 Ports 탭의 3000을
+우클릭 → Port Visibility → Public으로 다시 선택합니다. API·DB 포트는 공개하지 않습니다.
+시작 스크립트는 서버를 독립 세션으로 실행하고 웹 프록시와 API health를 확인한 뒤
+준비 완료를 보고합니다. 제한 시간 안에 실행되지 않으면 로그 경로와 실패 상태를 표시합니다.
 사용 후 Stop하고 변경사항은 먼저 push합니다. 현재 중지 후 24시간 보존 설정이므로
 미전송 변경을 남겨두면 자동 삭제 시 잃을 수 있습니다.
 
