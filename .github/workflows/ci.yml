@@ -1,0 +1,62 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, chore/bootstrap]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint:web
+      - run: pnpm typecheck:web
+      - run: pnpm build:web
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+  api:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATA_MODE: synthetic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.12.17
+          python-version: '3.14'
+      - run: uv sync --project apps/api --locked
+      - run: uv run --project apps/api ruff check apps/api
+      - run: uv run --project apps/api pytest apps/api/tests -q
+      - run: uv build --project apps/api
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start local synthetic database
+        run: pnpm db:start > "$RUNNER_TEMP/supabase-start.log" 2>&1
+      - run: pnpm db:reset
+      - run: pnpm db:test --replay-seed
+      - name: Stop local stack
+        if: always()
+        run: pnpm db:stop

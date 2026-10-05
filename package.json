@@ -1,0 +1,26 @@
+{
+  "name": "buddy-workspace",
+  "private": true,
+  "packageManager": "pnpm@12.9.1",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev:web": "pnpm --dir apps/web dev",
+    "dev:api": "uv run --project apps/api uvicorn app.main:app --app-dir apps/api --reload --host 0.0.0.0 --port 8000",
+    "lint:web": "pnpm --dir apps/web lint",
+    "typecheck:web": "pnpm --dir apps/web exec next typegen && pnpm --dir apps/web exec tsc --noEmit",
+    "build:web": "pnpm --dir apps/web build",
+    "lint:api": "uv run --project apps/api ruff check apps/api",
+    "test:api": "uv run --project apps/api pytest apps/api/tests -q",
+    "build:api": "uv build --project apps/api",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset --local",
+    "db:test": "node scripts/db-test.mjs"
+  },
+  "devDependencies": {
+    "supabase": "2.119.0"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "BUDDY synthetic development",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": { "version": "24.21.0" },
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.14" },
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+  },
+  "forwardPorts": [3000, 8000, 54321, 54323],
+  "portsAttributes": {
+    "3000": { "label": "BUDDY Web", "onAutoForward": "notify" },
+    "8000": { "label": "BUDDY API", "onAutoForward": "notify" },
+    "54321": { "label": "Local Supabase API", "onAutoForward": "silent" },
+    "54323": { "label": "Local Supabase Studio", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "mounts": [
+    "source=buddy-${devcontainerId}-node-modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
+    "source=buddy-${devcontainerId}-web-node-modules,target=${containerWorkspaceFolder}/apps/web/node_modules,type=volume",
+    "source=buddy-${devcontainerId}-api-venv,target=${containerWorkspaceFolder}/apps/api/.venv,type=volume",
+    "source=buddy-${devcontainerId}-next,target=${containerWorkspaceFolder}/apps/web/.next,type=volume"
+  ],
+  "remoteEnv": { "PATH": "${containerEnv:PATH}:/home/vscode/.local/bin" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"],
+      "settings": { "python.defaultInterpreterPath": "${workspaceFolder}/apps/api/.venv/bin/python" }
+    }
+  },
+  "remoteUser": "vscode"
+}
