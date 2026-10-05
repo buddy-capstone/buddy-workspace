@@ -1,0 +1,34 @@
+name: 오류 보고
+description: 합성자료로 재현 가능한 오류를 기록합니다.
+title: "[BUG] "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 순서와 실제 결과
+      description: 실행 명령, 브랜치/커밋, 오류 메시지를 적습니다. 환경파일 내용이나 인증 헤더는 제외합니다.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 결과
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 발생 환경
+      options:
+        - Windows 로컬
+        - Local Dev Container
+        - Codespaces
+        - Preview
+        - GitHub Actions
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 검증 결과
+      description: doctor 결과나 최소 로그를 적습니다. 실제 학생자료와 secret은 첨부하지 않습니다.

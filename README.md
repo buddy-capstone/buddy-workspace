@@ -22,18 +22,17 @@ Docker는 이 저장소가 자동 설치하지 않습니다.
 ```powershell
 git clone https://github.com/buddy-capstone/buddy-workspace.git
 cd buddy-workspace
-# bootstrap이 아직 main에 merge되지 않은 동안:
-git switch chore/bootstrap
+git switch main
 git switch -c feat/your-name-your-task
 npm.cmd install --global pnpm@12.9.1
 python -m pip install --user uv==0.12.17
-pnpm.cmd install --frozen-lockfile
-uv sync --project apps/api --locked
-Copy-Item apps/web/.env.example apps/web/.env.local
-Copy-Item apps/api/.env.example apps/api/.env
+pnpm.cmd env:setup
+pnpm.cmd env:doctor
 ```
 
-환경 파일이 이미 있다면 복사 명령을 생략하고 필요한 항목만 직접 반영합니다.
+`env:setup`은 고정 의존성을 설치하고 없는 환경파일만 예제에서 생성합니다.
+기존 환경파일은 보존하며 Docker 설치나 DB reset은 하지 않습니다.
+설치 없이 환경파일만 준비하려면 `pnpm.cmd env:init`을 사용합니다.
 Linux/컨테이너에서는 `pnpm.cmd` 대신 `pnpm`, `Copy-Item` 대신 `cp`를 씁니다.
 실행 정책을 변경하지 않아도 Windows에서는 `pnpm.cmd`로 실행할 수 있습니다.
 
@@ -54,6 +53,8 @@ Invoke-RestMethod http://localhost:8000/health
 
 정상 결과는 `status: ok`입니다. API는 DB가 없어도 실행할 수 있습니다.
 `uv run --project apps/api api`도 API 패키지 진입점으로 사용할 수 있습니다.
+세 서비스를 켠 뒤 `pnpm.cmd env:doctor --live`로 웹/API/Studio를 함께 확인할 수 있습니다.
+VS Code의 Terminal → Run Task에서도 BUDDY 설치·진단·앱 실행 작업을 선택할 수 있습니다.
 
 ## 환경변수
 
@@ -119,7 +120,7 @@ pytest에서 기존 Starlette/HTTPX 의존성의 deprecation 경고가 발생할
 ## Dev Container · Codespaces
 
 VS Code에서 **Dev Containers: Reopen in Container**를 실행합니다.
-Codespaces는 이 브랜치에서 생성하면 같은 `.devcontainer/devcontainer.json`을 사용합니다.
+Codespaces는 최신 main 또는 본인 기능 브랜치에서 생성하면 같은 `.devcontainer/devcontainer.json`을 사용합니다.
 초기 설치 후 위의 실행·검증 명령을 동일하게 실행합니다. DB는 별도로 시작합니다.
 컨테이너의 node_modules, API .venv, Next build 캐시는 전용 Docker 볼륨에
 저장하므로 Windows의 기존 의존성과 섞이지 않습니다.
@@ -136,12 +137,13 @@ Dev Container Feature의 버전과 digest는 `devcontainer-lock.json`으로 기�
 
 각자 clone 또는 Codespace를 사용하고 `feat/<이름>-<작업>` 브랜치에서 작업합니다.
 main을 직접 수정하지 않습니다. 작은 PR을 올리고 web/api/database CI 통과 후 merge합니다.
-현재 단독 개발자는 `aksen1351`입니다. 혼자 개발하는 동안 필수 리뷰 승인은 설정하지 않고,
+현재 개인 환경을 검증한 개발자는 전지민(`aksen1351`)입니다. 혼자 작업하는 동안 필수 리뷰 승인은 설정하지 않고,
 PR 변경 내용을 직접 확인합니다. GitHub에서는 작성자가 자신의 PR을 승인할 수 없습니다.
 팀원이 합류하면 다른 팀원 1명의 리뷰 승인을 필수로 전환합니다.
 
-- CODEOWNERS는 현재 `@aksen1351`로 지정했습니다. 저장소 write 권한을 확인하고,
-  팀원 합류 후 경로별 주석 TODO를 실제 계정 또는 팀으로 교체합니다.
+- CODEOWNERS 기본 담당자는 `@aksen1351`, 프런트는 Write 권한을 확인한 `@slavehyeon`입니다.
+  서버 담당은 Write 권한을 확인한 `@b0h3m3`이며 DB·공유 계약·환경 설정은 서버/AI가 함께 검토합니다.
+  자동 리뷰 요청과 강제 여부는 요금제 기능에 따라 달라지므로 현재는 리뷰어를 수동 지정합니다.
 - GitHub 설정에서 main 직접 push 금지와 CI(`web`, `api`, `database`) 필수를 설정합니다.
   단독 개발 중에는 필수 승인 및 code owner 승인 요구를 끄고, 팀원 합류 후 리뷰 1명으로 전환합니다.
   저장소 파일만으로 보호 규칙이 활성화되지는 않습니다.
@@ -151,6 +153,8 @@ PR 변경 내용을 직접 확인합니다. GitHub에서는 작성자가 자신�
   Next.js preset과 pnpm을 사용하고 Preview 환경변수에 합성 개발 API 주소를 지정합니다.
   API는 별도 호스팅이 필요하며 Preview에서 localhost:8000은 외부 API 주소가 아닙니다.
 - 실제 계정 연결, OAuth, Preview 배포는 아직 수행하지 않았습니다.
+  Vercel Hobby는 비공개 저장소의 팀 협업을 지원하지 않으므로,
+  계정·비용 선택 전에 [Preview 준비안](docs/preview-plan.md)을 확인합니다.
 
 CI는 PR 및 main/bootstrap push에서 고정 설치·웹 검증·API 검증과
 Docker 기반 로컬 DB 시작·reset·`db:test`를 실행합니다. DB 변경 PR은 검증 결과를 제출합니다.
@@ -160,3 +164,6 @@ bootstrap 변경은 사용자 검토 후 `chore/bootstrap`에서 commit/push하�
 
 개발자료 원칙: [합성자료 정책](docs/security/synthetic-data.md)
 최종 검증 기록: [bootstrap 검증](docs/bootstrap-validation.md)
+팀 역할·온보딩·리뷰 규칙: [팀 협업 운영](docs/team-workflow.md)
+사용자와 Codex의 다음 단계: [단계별 진행표](docs/user-actions.md)
+진행 상황: [비공개 BUDDY 개발 보드](https://github.com/orgs/buddy-capstone/projects/1)

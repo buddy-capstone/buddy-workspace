@@ -1,0 +1,46 @@
+name: 개발 작업
+description: 한 PR로 끝낼 작업과 검증 조건을 정의합니다.
+title: "[TASK] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목표와 사용자 관점의 결과
+      description: 현재 상태와 작업 후 달라질 동작을 적습니다. 개인정보나 secret은 첨부하지 않습니다.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 주 담당 영역
+      options:
+        - Web
+        - API
+        - DB / AI
+        - 개발환경 / 문서
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 변경 범위와 의존 작업
+      description: 파일 경로, 관련 Issue, 합의할 API/스키마를 적습니다. 팀원 작업과 겹치는 공유 파일을 표시합니다.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건과 검증
+      description: 관찰 가능한 결과, 허용/차단 사례, 실행 명령 또는 Preview 확인 방법을 적습니다.
+      value: |
+        - [ ] 변경 목적을 만족하는 동작 확인
+        - [ ] 관련 lint / typecheck / build / test 통과
+        - [ ] 합성자료만 사용하고 secret 미포함
+        - [ ] API / DB 변경 문서와 migration 반영 (해당 시)
+    validations:
+      required: true
+  - type: textarea
+    id: owner
+    attributes:
+      label: 담당자와 리뷰어
+      description: 확인된 GitHub 계정만 적습니다. 미정이면 미정으로 남깁니다.
