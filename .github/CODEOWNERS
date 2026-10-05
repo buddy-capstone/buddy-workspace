@@ -2,8 +2,8 @@
 # CODEOWNERS는 리뷰 제안이며 main 보호 규칙이나 수정 권한을 대신하지 않습니다.
 * @aksen1351
 
-# 사용자 확인된 담당자. 두 팀원 Write 권한 수락 확인 후 아래 경로를 활성화합니다.
-# /apps/web/ @slavehyeon
+# 노예현의 Write 권한 수락 확인 완료. 송준혁은 사용자 요청으로 초대를 보류합니다.
+/apps/web/ @slavehyeon
 # /apps/api/ @b0h3m3
 # /supabase/ @b0h3m3 @aksen1351
 # /.github/ @b0h3m3 @aksen1351
