@@ -74,11 +74,17 @@ SSH 접근을 위해 웹·API·DB 포트를 Public으로 변경할 필요는 없
 실제 Codespace 내부 웹 프록시의 health와 업무 설정 미리보기는 모두 HTTP 200이며
 합성자료 표시·누락 서류 응답을 검증했습니다. 초기 자동 시작 후 웹이 실행되지 않아
 시작 스크립트를 재실행했습니다. 시작 전 연결 검사에는 대기 시간 제한을 추가했습니다.
-3000·8000·54321·54323은 모두 private입니다. 외부 브라우저의 화면 확인은 별도로 합니다.
+최초에는 3000·8000·54321·54323을 모두 private으로 유지했고 사용자가 브라우저 화면과
+API 응답이 정상이라고 확인했습니다. 이후 사용자가 합성 웹 데모 공개를 명시적으로
+승인해 3000만 public으로 변경했습니다. 8000·54321·54323은 private입니다.
+인증 없는 HTTPS 요청으로 웹·health·업무 설정 응답 200을 검증했고,
+API 포트 직접 접근은 GitHub 로그인으로 redirect되어 비공개임을 확인했습니다.
 
-본인 미리보기: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg-3000.app.github.dev
+공개 합성 데모: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg-3000.app.github.dev
 편집기: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg.github.dev
-이 링크를 보내는 것만으로 팀원의 접근을 허용하지는 않습니다.
+웹 링크는 로그인 없이 누구나 열 수 있습니다. 편집기와 저장소 접근은 별도 권한이 필요합니다.
+사용 후 Stop하고 변경사항은 먼저 push합니다. 현재 중지 후 24시간 보존 설정이므로
+미전송 변경을 남겨두면 자동 삭제 시 잃을 수 있습니다.
 
 1. 본인 GitHub Billing에서 무료 Codespaces 잔여량과 추가 과금 제한을 확인합니다.
 2. 저장소 Code → Codespaces에서 검증된 브랜치를 선택하고 2코어 환경을 만듭니다.
