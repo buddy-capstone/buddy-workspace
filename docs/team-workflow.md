@@ -1,5 +1,8 @@
 # BUDDY 개인 환경과 3인 협업 운영
 
+> 팀원 모두 VS Code Codex를 사용합니다. [상세 개발/Codex 설명서](guides/development-and-codex.md)와 루트 [AGENTS.md](../AGENTS.md)가 공통 작업 기준입니다.
+> 최초 PC 준비는 [상세 설치 설명서](guides/team-pc-setup.md), 실제 기능 설계는 [단계별 서비스 설명서](guides/service-development.md)를 확인합니다.
+
 기준일: 2026-10-05. 사용자 확인을 받은 역할·계정만 기록합니다.
 원본 기준서와 3인 구축 가이드는 요구사항 참고자료이며, 구현·배포 완료의 증거가 아닙니다.
 

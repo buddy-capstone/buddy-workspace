@@ -1,7 +1,18 @@
 # BUDDY · User-Controlled AI Administrative Workspace
 
 대학 장학금 지급 준비 업무를 대표 적용 분야로 하는 웹 중심 캡스톤 MVP입니다.
-이 bootstrap은 개발환경만 구성합니다. 실제 학생자료, 실제 지급, 외부 AI 연동은 없습니다.
+현재 개발환경과 웹·API 합성 업무 미리보기가 연결돼 있습니다. 실제 학생자료, 실제 지급, 외부 AI 연동은 없습니다.
+
+## 상세 설명서 · 여기부터 읽기
+
+팀원 모두 VS Code Codex로 개발합니다. [전체 설명서 목차](docs/guides/README.md)에서 현재 상태와 읽는 순서를 확인합니다.
+
+1. [팀원 PC 설치·실행 검증](docs/guides/team-pc-setup.md): Windows 최초 설치부터 Codex·웹/API/DB·첫 PR까지
+2. [무료 Preview 및 Vercel](docs/guides/preview-and-vercel.md): 현재 공유 URL, 무료 운영, 보류 사유와 향후 배포 절차
+3. [실제 서비스 기능 개발](docs/guides/service-development.md): 로그인·인가·DB·AI·규칙·승인·평가의 단계별 설계
+4. [개발 위치·실행·연결·Codex](docs/guides/development-and-codex.md): 매일 무엇을 켜는지, Git 반영과 인수인계
+
+루트 [AGENTS.md](AGENTS.md)에 Codex 공통 작업 지침을 기록합니다. 개인 인증·사용 한도·대화 이력은 각자 관리합니다.
 
 ## 구성과 버전
 
@@ -9,7 +20,7 @@
 - `apps/api`: FastAPI / Python 3.14 / uv 0.12.17
 - 루트 pnpm workspace: pnpm 12.9.1 / Node 24.21.0
 - `supabase`: CLI 2.119.0 / migration / 합성 seed
-- `packages/contracts`: 향후 공유 API 계약 위치
+- `packages/contracts`: 합성 WorkProfile 공유 타입 계약
 - `tests/fixtures/synthetic`: 합성 fixture
 - `.devcontainer`, `.github`: 개발환경 / CI / PR 규칙
 
@@ -62,9 +73,9 @@ VS Code의 Terminal → Run Task에서도 BUDDY 설치·진단·앱 실행 작�
 
 | 위치 | 항목 | 동작 |
 |---|---|---|
-| `apps/web/.env.local` | `NEXT_PUBLIC_API_BASE_URL` | 향후 웹 API 클라이언트용; 현재 기본 페이지는 사용하지 않음 |
+| `apps/web/.env.local` | `API_INTERNAL_BASE_URL` | Next 서버 전용 FastAPI 주소; 브라우저는 같은 origin의 `/api/backend` 사용 |
 | `apps/api/.env` | `APP_ENV`, `DATA_MODE`, `API_CORS_ORIGINS` | Settings에서 로딩; synthetic 이외의 데이터 모드는 거부 |
-| `apps/api/.env` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 향후 DB 연동 예약 항목; 현재 API는 DB에 연결하지 않음 |
+| `apps/api/.env` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 향후 DB 연동 예약 항목; 현재 Settings/서비스에서 DB 연결에 사용하지 않음 |
 
 CORS는 JSON 배열을 사용합니다. 서버 키는 `NEXT_PUBLIC_*`에 넣지 않습니다.
 모든 실제 환경 파일은 Git에서 제외하며 `.env.example`만 추적 가능합니다.
@@ -111,6 +122,8 @@ pnpm.cmd build:api
 웹 typecheck는 먼저 Next route 타입을 생성하므로 새 clone에서도 실행 가능합니다.
 웹 build는 기존 Google Fonts 설정 때문에 네트워크 접근이 필요합니다.
 API 테스트는 health, 허용·거부 CORS, 합성자료 모드 제한을 확인합니다.
+추가로 합성 WorkProfile 입력·응답을 검사합니다. `pnpm.cmd build:web` 후 `pnpm.cmd test:connected`는
+실제 웹 프록시 → API 성공·입력 거부·API 중단을 검사합니다. 3107/8107 테스트 포트가 비어 있어야 합니다.
 pytest에서 기존 Starlette/HTTPX 의존성의 deprecation 경고가 발생할 수 있습니다.
 
 루트 `pnpm-lock.yaml`과 `apps/api/uv.lock`이 설치 기준입니다.
@@ -121,7 +134,7 @@ pytest에서 기존 Starlette/HTTPX 의존성의 deprecation 경고가 발생할
 
 VS Code에서 **Dev Containers: Reopen in Container**를 실행합니다.
 Codespaces는 최신 main 또는 본인 기능 브랜치에서 생성하면 같은 `.devcontainer/devcontainer.json`을 사용합니다.
-초기 설치 후 위의 실행·검증 명령을 동일하게 실행합니다. DB는 별도로 시작합니다.
+초기 설치 후 로컬 컨테이너는 위의 실행·검증 명령을 사용합니다. Codespaces는 시작 시 웹·API를 자동 실행합니다. DB는 별도로 시작합니다.
 컨테이너의 node_modules, API .venv, Next build 캐시는 전용 Docker 볼륨에
 저장하므로 Windows의 기존 의존성과 섞이지 않습니다.
 컨테이너 내부 전체 검증 명령은 `bash .devcontainer/verify.sh`입니다.
@@ -129,38 +142,35 @@ Codespaces는 최신 main 또는 본인 기능 브랜치에서 생성하면 같�
 이 내부 로컬 합성 DB를 reset한 뒤 검증하고 중지합니다. Windows DB에는 영향을 주지 않습니다.
 Dev Container Feature의 버전과 digest는 `devcontainer-lock.json`으로 기록합니다.
 첫 생성은 Python 소스 빌드와 이미지 다운로드로 시간이 걸릴 수 있습니다.
-포트 3000 / 8000 / 54321 / 54323을 전달하며 공유 포트는 private로 유지합니다.
-웹에서 다른 호스트의 API를 연결할 때에는 API의 CORS에 실제 웹 origin을 등록해야 합니다.
-현재 웹 페이지는 API 연결 기능을 아직 구현하지 않았습니다.
+포트 3000 / 8000 / 54321 / 54323을 전달합니다. 현재 승인된 합성 Codespace의 웹 3000만 공개하며 API/DB는 private입니다.
+웹은 Next 서버의 고정 프록시로 FastAPI를 호출합니다. 브라우저 직접 다른 origin 호출을 추가할 때만 해당 CORS 정책을 별도 검토합니다.
+실제 연결·공유·재시작 절차는 [연결 기록](docs/connected-development.md)과 [상세 운영 설명서](docs/guides/development-and-codex.md)를 따릅니다.
 
 ## 3인 협업 · GitHub · Preview
 
 각자 clone 또는 Codespace를 사용하고 `feat/<이름>-<작업>` 브랜치에서 작업합니다.
 main을 직접 수정하지 않습니다. 작은 PR을 올리고 web/api/database CI 통과 후 merge합니다.
-현재 개인 환경을 검증한 개발자는 전지민(`aksen1351`)입니다. 혼자 작업하는 동안 필수 리뷰 승인은 설정하지 않고,
-PR 변경 내용을 직접 확인합니다. GitHub에서는 작성자가 자신의 PR을 승인할 수 없습니다.
-팀원이 합류하면 다른 팀원 1명의 리뷰 승인을 필수로 전환합니다.
+현재 개인 환경을 검증한 개발자는 전지민(`aksen1351`)이며 두 팀원은 저장소 참여를 완료했습니다.
+두 팀원의 PC는 각자 검증해야 합니다. 팀 기능 PR은 다른 영역 담당자 1명이 리뷰합니다.
+GitHub에서는 작성자가 자신의 PR을 승인할 수 없고, 현재 무료 private 저장소에서는 리뷰 규칙을 수동 운영합니다.
 
 - CODEOWNERS 기본 담당자는 `@aksen1351`, 프런트는 Write 권한을 확인한 `@slavehyeon`입니다.
   서버 담당은 Write 권한을 확인한 `@b0h3m3`이며 DB·공유 계약·환경 설정은 서버/AI가 함께 검토합니다.
   자동 리뷰 요청과 강제 여부는 요금제 기능에 따라 달라지므로 현재는 리뷰어를 수동 지정합니다.
-- GitHub 설정에서 main 직접 push 금지와 CI(`web`, `api`, `database`) 필수를 설정합니다.
-  단독 개발 중에는 필수 승인 및 code owner 승인 요구를 끄고, 팀원 합류 후 리뷰 1명으로 전환합니다.
+- 팀 규칙은 main 직접 push 금지, CI(`web`, `api`, `database`) 성공, 다른 영역 리뷰입니다.
   저장소 파일만으로 보호 규칙이 활성화되지는 않습니다.
   현재 비공개 저장소의 요금제에서는 보호 규칙 API가 403을 반환하므로 적용하지 못했습니다.
   지금은 PR의 세 CI 결과를 확인한 뒤 merge하고, 요금제 또는 공개 범위 변경은 별도로 결정합니다.
-- Vercel에서 GitHub 저장소를 연결하고 Root Directory를 `apps/web`로 설정합니다.
-  Next.js preset과 pnpm을 사용하고 Preview 환경변수에 합성 개발 API 주소를 지정합니다.
-  API는 별도 호스팅이 필요하며 Preview에서 localhost:8000은 외부 API 주소가 아닙니다.
-- 실제 계정 연결, OAuth, Preview 배포는 아직 수행하지 않았습니다.
-  Vercel Hobby는 비공개 저장소의 팀 협업을 지원하지 않으므로,
-  계정·비용 선택 전에 [Preview 준비안](docs/preview-plan.md)을 확인합니다.
+- Codespaces 합성 웹 공유와 웹/API 응답은 검증됐습니다. 사용 후 Stop하며 현재 중지 후 24시간 보존 설정이므로 먼저 push합니다.
+- Vercel 자동 Preview는 무료 방침으로 보류했습니다. 향후 조건이 충족되면 Root Directory `apps/web`,
+  서버 env `API_INTERNAL_BASE_URL`과 별도 배포 API를 사용합니다. localhost:8000은 배포 API 주소가 아닙니다.
+  [상세 Vercel 설명서](docs/guides/preview-and-vercel.md)를 먼저 확인합니다.
 
 CI는 PR 및 main/bootstrap push에서 고정 설치·웹 검증·API 검증과
 Docker 기반 로컬 DB 시작·reset·`db:test`를 실행합니다. DB 변경 PR은 검증 결과를 제출합니다.
 
 작업 종료 전 `git status`, `git diff --check`와 변경 내용을 확인하고 합성자료 여부를 검토합니다.
-bootstrap 변경은 사용자 검토 후 `chore/bootstrap`에서 commit/push하고 PR로 반영합니다.
+bootstrap은 main에 병합됐습니다. 새 작업은 최신 main 기준 기능 브랜치에서 commit/push하고 PR로 반영합니다.
 
 개발자료 원칙: [합성자료 정책](docs/security/synthetic-data.md)
 최종 검증 기록: [bootstrap 검증](docs/bootstrap-validation.md)
