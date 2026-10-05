@@ -21,6 +21,13 @@ jobs:
           node-version: 24.21.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check onboarding scripts
+        run: |
+          node --check scripts/env-init.mjs
+          node --check scripts/setup.mjs
+          node --check scripts/doctor.mjs
+          pnpm env:init
+          pnpm env:init
       - run: pnpm lint:web
       - run: pnpm typecheck:web
       - run: pnpm build:web

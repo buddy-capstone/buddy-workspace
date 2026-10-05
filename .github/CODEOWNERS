@@ -1,9 +1,12 @@
-# 현재 단독 개발 담당자. 저장소 write 권한이 있어야 owner로 인식됩니다.
+# 전지민: AI·규칙·평가 및 현재 저장소 관리 담당자.
+# CODEOWNERS는 리뷰 제안이며 main 보호 규칙이나 수정 권한을 대신하지 않습니다.
 * @aksen1351
 
-# TODO: 팀원 합류 후 경로별 실제 계정 또는 write 권한이 있는 팀을 등록합니다.
-# 아래 주석은 예시이며 자동 리뷰 요청을 발생시키지 않습니다.
-# /apps/web/ @WEB_USERNAME_TODO
-# /apps/api/ @API_USERNAME_TODO
-# /supabase/ @DB_USERNAME_TODO
-# /.github/ @MAINTAINER_USERNAME_TODO
+# 사용자 확인된 담당자. 두 팀원 Write 권한 수락 확인 후 아래 경로를 활성화합니다.
+# /apps/web/ @slavehyeon
+# /apps/api/ @b0h3m3
+# /supabase/ @b0h3m3 @aksen1351
+# /.github/ @b0h3m3 @aksen1351
+# 공유 계약은 서버·AI 담당이 함께 검토합니다.
+/packages/contracts/ @aksen1351
+/tests/fixtures/synthetic/ @aksen1351
