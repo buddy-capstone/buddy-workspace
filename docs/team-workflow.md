@@ -77,6 +77,8 @@ DB는 각자 로컬 합성 DB를 사용합니다. DB 변경은 timestamp migrati
 ## 보드와 첫 작업 묶음
 
 Project 보드 상태는 Backlog → Ready → In Progress → Review → Done입니다.
+[실제 비공개 보드](https://github.com/orgs/buddy-capstone/projects/1)의 `개발 보드` 뷰를 사용합니다.
+저장소 Write와 Project의 편집 권한은 별도이므로 팀원 접근·편집 여부도 참여 때 확인합니다.
 Issue 없는 임의 대형 작업과 근거 없는 완료율을 피합니다. 아래는 기능 구현을 시작할 때의 제안이며 이번 환경 준비에서 구현하지 않습니다.
 
 | 순서 | 작은 작업 | 주 담당 | 시작 조건 / 완료 조건 |

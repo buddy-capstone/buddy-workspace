@@ -50,9 +50,11 @@ Codex가 준비한 [팀 온보딩](team-workflow.md)을 전달합니다.
 유료 구매, 조직 플랜 변경, 저장소 공개, 공개 포트 전환은 사용자 선택 없이는 수행하지 않습니다.
 private 3인 협업에 Vercel Hobby가 맞지 않으므로 무료 자동 Preview 완료를 약속하지 않습니다.
 
-작업 보드 이름과 상태, 첫 작업 묶음은 준비됐습니다. 현재 Git 인증은 Projects 권한이 없어
-API가 INSUFFICIENT_SCOPES를 반환했습니다. 추가 인증 후 자동으로 비공개 보드를 설정하거나,
-GitHub 브라우저에서 직접 생성할 수 있습니다. 외부 보드는 아직 생성하지 않았습니다.
+현재 Git 인증은 Projects 권한이 없어 API가 INSUFFICIENT_SCOPES를 반환했지만,
+사용자가 GitHub CLI의 Projects 추가 인증을 완료했습니다. aksen1351 계정과 조직 관리자 권한을 확인했고,
+비공개 [BUDDY 개발 보드](https://github.com/orgs/buddy-capstone/projects/1)를 생성했습니다.
+상태 5개와 `개발 보드` Board 뷰, 준비 작업 draft 카드 6개를 설정했습니다.
+개인 기기 완료와 다른 팀원 기기 미검증, 보류 초대를 분리합니다. 카드에는 secret이 없습니다.
 [Projects API의 인증 요구](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects).
 
 ## 5단계: 작은 연습 PR로 협업 검증
@@ -73,6 +75,7 @@ Codex가 준비한 계약·권한·화면·평가 작업 순서는 team-workflow
 
 ## 사용자가 지금 해야 하는 한 가지
 
-비용 선택은 무료 우선으로 완료했습니다. 다음은 무료 작업 보드용 Projects 추가 인증 여부입니다.
-진행하면 본인 계정의 브라우저 인증 한 단계만 요청하고, 보드 구성은 Codex가 처리합니다.
+비용 선택과 Projects 인증은 완료됐습니다. 보드의 `개발 보드` 뷰를 열어 표시를 확인합니다.
+팀원의 기기 결과와 연습 PR은 준비되는 대로 전달합니다. 실시간 URL이 필요할 때만
+본인 Codespaces 무료 잔여량과 예산 확인을 다음 로그인 단계로 요청합니다.
 팀원 개인 기기 검증은 병렬로 진행하며, 송준혁 초대는 사용자가 준비됐다고 알릴 때까지 보류합니다.

@@ -165,3 +165,4 @@ bootstrap 변경은 사용자 검토 후 `chore/bootstrap`에서 commit/push하�
 최종 검증 기록: [bootstrap 검증](docs/bootstrap-validation.md)
 팀 역할·온보딩·리뷰 규칙: [팀 협업 운영](docs/team-workflow.md)
 사용자와 Codex의 다음 단계: [단계별 진행표](docs/user-actions.md)
+진행 상황: [비공개 BUDDY 개발 보드](https://github.com/orgs/buddy-capstone/projects/1)
