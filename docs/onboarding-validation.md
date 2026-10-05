@@ -23,4 +23,5 @@ Linux bind mount는 Git의 dubious ownership 오류를 유발하여 컨테이너
 추가 확인은 해당 변경 PR의 현재 commit에서 web/api/database CI를 확인합니다.
 다른 두 팀원의 PC, 실제 Codespaces, Vercel/OAuth와 외부 API 배포는 이 로컬 검증 결과에 포함하지 않습니다.
 사용자가 초대한 slavehyeon의 Write 권한 수락을 조회로 확인했습니다.
-b0h3m3는 사용자 요청으로 초대를 보류하며 추가 초대는 보내지 않았습니다.
+이후 사용자의 송준혁 참여 완료 안내에 따라 b0h3m3의 Write 및 조직 참여도 확인했습니다.
+Codex는 추가 초대를 보내지 않았습니다. 두 팀원의 기기 실행은 아직 미검증입니다.
