@@ -2,7 +2,7 @@
 
 작업 브랜치: `chore/bootstrap`. 아래는 commit/push 전 로컬 검증 기록입니다.
 사용자 승인에 따라 이 브랜치를 commit/push하고 `main` 대상 PR을 생성합니다.
-merge와 원격 서비스 설정은 별도 승인 범위입니다.
+이후 사용자 승인으로 세 CI 통과 확인 후 merge까지 진행하는 범위로 확장했습니다.
 
 ## 성공
 
@@ -64,9 +64,20 @@ merge와 원격 서비스 설정은 별도 승인 범위입니다.
 ## 미검증 및 팀 설정
 
 - 실제 GitHub Codespaces에서의 재현 (로컬 Dev Container 검증과 구분)
-- GitHub Actions 원격 실행, main 보호 규칙
-- CODEOWNERS의 `@aksen1351` 저장소 write 권한 및 자동 리뷰 동작 (로컬 계정 등록 완료)
+- GitHub Actions: 초기 bootstrap 커밋의 PR/push 실행 모두 web/api/database 성공.
+  이후 커밋도 merge 직전에 현재 SHA의 CI를 확인합니다.
+- main 보호 규칙: 비공개 저장소 요금제 제한으로 GitHub API 403. 유료 전환이나 공개 전환은 수행하지 않음
+- CODEOWNERS 자동 리뷰: `@aksen1351`의 admin/write 권한 확인. 단독 작성자의 자기 리뷰 승인은 불가
 - Vercel OAuth 및 Preview 배포, 외부 API 호스팅 연결
+
+## 개인 개발환경 마무리
+
+- VS Code Dev Containers 설치 확인; Ruff, ESLint, Tailwind 확장 설치 완료.
+- `apps/api/.env`, `apps/web/.env.local`을 예제에서 생성; secret은 비워 두고 Git ignore 확인.
+- 개인 API 환경파일 적용 후 pytest 4개 재통과.
+- 로컬 Supabase 서비스 healthy 확인. 애플리케이션의 실제 Supabase 연동 구현은 기능 개발 범위.
+- bootstrap PR: https://github.com/buddy-capstone/buddy-workspace/pull/1
+- Codespaces와 외부 Preview 호스팅은 로컬 개발 시작의 필수 조건이 아니며 실제 클라우드 검증은 별도.
 
 Docker Desktop과 WSL은 사용자가 준비했습니다. 로컬 DB는 실행 중이며
 http://localhost:54323 에서 Studio를 확인할 수 있습니다.

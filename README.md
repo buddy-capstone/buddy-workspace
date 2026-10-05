@@ -145,6 +145,8 @@ PR 변경 내용을 직접 확인합니다. GitHub에서는 작성자가 자신�
 - GitHub 설정에서 main 직접 push 금지와 CI(`web`, `api`, `database`) 필수를 설정합니다.
   단독 개발 중에는 필수 승인 및 code owner 승인 요구를 끄고, 팀원 합류 후 리뷰 1명으로 전환합니다.
   저장소 파일만으로 보호 규칙이 활성화되지는 않습니다.
+  현재 비공개 저장소의 요금제에서는 보호 규칙 API가 403을 반환하므로 적용하지 못했습니다.
+  지금은 PR의 세 CI 결과를 확인한 뒤 merge하고, 요금제 또는 공개 범위 변경은 별도로 결정합니다.
 - Vercel에서 GitHub 저장소를 연결하고 Root Directory를 `apps/web`로 설정합니다.
   Next.js preset과 pnpm을 사용하고 Preview 환경변수에 합성 개발 API 주소를 지정합니다.
   API는 별도 호스팅이 필요하며 Preview에서 localhost:8000은 외부 API 주소가 아닙니다.
@@ -154,7 +156,7 @@ CI는 PR 및 main/bootstrap push에서 고정 설치·웹 검증·API 검증과
 Docker 기반 로컬 DB 시작·reset·`db:test`를 실행합니다. DB 변경 PR은 검증 결과를 제출합니다.
 
 작업 종료 전 `git status`, `git diff --check`와 변경 내용을 확인하고 합성자료 여부를 검토합니다.
-현재 bootstrap 작업은 사용자 검토 전 commit/push하지 않습니다.
+bootstrap 변경은 사용자 검토 후 `chore/bootstrap`에서 commit/push하고 PR로 반영합니다.
 
 개발자료 원칙: [합성자료 정책](docs/security/synthetic-data.md)
 최종 검증 기록: [bootstrap 검증](docs/bootstrap-validation.md)
