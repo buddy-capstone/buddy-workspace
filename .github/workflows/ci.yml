@@ -20,6 +20,10 @@ jobs:
         with:
           node-version: 24.21.0
           cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.12.17
+          python-version: '3.14'
       - run: pnpm install --frozen-lockfile
       - name: Check onboarding scripts
         run: |
@@ -31,8 +35,9 @@ jobs:
       - run: pnpm lint:web
       - run: pnpm typecheck:web
       - run: pnpm build:web
-        env:
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+      - run: uv sync --project apps/api --locked
+      - name: Test web and API together
+        run: pnpm test:connected
   api:
     runs-on: ubuntu-latest
     env:

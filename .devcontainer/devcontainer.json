@@ -15,6 +15,7 @@
     "54323": { "label": "Local Supabase Studio", "onAutoForward": "silent" }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start-codespaces.sh",
   "mounts": [
     "source=buddy-${devcontainerId}-node-modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
     "source=buddy-${devcontainerId}-web-node-modules,target=${containerWorkspaceFolder}/apps/web/node_modules,type=volume",
