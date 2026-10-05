@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@buddy/contracts": ["../../packages/contracts/work-profile.ts"]
     }
   },
   "include": [
