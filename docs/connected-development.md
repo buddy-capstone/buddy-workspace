@@ -56,6 +56,30 @@ CI에서도 실제 웹 → 프록시 → API 요청과 잘못된 입력, API 중
 
 ## Codespaces: 생성과 공유는 별도 단계
 
+Dev Container에는 GitHub CLI 원격 검증에 필요한 SSH 서버 feature도 포함합니다.
+이 feature 추가 전에 생성한 Codespace에서 `gh codespace ssh`가 SSH 서버 미설치 오류를
+반환하면, 해당 Codespace 터미널에서 다음을 한 번 실행합니다. 새로 생성하거나
+컨테이너를 rebuild한 환경은 별도 수동 설치가 필요하지 않습니다.
+
+```sh
+sudo apt-get update && sudo apt-get install -y openssh-server
+```
+
+SSH 접근을 위해 웹·API·DB 포트를 Public으로 변경할 필요는 없습니다.
+
+2026-10-06 검증: 조직의 Codespaces access에 본인 `aksen1351`을 추가한 뒤
+개인 과금 주체의 2코어 `buddy-synthetic-demo-q7676rvjqv9gf9rrg`를 생성했습니다.
+사용자가 개인 결제수단 미등록을 확인했고 유료 플랜·결제수단은 추가하지 않았습니다.
+10분 유휴 자동 중지와 중지 후 24시간 보존을 설정했습니다.
+실제 Codespace 내부 웹 프록시의 health와 업무 설정 미리보기는 모두 HTTP 200이며
+합성자료 표시·누락 서류 응답을 검증했습니다. 초기 자동 시작 후 웹이 실행되지 않아
+시작 스크립트를 재실행했습니다. 시작 전 연결 검사에는 대기 시간 제한을 추가했습니다.
+3000·8000·54321·54323은 모두 private입니다. 외부 브라우저의 화면 확인은 별도로 합니다.
+
+본인 미리보기: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg-3000.app.github.dev
+편집기: https://buddy-synthetic-demo-q7676rvjqv9gf9rrg.github.dev
+이 링크를 보내는 것만으로 팀원의 접근을 허용하지는 않습니다.
+
 1. 본인 GitHub Billing에서 무료 Codespaces 잔여량과 추가 과금 제한을 확인합니다.
 2. 저장소 Code → Codespaces에서 검증된 브랜치를 선택하고 2코어 환경을 만듭니다.
    최초 Dev Container 설치 완료까지 기다립니다. 이 단계는 사용량을 소비합니다.
