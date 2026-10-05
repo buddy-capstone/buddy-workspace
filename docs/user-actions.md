@@ -44,10 +44,16 @@ Codex가 준비한 [팀 온보딩](team-workflow.md)을 전달합니다.
 
 ## 4단계: 화면 공유 방식과 비용 선택
 
+사용자 선택 완료: 가능한 무료로 운영하고, 유료가 필요하면 먼저 비용과 이유를 고지합니다.
 기본은 로컬 개발 + PR/스크린샷 리뷰입니다. [Preview 준비안](preview-plan.md)을 먼저 읽습니다.
 상시 URL이 필요하면 Codex가 구체적인 설정값을 준비한 뒤 Codespaces 또는 Vercel 로그인 단계만 요청합니다.
 유료 구매, 조직 플랜 변경, 저장소 공개, 공개 포트 전환은 사용자 선택 없이는 수행하지 않습니다.
 private 3인 협업에 Vercel Hobby가 맞지 않으므로 무료 자동 Preview 완료를 약속하지 않습니다.
+
+작업 보드 이름과 상태, 첫 작업 묶음은 준비됐습니다. 현재 Git 인증은 Projects 권한이 없어
+API가 INSUFFICIENT_SCOPES를 반환했습니다. 추가 인증 후 자동으로 비공개 보드를 설정하거나,
+GitHub 브라우저에서 직접 생성할 수 있습니다. 외부 보드는 아직 생성하지 않았습니다.
+[Projects API의 인증 요구](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects).
 
 ## 5단계: 작은 연습 PR로 협업 검증
 
@@ -67,6 +73,6 @@ Codex가 준비한 계약·권한·화면·평가 작업 순서는 team-workflow
 
 ## 사용자가 지금 해야 하는 한 가지
 
-공유·Preview를 추가 비용 없이 유지할지, 유료 팀 Preview도 검토할지 선택합니다.
-그다음 선택한 경로에 필요한 로그인/사용량 확인 한 단계만 요청합니다.
+비용 선택은 무료 우선으로 완료했습니다. 다음은 무료 작업 보드용 Projects 추가 인증 여부입니다.
+진행하면 본인 계정의 브라우저 인증 한 단계만 요청하고, 보드 구성은 Codex가 처리합니다.
 팀원 개인 기기 검증은 병렬로 진행하며, 송준혁 초대는 사용자가 준비됐다고 알릴 때까지 보류합니다.
