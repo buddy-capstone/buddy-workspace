@@ -1,7 +1,8 @@
 # BUDDY · User-Controlled AI Administrative Workspace
 
-대학 장학금 지급 준비 업무를 대표 적용 분야로 하는 웹 중심 캡스톤 MVP입니다.
-현재 개발환경과 웹·API 합성 업무 미리보기가 연결돼 있습니다. 실제 학생자료, 실제 지급, 외부 AI 연동은 없습니다.
+문서와 요청에서 시작해 업무 정리·작성·일정·폴더 관리로 이어가는 웹 중심 캡스톤입니다. 장학금은 회의·행사와 함께 제공하는 합성 업무 예시입니다.
+현재 문서함·오른쪽 AI 패널과 화면 내 템플릿 흐름이 구현됐고, 업무 설정 메뉴에서 기존 웹·API 합성 미리보기를 사용합니다. 실제 업로드·AI 호출·로그인·업무 DB 저장·승인·지급·과금은 후속 구현입니다.
+화면과 검증 범위는 [워크스페이스 구현 기록](docs/web-workspace-validation.md), 조작 방법은 [웹 README](apps/web/README.md)를 확인합니다. 화면 내 변경은 새로고침하면 초기화됩니다.
 
 ## 상세 설명서 · 여기부터 읽기
 
@@ -120,7 +121,7 @@ pnpm.cmd build:api
 ```
 
 웹 typecheck는 먼저 Next route 타입을 생성하므로 새 clone에서도 실행 가능합니다.
-웹 build는 기존 Google Fonts 설정 때문에 네트워크 접근이 필요합니다.
+웹 폰트는 Pretendard·JetBrains Mono를 프로젝트에 포함해 `next/font/local`로 제공합니다. 폰트 CDN 접근 없이 build할 수 있습니다. 의존성 최초 설치에는 별도 네트워크가 필요합니다.
 API 테스트는 health, 허용·거부 CORS, 합성자료 모드 제한을 확인합니다.
 추가로 합성 WorkProfile 입력·응답을 검사합니다. `pnpm.cmd build:web` 후 `pnpm.cmd test:connected`는
 실제 웹 프록시 → API 성공·입력 거부·API 중단을 검사합니다. 3107/8107 테스트 포트가 비어 있어야 합니다.

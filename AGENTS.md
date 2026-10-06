@@ -8,6 +8,7 @@
 - main에서는 구현하지 않고 작업 브랜치를 만든다. 깨끗한 작업 트리에서 최신 main을 기준으로 시작한다.
 - 환경과 작업 흐름은 `docs/guides/development-and-codex.md`, 기능 설계는 `docs/guides/service-development.md`를 필요한 부분만 읽는다.
 - 현재 웹·API 연결은 합성 템플릿 미리보기이다. 로그인·AI 호출·업무 DB 저장·승인 실행이 구현됐다고 설명하지 않는다.
+- 웹은 문서함·오른쪽 AI 패널의 범용 업무 공간이며 장학금은 예시다. 화면 내 사본·폴더·일정은 새로고침하면 초기화된다. 현재 화면·토큰·검증 범위는 `docs/web-workspace-validation.md`를 참고한다.
 - 웹을 수정하기 전 `apps/web/AGENTS.md` 및 설치된 Next.js의 관련 문서를 읽는다.
 
 ## 협업 경계

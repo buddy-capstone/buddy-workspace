@@ -47,6 +47,7 @@ flowchart LR
 ```
 
 현재 API → DB 업무 저장 연결은 없다. DB를 켰다는 사실만으로 웹 입력이 저장되지 않는다.
+첫 화면은 내 문서함이며 오른쪽 AI 패널은 브라우저의 합성 템플릿이다. API 연결 검사는 왼쪽 업무 설정 메뉴에서 실행한다. 화면 내 사본·폴더·일정은 영구 저장이 아니며 새로고침하면 초기화된다. [현재 구현·검증](../web-workspace-validation.md)을 참고한다.
 
 | 브라우저 경로 | Next.js 파일 | 실제 FastAPI 경로 |
 |---|---|---|
@@ -79,7 +80,10 @@ VS Code가 전달한 포트로 브라우저에서 컨테이너 서버를 볼 수
 
 | 경로 | 내용 | 주 담당 / 변경 예시 |
 |---|---|---|
-| `apps/web/src/app/page.tsx` | 현재 합성 온보딩 화면 | 노예현: 화면·사용자 흐름 |
+| `apps/web/src/app/page.tsx` | 문서 중심 워크스페이스 진입점 | 노예현: 화면·사용자 흐름 |
+| `apps/web/src/components/` | 문서함·AI 패널·작성·일정·장학 예시 화면 | 노예현: 화면·사용자 흐름 |
+| `apps/web/src/lib/assistant-demo.ts` | 원문 있는 합성 TXT와 화면 내 템플릿 | 전지민+노예현: 합성 결과·화면 연결 |
+| `apps/web/src/app/design-tokens.css` | 공통 색·타이포·간격·모서리 | 노예현: 시각 스타일 |
 | `apps/web/src/app/api/backend/` | 웹 서버 프록시 라우트 | 노예현+송준혁: API 연결 |
 | `apps/web/src/lib/backend.ts` | upstream 주소·timeout·오류 정리 | 연결/인증 변경 시 공동 리뷰 |
 | `apps/api/app/main.py` | FastAPI 앱과 라우터 등록 | 송준혁: 앱 통합 |

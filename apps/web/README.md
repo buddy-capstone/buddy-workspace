@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BUDDY 웹 워크스페이스
 
-## Getting Started
+문서를 중심에 두고 오른쪽 AI 패널에서 업무 요청을 이어가는 Next.js App Router 화면입니다. 장학금은 회의·행사·문서 작성 등 여러 업무 중 하나의 합성 예시입니다. 전체 환경은 [루트 README](../../README.md), 후속 서비스 구현은 [서비스 개발 설명서](../../docs/guides/service-development.md)를 참고합니다.
 
-First, run the development server:
+## 실행
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+저장소 루트의 서로 다른 PowerShell 터미널에서 실행합니다.
+
+```powershell
+pnpm.cmd dev:web
+pnpm.cmd dev:api
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+웹: http://localhost:3000. 화면 내 템플릿에는 API·DB가 필요하지 않습니다. 업무 설정 메뉴의 기존 연결 검사에는 API가 필요합니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 화면 구성
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- 왼쪽: 업무 메뉴와 내 문서함 탐색.
+- 중앙: 문서 검색, 폴더, 목록·카드, 원문 보기 또는 선택한 업무 화면.
+- 오른쪽: BUDDY AI 요청, 합성 문서 첨부와 정리 제안. 화면을 이동해도 요청과 제안을 유지합니다.
+- 1150px 이하: AI 열기 버튼으로 패널을 여닫습니다. 모바일 메뉴는 별도로 제공합니다.
 
-## Learn More
+| 메뉴 | 현재 동작 |
+|---|---|
+| 내 문서함 · 기본 화면 | 이름 검색, 폴더 이동·돌아가기, 형식·정렬, 목록/카드 전환, 문서 선택·원문 보기, AI 요청에 첨부 |
+| 홈 | 최근 문서와 예시 일정 |
+| 업무 모음 | 회의·행사·장학 합성 시나리오를 AI 패널에 연결 |
+| 캘린더와 조율 | 2026년 월 이동·목록·날짜 선택, 원문의 일정 후보, 가상 3인의 가능 시간 비교와 회의 후보 추가 |
+| 문서 작성 | 요약·안내문·보고서 템플릿, 본문 편집, 문서함에 사본 추가, UTF-8 TXT 내려받기 |
+| 정리 제안 | 업무·하위 폴더 이름 편집, 문서 구조 제안, 화면 내 폴더 생성·첨부 문서 분류 |
+| 장학 업무 예시 | 기존 합성 신청 6건의 검색·상태 필터·표/보드·상세·체크리스트 |
+| 업무 설정 | 기존 Next 프록시 → FastAPI health·고정 장학 템플릿 미리보기 |
 
-To learn more about Next.js, take a look at the following resources:
+## 데모의 실제 처리 범위
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+AI 패널은 모델 호출 없이 브라우저에서 고정 템플릿을 구성합니다. 자유 입력은 요청 문구로 보존하며, 임의 자연어의 의도를 AI로 분석하지 않습니다. 합성 TXT 원문에서 확인된 목적·결정·준비 문서를 정리하고 명시된 날짜·시각만 일정 후보로 표시합니다. 추가 작성 지시는 초안에 메모로 포함합니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+초기 문서 3건은 원문이 있는 합성 TXT입니다. 실제 기기 파일 업로드·PDF/Word/Excel 원문 파싱은 제공하지 않습니다. 형식 필터는 후속 파일 유형을 고려한 UI입니다. 기존 장학 문서 메타데이터 예시도 보존되어 있습니다.
 
-## Deploy on Vercel
+문서·폴더·일정·요청·편집 상태는 현재 페이지의 React 상태에만 보관합니다. 새로고침하면 초기화됩니다. 문서함에 추가한 사본은 영구 저장이 아니며, 내용을 유지하려면 TXT로 내려받습니다. 문서 편집을 유지한 채 메뉴를 이동할 수 있고, 새 템플릿으로 바꿀 때 교체 체크를 요구합니다.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+가능 시간 체크와 회의 후보는 합성 시뮬레이션입니다. 실제 참석 확정·초대·외부 캘린더 연결은 없습니다. 폴더 제안은 화면 내 분류만 바꾸며 사용자 기기의 파일을 변경하지 않습니다.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+ChatGPT API와 요청별 이용 요금은 추후 연결 예정으로 표시합니다. 현재 모델 호출·결제·과금·로그인·기관별 권한·업무 DB 저장·승인 실행은 구현하지 않았습니다. 합성자료 외 문서를 취급하는 업로드·저장 기능은 인증과 저장소 권한을 갖춘 비공개 환경에서 별도로 구현해야 합니다.
+
+## 시각 스타일
+
+`src/app/design-tokens.css`에서 색·폰트·간격·모서리를 통합한다. 본문은 로컬 Pretendard, 숫자·코드는 로컬 JetBrains Mono와 `tabular-nums`를 사용한다. 흰색·회색 바탕과 파랑 강조색, 4px 모서리·간격 단위, 1px 테두리를 적용한다. 그림자·그라데이션·blur·장식 아이콘 배경을 사용하지 않는다. 폰트 출처·라이선스는 [폰트 README](src/app/fonts/README.md), 실제 실행 검증은 [워크스페이스 기록](../../docs/web-workspace-validation.md)을 확인한다.
+
+## 코드와 협업 영향
+
+- `src/components/workspace.tsx`: 문서 중심 레이아웃, 지속 AI 패널, 화면 내 공유 상태.
+- `src/components/assistant-panel.tsx`: 합성 첨부와 요청·정리 제안.
+- `src/components/document-library.tsx`: 문서 탐색·선택·원문·내려받기.
+- `src/components/workspace-tools.tsx`: 캘린더·시간 조율·작성·폴더 정리.
+- `src/components/scholarship-example.tsx`: 기존 장학 신청·검토 UI 보존.
+- `src/components/work-profile-preview.tsx`: 기존 API 계약의 미리보기.
+- `src/lib/assistant-demo.ts`: 합성 원문, 템플릿과 일정 후보 구성.
+- `src/lib/demo-workspace.ts`: 기존 합성 신청과 문서 메타데이터.
+- `src/app/globals.css`: 드라이브 형태의 문서·AI 배치와 모바일 화면.
+- `src/app/design-tokens.css`: 모든 시각 스타일의 공통 토큰.
+- `src/app/layout.tsx`, `src/app/fonts/`: 로컬 폰트 적용과 배포 라이선스.
+
+공유 API 계약·Python 모델·migration·lockfile·CI 설정은 변경하지 않았습니다. `scripts/test-connected.mjs`는 첫 화면 확인 문구를 내 문서함·BUDDY AI로 갱신했습니다. 웹/UX 리뷰 담당은 노예현, 연결 검사 변경 리뷰 담당은 노예현·송준혁입니다.
+
+## 검증
+
+```powershell
+pnpm.cmd lint:web
+pnpm.cmd typecheck:web
+pnpm.cmd build:web
+pnpm.cmd test:connected
+```
+
+연결 검사는 build 이후 테스트 전용 3107/8107 포트를 사용하며 DB를 변경하지 않습니다. Windows 제한 환경에서 uv 캐시 쓰기가 막히면 임시 캐시 경로와 기존 가상환경을 사용하고, 임시 서버 종료에 프로세스 제어 권한이 필요할 수 있습니다.
+
+브라우저에서는 문서 선택→AI 첨부→템플릿 제안→초안 편집·화면 내 사본 추가, 폴더 이동·빈 검색·분류 적용, 캘린더 조율, 기존 장학 상세, 모바일 메뉴·AI 패널과 메뉴 이동 후 편집 유지 흐름을 확인합니다.
