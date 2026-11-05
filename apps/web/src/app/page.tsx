@@ -1,5 +1,5 @@
-import { Workspace } from "@/components/workspace";
+import { WorkflowWorkspace } from "@/components/scholarship/workflow-workspace";
 
 export default function Home() {
-  return <Workspace />;
+  return <WorkflowWorkspace />;
 }

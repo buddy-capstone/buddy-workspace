@@ -37,6 +37,10 @@ export function Workspace() {
   const current = pages[page];
 
   function navigate(next: Page) { setPage(next); setMenuOpen(false); }
+  function openDocumentSearch() {
+    navigate("documents");
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".library-search input")?.focus());
+  }
   function openRequest(file: string, prompt: string) {
     setLaunch({ file, prompt }); setLaunchVersion(value => value + 1); setPlan(null); setAiOpen(true);
   }
@@ -60,7 +64,7 @@ export function Workspace() {
     <aside className={`sidebar ${menuOpen ? "is-open" : ""}`} aria-label="업무 공간 메뉴">
       <div className="brand"><span className="brand-mark">b.</span><strong>BUDDY<span>문서 · 일정 · 업무</span></strong><button className="icon-button mobile-only" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}><Icon name="close" /></button></div>
       <div className="workspace-identity"><span className="institution-icon"><Icon name="folder" size={20} /></span><div><strong>나의 워크스페이스</strong><span>합성자료 · 개인 업무 공간</span></div><span className="demo-dot" /></div>
-      <button className="sidebar-search" onClick={() => navigate("documents")}><Icon name="search" />문서 찾기<span>검색</span></button>
+      <button className="sidebar-search" onClick={openDocumentSearch}><Icon name="search" />문서 찾기<span>검색</span></button>
       <nav><p className="nav-label">워크스페이스</p>{(["home", "projects", "documents", "schedule", "writing", "organize"] as Page[]).map(key => <button key={key} className={`nav-item ${page === key ? "active" : ""}`} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon name={pages[key].icon} />{pages[key].label}{key === "documents" && <span className="nav-count">{files.length}</span>}</button>)}<p className="nav-label second">예시와 설정</p>{(["examples", "settings"] as Page[]).map(key => <button key={key} className={`nav-item ${page === key ? "active" : ""}`} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon name={pages[key].icon} />{pages[key].label}</button>)}{favorite && <><p className="nav-label second">즐겨찾기</p><button className="nav-item" onClick={() => navigate("home")}><Icon name="home" />나의 업무 공간</button></>}</nav>
       <div className="sidebar-bottom"><div className="demo-note"><div><strong>합성자료 환경</strong><p>문서 → 업무 정리 → 일정과 초안<br />새로고침하면 변경이 초기화됩니다.</p></div></div><div className="user-row"><span className="avatar">D</span><div><strong>데모 사용자</strong><span>로그인 없는 미리보기</span></div></div></div>
     </aside>
@@ -87,7 +91,7 @@ export function Workspace() {
         <header className="ai-panel-header"><span className="ai-mark"></span><div><h2>BUDDY AI</h2><span>문서 기반 업무 요청</span></div><button className="icon-button ai-mobile-toggle" aria-label="AI 패널 닫기" onClick={() => setAiOpen(false)}><Icon name="close" /></button></header>
         <div className="ai-connection-status"><span className="badge neutral">템플릿 미리보기</span><small>API 미연결 · 현재 과금 없음</small></div>
         {selectedFile && <div className="ai-selected-document"><div><Icon name="file" size={16} /><span><small>선택한 문서</small><strong>{selectedFile.name}</strong></span></div><button className="text-button" onClick={() => openRequest(selectedFile.id, "이 문서를 정리하고 다음 업무를 제안해줘.")}>요청에 첨부<Icon name="arrow" size={14} /></button></div>}
-        <div className="ai-panel-content"><AssistantPanel key={launchVersion} initial={launch} files={files} plan={plan} onPlan={setPlan} onOpen={next => { navigate(next); setAiOpen(false); }} /></div>
+        <div className="ai-panel-content"><AssistantPanel requestVersion={launchVersion} initial={launch} files={files} plan={plan} onPlan={setPlan} onOpen={next => { navigate(next); setAiOpen(false); }} /></div>
         <footer className="ai-panel-footer">API 연결 후 요청별 이용 요금 표시 예정</footer>
       </aside>
       </div>
