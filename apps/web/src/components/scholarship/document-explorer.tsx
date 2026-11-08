@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { acceptedExtensions, answerDocumentQuestion, categories, formatBytes, loadDocumentFolders, loadDocuments, MAX_TOTAL_BYTES, prepareUpload, saveExplorerChanges, type DocumentFolder, type DocumentRecord } from '@/lib/scholarship-documents';
+import { acceptedExtensions, categories, formatBytes, loadDocumentFolders, loadDocuments, MAX_TOTAL_BYTES, prepareUpload, saveExplorerChanges, type DocumentFolder, type DocumentRecord } from '@/lib/scholarship-documents';
 import { folderDescendants, folderPath, moveItems, nameExists, restoreItems, trashItems, validateItemName, type ExplorerChange } from '@/lib/document-folders';
 import { DocumentDetail, downloadDocument } from './document-detail';
-import { DocumentChat, type ChatMessage } from './chat';
-import { FloatingAssistant } from './floating-assistant';
 import { FileMark, Glyph, Modal, StatusBadge } from './ui';
 import base from './workspace.module.css';
 import styles from './document-explorer.module.css';
@@ -16,7 +14,7 @@ type Edit = { type: 'create' | 'rename' | 'move' | 'trash'; keys: string[] };
 const folderKey = (id: string) => `f:${id}`;
 const documentKey = (id: string) => `d:${id}`;
 
-export function DocumentExplorer({ compact, onDocumentsChange }: { compact: boolean; onDocumentsChange: (documents: DocumentRecord[]) => void }) {
+export function DocumentExplorer({ compact, onDocumentsChange, onOpenAi }: { compact: boolean; onDocumentsChange: (documents: DocumentRecord[]) => void; onOpenAi: (id: string) => void }) {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [folders, setFolders] = useState<DocumentFolder[]>([]);
   const [ready, setReady] = useState(false);
@@ -39,9 +37,6 @@ export function DocumentExplorer({ compact, onDocumentsChange }: { compact: bool
   const lock = useRef(false);
   const [toast, setToast] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [attachment, setAttachment] = useState<string | null>(null);
   const [context, setContext] = useState<{ x: number; y: number; keys: string[] } | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadResults, setUploadResults] = useState<string[]>([]);
@@ -103,7 +98,7 @@ export function DocumentExplorer({ compact, onDocumentsChange }: { compact: bool
     if (shift && start >= 0) setSelected(entries.slice(Math.min(start, end), Math.max(start, end) + 1).map(entry => entry.key));
     else { setSelected(previous => ctrl ? previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key] : [key]); anchor.current = key; }
   }
-  function openEntry(entry: Entry) { if (trash) return; if (entry.folder) visit(entry.folder.id); else { setChatOpen(false); setDetailId(entry.document!.id); } }
+  function openEntry(entry: Entry) { if (trash) return; if (entry.folder) visit(entry.folder.id); else { setDetailId(entry.document!.id); } }
   function begin(type: Edit['type'], keys = visibleSelected) {
     setContext(null); setEditError(''); setName(type === 'rename' ? entries.find(entry => entry.key === keys[0])?.name ?? '' : '새 폴더'); setTarget(currentFolder ?? ''); setEdit({ type, keys });
   }
@@ -224,8 +219,7 @@ export function DocumentExplorer({ compact, onDocumentsChange }: { compact: bool
     {detail && <Modal title="문서 상세" wide onClose={() => { if (!busy) setDetailId(null); }}><DocumentDetail key={detail.id} document={detail} documents={documents} busy={busy} onSave={async changes => {
       const at = new Date().toISOString();
       return commit({ folders: [], documents: [{ ...detail, ...changes, updatedAt: at, reason: changes.category !== detail.category ? `${changes.category} 유형으로 변경` : detail.reason, history: [...detail.history, { at, message: `검토 저장 · ${changes.category} · ${changes.status}` }] }] }, '검토 내용을 저장했어요.');
-    }} onChat={() => { setAttachment(detail.id); setDetailId(null); setChatOpen(true); }} /></Modal>}
-    <FloatingAssistant open={chatOpen} onOpenChange={setChatOpen}><DocumentChat messages={messages} documents={documents} attachmentId={attachment} onAttachment={setAttachment} onSend={question => { const reply = answerDocumentQuestion(question, documents, attachment); setMessages(previous => [...previous, { id: crypto.randomUUID(), role: 'user', text: question, sources: [] }, { id: crypto.randomUUID(), role: 'assistant', ...reply }]); }} onSource={id => { setChatOpen(false); setDetailId(id); }} onClear={() => setMessages([])} /></FloatingAssistant>
+    }} onChat={() => { onOpenAi(detail.id); setDetailId(null); }} /></Modal>}
     {toast && <div className={base.toast} role="status">{toast}<button aria-label="알림 닫기" onClick={() => setToast('')}><Glyph name="close" size={16} /></button></div>}
   </div>;
 }

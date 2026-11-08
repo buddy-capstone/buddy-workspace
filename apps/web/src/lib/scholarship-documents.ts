@@ -77,12 +77,14 @@ export function createDemoDocuments(): DocumentRecord[] {
 }
 
 let database: Promise<IDBDatabase> | undefined;
-function openDatabase() {
+export function openDatabase() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("buddy-scholarship-local-v1", 2);
+    const request = indexedDB.open("buddy-scholarship-local-v1", 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("documents")) db.createObjectStore("documents", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("workflow")) db.createObjectStore("workflow", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("workflow-meta")) db.createObjectStore("workflow-meta", { keyPath: "id" });
       if (!db.objectStoreNames.contains("folders")) {
         const store = db.createObjectStore("folders", { keyPath: "id" });
         categories.forEach((name, index) => store.put({ id: `category-${index}`, name, parentId: null, deletedAt: null, updatedAt: new Date().toISOString() }));

@@ -1,6 +1,6 @@
 # BUDDY · User-Controlled AI Administrative Workspace
 
-> **2026-11-04 최신 화면:** 기본 페이지는 **인터뷰 전 업무 가설을 보여주는 장학행정 워크스페이스**입니다. 공모전 입상 학과추천 장학금 1종과 합성 5건으로 추천·증빙 보완·검토·모의 결재·지급 인계·결과 확인을 이어 봅니다. 학생·추천 부서·장학·결재·지급·감사 역할의 화면을 전환할 수 있으며 문서 업로드·원문·분류·채팅도 유지합니다. 파일은 IndexedDB, 업무 상태·사유는 localStorage에 보관합니다. 역할 전환은 실제 로그인이 아니며 AI 모델·학교 API·서버 DB·실제 승인 및 지급은 미연결입니다. [현재 사용법과 한계](docs/scholarship-workspace.md) · [업무 가설과 인터뷰 확인표](docs/interview-workflow-hypotheses.md) · [스타일 키트 분석](docs/ui-kit-analysis.md) · [보류 기능 기록](docs/deferred-features.md).
+> **2026-11-04 최신 화면:** 기본 페이지는 **인터뷰 전 업무 가설을 보여주는 장학행정 워크스페이스**입니다. 공모전 입상 학과추천 장학금 1종과 합성 5건으로 추천·증빙 보완·검토·모의 결재·지급 인계·결과 확인을 이어 봅니다. 학생·추천 부서·장학·결재·지급·감사 역할의 화면을 전환할 수 있으며 문서 업로드·원문·분류·채팅도 유지합니다. 파일과 업무 상태·사유는 IndexedDB에 보관합니다. 역할 전환은 실제 로그인이 아니며 AI 모델·학교 API·서버 DB·실제 승인 및 지급은 미연결입니다. [현재 사용법과 한계](docs/scholarship-workspace.md) · [업무 가설과 인터뷰 확인표](docs/interview-workflow-hypotheses.md) · [스타일 키트 분석](docs/ui-kit-analysis.md) · [보류 기능 기록](docs/deferred-features.md).
 >
 > 아래 범용 업무 공간 소개는 이전 화면의 개발 기록이며, 최신 화면 동작은 위 문서를 우선합니다. 환경 설치·API·DB 실행 안내는 계속 사용할 수 있습니다.
 

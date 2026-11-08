@@ -1,14 +1,34 @@
-import { categories, type Category, type DocumentRecord } from './scholarship-documents';
+import { categories, openDatabase, type Category, type DocumentRecord } from './scholarship-documents';
 import { createWorkflowCases, STAGE_LABELS, type WorkflowCase } from './scholarship-workflow';
 
 export const WORKFLOW_STORAGE_KEY = 'buddy-interview-workflow-v1';
 
-export function loadLocalWorkflow(): WorkflowCase[] {
-  const stored = localStorage.getItem(WORKFLOW_STORAGE_KEY);
-  if (!stored) return createWorkflowCases();
-  const parsed: unknown = JSON.parse(stored);
-  if (!Array.isArray(parsed) || !parsed.every(isWorkflowCase)) throw new Error('저장된 모의 업무 형식을 읽을 수 없어요.');
-  return parsed;
+export async function loadLocalWorkflow(): Promise<WorkflowCase[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['workflow', 'workflow-meta'], 'readwrite');
+    const store = tx.objectStore('workflow');
+    const marker = tx.objectStore('workflow-meta').get('initialized');
+    let result: WorkflowCase[] = [];
+    let failure: Error | null = null;
+    marker.onsuccess = () => {
+      if (marker.result) {
+        const read = store.getAll();
+        read.onsuccess = () => { if (!read.result.every(isWorkflowCase)) { failure = new Error('저장된 업무 형식을 확인해 주세요.'); tx.abort(); } else result = read.result; };
+      } else {
+        try {
+          const stored = localStorage.getItem(WORKFLOW_STORAGE_KEY);
+          const parsed: unknown = stored === null ? createWorkflowCases() : JSON.parse(stored);
+          if (!Array.isArray(parsed) || !parsed.every(isWorkflowCase)) throw new Error('저장된 모의 업무 형식을 읽을 수 없어요.');
+          result = parsed; result.forEach(record => store.put(record));
+          tx.objectStore('workflow-meta').put({ id: 'initialized', at: new Date().toISOString() });
+        } catch (error) { failure = error instanceof Error ? error : new Error('업무 이전 실패'); tx.abort(); }
+      }
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error('업무를 읽지 못했어요.'));
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 function isWorkflowCase(value: unknown): value is WorkflowCase {
@@ -28,8 +48,16 @@ function isWorkflowCase(value: unknown): value is WorkflowCase {
     && (item.externalResult === null || typeof item.externalResult?.status === 'string');
 }
 
-export function persistLocalWorkflow(cases: WorkflowCase[]) {
-  localStorage.setItem(WORKFLOW_STORAGE_KEY, JSON.stringify(cases));
+/** Only changed records are written; an action never serializes the full cohort. */
+export async function persistLocalWorkflow(changes: WorkflowCase[]) {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('workflow', 'readwrite');
+    changes.forEach(record => tx.objectStore('workflow').put(record));
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('업무 저장 실패'));
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 /** Synthetic evidence originals, seeded once without replacing any existing file. */

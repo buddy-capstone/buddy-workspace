@@ -46,6 +46,8 @@ export interface WorkflowCase {
   studentKey: string;
   department: string;
   scholarshipName: string;
+  scholarshipId?: string;
+  scholarshipRound?: string;
   amount: number;
   approvedAmount: number | null;
   paymentAmount: number;

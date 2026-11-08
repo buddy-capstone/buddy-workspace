@@ -36,14 +36,17 @@
 .chatClose { position: absolute; right: 12px; top: 19px; display: grid; place-items: center; border-radius: 9px; width: 30px; height: 30px; color: #697697; z-index: 2; }
 .chatClose:hover { background: #f2efff; }
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
-.boardColumn { min-width: 0; padding: 17px; background: #f2f4fa; border: 1px solid #edf0f7; border-radius: 20px; min-height: 460px; }
+.boardColumn { min-width:0; padding:17px 10px 17px 17px; background:#f2f4fa; border:1px solid #edf0f7; border-radius:20px; height:clamp(350px,calc(100dvh - 300px),760px); display:flex; flex-direction:column; }
 .boardColumn > header { display: flex; align-items: center; gap: 8px; margin: 1px 0 18px; }
 .boardColumn > header > span { width: 8px; height: 8px; border-radius: 50%; background: #a0a8bb; }
 .boardColumn[data-column="active"] > header > span { background: #8060e8; }
 .boardColumn[data-column="done"] > header > span { background: #38a384; }
 .boardColumn > header h2 { font-size: 14px; }
 .boardColumn > header strong { font-size: 12px; color: #737d96; background: #e7eaf3; border-radius: 6px; padding: 1px 6px; font-weight: 500; }
-.boardCards { display: grid; gap: 12px; }
+.boardCards { display:flex; flex-direction:column; gap:12px; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:#c3b6ed transparent; padding:2px 7px 8px 1px; flex:1; }
+.boardCards > * { flex-shrink:0; }.boardCards:focus-visible { outline:2px solid #b5a4ff; outline-offset:1px; border-radius:8px; }
+.groupCounts { display:flex; gap:5px; justify-content:space-between; margin-top:22px; color:#8790a7; font-size:10px; }.groupCounts b { display:block; color:#53607e; font-size:17px; margin-top:4px; font-weight:650; }.groupCounts span:nth-child(2) b{color:#7654cf;}.groupCounts span:nth-child(3) b{color:#319378;}.groupProgress{height:5px;border-radius:5px;background:#eeebf6;margin-top:15px;overflow:hidden;}.groupProgress>span{display:block;height:100%;background:#7a5bda;border-radius:5px;}
+.workCard footer strong { font-size:12px; color:#465274; }
 .workCard { width: 100%; min-width: 0; background: white; border: 1px solid #e9eaf3; border-radius: 16px; padding: 17px; text-align: left; box-shadow: 0 4px 14px -8px #1b25591c; }
 .workCard:hover { border-color: #c6b7f3; transform: translateY(-2px); box-shadow: 0 8px 20px -12px #603cff40; }
 .cardTop { display: flex; align-items: center; justify-content: space-between; color: #8a93a9; font-size: 11px; margin-bottom: 13px; }
@@ -58,4 +61,5 @@
 .workCard footer > span { display: flex; align-items: center; gap: 5px; }
 .emptyColumn { display: grid; justify-items: center; gap: 11px; color: #939bb0; padding: 70px 5px; font-size: 12px; }
 @media (max-width: 1100px) and (min-width: 761px) { .board { gap: 12px; } .boardColumn { padding: 12px; } .workCard { padding: 13px; } }
+@media (max-width:760px) { .boardColumn { height:min(460px,65dvh); } }
 @media (max-width: 760px) { .board { grid-template-columns: 1fr; gap: 16px; } .boardColumn { min-height: 0; } .emptyColumn { padding: 24px 5px; } .aiLauncher { right: 18px; bottom: 18px; width: 54px; height: 54px; } .chatPanel { right: 12px; left: 12px; bottom: 84px; width: auto; height: min(620px, calc(100dvh - 104px)); } .settingsBody { padding: 22px; } }

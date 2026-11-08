@@ -35,7 +35,7 @@ interface Message extends Reply {
 const prompts = ["확인할 항목 정리", "다음 인계 준비", "이 운영 가정은?"];
 const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
 
-function answerQuestion(prompt: string, record: WorkflowCase | null, role: Role): Reply {
+export function answerQuestion(prompt: string, record: WorkflowCase | null, role: Role): Reply {
   if (/가정|가설|운영|인터뷰|규칙|기준/.test(prompt)) {
     return {
       text: role === "student"
