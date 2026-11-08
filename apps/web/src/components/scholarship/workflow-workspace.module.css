@@ -158,8 +158,8 @@
 .paymentRow:hover { background: #fafcff; }
 .paymentRow strong { display: block; font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .paymentRow p { color: #60758f; font-size: 13px; margin: 6px 0; }
-.paymentRow small, .paymentRow span { color: #677382; font-size: 12px; }
-.paymentRow div > span { display: block; margin-bottom: 7px; }
+.paymentRow small, .paymentRow span:not([data-stage]) { color: #677382; font-size: 12px; }
+.paymentRow div > span:not([data-stage]) { display: block; margin-bottom: 7px; }
 .paymentRow [data-mismatch="true"] > strong { color: #9c636a; }
 .paymentRow svg { color: #6a7582; }
 .historyList > button { display: flex; gap: 15px; align-items: flex-start; padding: 20px; text-align: left; width: 100%; border-top: 1px solid #edf1f7; }
@@ -290,3 +290,25 @@
 @media (max-width: 760px) { .shell { margin-left: 0; } .sidebar { display: none; } .topbar { height: 66px; padding-inline: 16px; } .breadcrumb > span, .breadcrumb > svg { display: none; } .main { padding: 20px 16px; } .cleanHeading { min-height: 64px; margin-bottom: 18px; } .cleanHeading h1 { font-size: 25px; } .smallAccent { display: none; } .boardToolbar { align-items: stretch; flex-direction: column; gap: 12px; } .boardFilters { width: fit-content; } .boardSearch { width: 100%; } }
 
 @media(max-width:760px){.main.aiMain{padding:12px 10px 20px;}}
+
+/* Readability: neutral surfaces, clear boundaries and semantic emphasis. */
+
+.app[data-motion="off"] *, .app[data-motion="off"] *::before,.app[data-motion="off"] *::after { transition:none!important; }
+.sidebar { inset:0 auto 0 0; width:232px; border:0; border-right:1px solid #d7dee8; border-radius:0; box-shadow:none; padding:28px 16px 16px; }
+.brand { margin:0 12px 32px; }.brand>span{width:35px;height:35px;font-size:25px;border-radius:8px;background:#603cff;box-shadow:none;text-shadow:none;}.brand>span::after{display:none;}.brand strong{font-size:22px;letter-spacing:-.03em;}
+.shell{margin-left:232px;}.topbar{height:64px;padding:0 28px;background:#fff;border-bottom:1px solid #d7dee8;animation:none;backdrop-filter:none;box-shadow:none;}
+.breadcrumb{font-size:14px;color:#526176;min-width:0;}.breadcrumb strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.demoBadge{font-size:12px;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:2px 7px;white-space:nowrap;}
+.navItem{min-height:46px;padding:10px 12px;border-radius:6px;font-size:15px;font-weight:500;color:#334155;margin:4px 0;}.navItem[aria-current="page"]{color:#4a25e1;background:#f2efff;box-shadow:inset 3px 0 #603cff;}.navItem small{font-size:13px;color:inherit;}.aiDivider{margin:20px 0 16px;height:2px;background:#c4b5fd;border-radius:0;}
+.main{padding:24px 28px 28px;}.cleanHeading{min-height:56px;margin-bottom:22px;gap:16px;}.cleanHeading h1{font-size:27px;line-height:1.35;font-weight:700;letter-spacing:-.035em;}.cleanHeading>div:first-child>span{font-size:14px;color:#526176;margin-top:7px;}
+.boardToolbar{margin-bottom:18px;}.boardFilters{border:1px solid #cbd5e1;background:white;padding:3px;border-radius:7px;gap:3px;}.boardFilters button{font-size:14px;min-height:34px;padding:6px 12px;color:#475569;border-radius:4px;}.boardFilters button[aria-pressed="true"]{color:#fff;background:#603cff;box-shadow:none;}
+.boardSearch{width:280px;border-color:#b9c5d4;border-radius:7px;padding:9px 12px;color:#526176;}.boardSearch input{font-size:14px;color:#172033;}
+.backToBoard{color:#603cff;font-size:14px;margin-bottom:16px;min-height:28px;}.casePanel{border:1px solid #d7dee8;border-radius:10px;background:white;overflow:hidden;box-shadow:0 1px 2px #0f172a08;}
+.sectionHeading{padding:18px 20px;border-bottom:1px solid #d7dee8;}.sectionHeading h2{font-size:18px;}.sectionHeading h2>span{color:#475569;}
+.paymentRow{border-color:#d7dee8;padding:18px 20px;}.paymentRow>div{min-width:0;}.paymentRow>div>strong{font-size:15px;color:#172033;}.paymentRow p,.paymentRow span:not([data-stage]){font-size:14px;color:#526176;}.paymentRow small{font-size:13px;color:#526176;}.paymentRow [data-mismatch="true"]>strong{color:#b42318;}.paymentRow>div>span[data-stage]{font-size:13px;}.paymentRow [data-result="failed"]{color:#b42318;}.paymentRow [data-result="held"]{color:#92400e;}.paymentRow [data-result="success"]{color:#166534;}
+.historyList>button{border-color:#d7dee8;padding:18px 20px;}.historyList>button:nth-child(even){background:#fafbfc;}.historyList strong{color:#172033;font-size:15px;}.historyList small,.historyList time,.historyList div>span{color:#526176;font-size:13px;}.historyList .historyReason{color:#475569;font-size:14px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}.historyDot{background:#64748b;box-shadow:none;}
+.helpDisclosure{color:#475569;font-size:14px;}.helpDisclosure p{margin-top:10px;line-height:1.7;}
+.paymentRow>div>span[data-stage]{display:inline-flex;width:fit-content;align-items:center;gap:5px;margin:0;}.paymentRow [data-stage] svg{color:inherit;}
+.assumptionHero{background:white;border-color:#d7dee8;border-radius:10px;}.assumptionHero p,.assumptionGrid p,.capabilities p{color:#475569;font-size:15px;}.assumptionGrid label,.assumptionGrid footer{color:#526176;font-size:13px;}.assumptionGrid article{box-shadow:0 1px 2px #0f172a08;}.capabilities h3{color:#172033;font-size:16px;}
+.main.aiMain{padding:20px 24px;}
+@media(max-width:1100px) and (min-width:761px){.sidebar{width:200px;padding-inline:12px;}.shell{margin-left:200px;}.main{padding:24px 20px;}.topbar{padding-inline:20px;}.brand{margin-inline:8px;}}
+@media(max-width:760px){.sidebar{display:none;}.shell{margin-left:0;}.topbar{height:60px;padding:0 16px;}.main{padding:22px 16px;}.main.aiMain{padding:12px 10px;}.cleanHeading h1{font-size:24px;}.cleanHeading{margin-bottom:20px;}.boardToolbar{gap:12px;}.boardSearch{width:100%;}.boardFilters button{padding:6px 10px;font-size:13px;}.mobileNavigation .brand{margin:8px 12px 22px;}.paymentRow{padding:16px;}.historyList strong{flex-wrap:wrap;gap:4px;}.historyList time{font-size:12px;}.historyList>button{padding:16px;}.breadcrumb{max-width:calc(100vw - 90px);}}

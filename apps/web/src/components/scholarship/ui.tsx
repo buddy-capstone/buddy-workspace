@@ -55,9 +55,9 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
 
 export function FileMark({ extension }: { extension: string }) {
   const tone = extension === "pdf" ? "red" : ["csv", "xlsx"].includes(extension) ? "green" : ["jpg", "png", "jpeg", "webp"].includes(extension) ? "purple" : "blue";
-  return <span className={styles.fileMark} data-tone={tone}><Glyph name="file" size={22} /><small>{extension.toUpperCase()}</small></span>;
+  return <span className={styles.fileMark} data-tone={tone} aria-hidden="true"><Glyph name="file" size={24} /></span>;
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={styles.status} data-status={status}><span />{status}</span>;
+  return <span className={styles.status} data-status={status}><Glyph name={status === "검토 완료" ? "check" : status === "보완 필요" ? "warning" : "clock"} size={14} />{status}</span>;
 }

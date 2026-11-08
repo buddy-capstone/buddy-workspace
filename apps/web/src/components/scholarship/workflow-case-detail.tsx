@@ -11,6 +11,7 @@ import {
   type ActionType, type ResultStatus, type Role, type Stage, type WorkflowAction, type WorkflowCase,
 } from "@/lib/scholarship-workflow";
 import { Glyph } from "./ui";
+import { WorkflowStatus } from "./workflow-status";
 import styles from "./workflow-case-detail.module.css";
 
 export interface WorkflowCaseDetailProps {
@@ -104,19 +105,18 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
 
   return <div className={styles.detail}>
     <header className={styles.caseHeader}>
-      <div><p className={styles.eyebrow}>{record.id}</p><h2>{record.studentAlias}<span className={styles.stageBadge} data-stage={record.stage}>{STAGE_LABELS[record.stage]}</span></h2><p className={styles.caseSubtitle}>{record.department} · {record.scholarshipName}</p></div>
+      <div><p className={styles.eyebrow}>{record.id}</p><h2>{record.studentAlias}<WorkflowStatus stage={record.stage} /></h2><p className={styles.caseSubtitle}>{record.department} · {record.scholarshipName}</p></div>
       <div className={styles.amount}><span>추천 금액</span><strong>{money(record.amount)}</strong></div>
     </header>
 
-    <div className={styles.progressPanel}>
-      <div className={styles.sectionHeading}><h3>예상 업무 흐름</h3><span>현재 · {STAGE_LABELS[record.stage]}</span></div>
+    <details className={styles.progressPanel}><summary>진행 단계<span>{STAGE_LABELS[record.stage]}</span></summary>
       <ol className={styles.progress} aria-label="예상 업무 흐름">
         {publicSteps.map((label, index) => <li key={label} data-current={index === progress} data-past={index < progress} aria-current={index === progress ? "step" : undefined}>
           <span className={styles.stepDot}>{index < progress ? <Glyph name="check" size={13} /> : index + 1}</span><span>{label}</span>
         </li>)}
       </ol>
       {record.stage === "supplement" && student && <p className={styles.publicHint}>수상 증빙을 제출하면 담당자가 다시 확인해요.</p>}
-    </div>
+    </details>
 
     <div className={styles.columns}>
       <div className={styles.main}>
@@ -143,16 +143,15 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
         {!student && <section className={styles.section} aria-label="담당자 검토 근거">
           <div className={styles.sectionHeading}><h3>담당자 검토 근거</h3><span className={styles.ruleBadge}>{RULE_VERSION}</span></div>
           <div className={styles.sourceRow}><Glyph name="clock" size={15} /><span>자료 기준 시점</span><strong>{record.checks.sourceTimestamp ? date(record.checks.sourceTimestamp) : "추가 확인 필요"}</strong></div>
-          <div className={styles.exceptions}>{exceptions.length ? exceptions.map((exception) => <article className={styles.exception} key={exception.code}><Glyph name="warning" size={17} /><div><strong>{exception.label}</strong><p>{exception.detail}</p></div></article>) : <article className={styles.clearCheck}><Glyph name="check" size={18} /><div><strong>현재 표시된 확인 항목을 검토했어요</strong><p>모든 자격의 충족이나 최종 선발을 자동으로 확정하지 않아요.</p></div></article>}</div>
+          <div className={styles.exceptions}>{exceptions.length ? exceptions.map((exception) => <details className={styles.exception} key={exception.code}><summary><Glyph name="warning" size={17} /><strong>{exception.label}</strong></summary><p>{exception.detail}</p></details>) : <article className={styles.clearCheck}><Glyph name="check" size={18} /><div><strong>검토 항목 확인 완료</strong></div></article>}</div>
           {!payment && <dl className={styles.facts}><div><dt>승인 금액</dt><dd>{money(record.approvedAmount)}</dd></div><div><dt>예상 지급 방식</dt><dd>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</dd></div></dl>}
         </section>}
 
-        {!student && <section className={styles.section} aria-label="업무 변경 이력">
-          <div className={styles.sectionHeading}><h3>업무 변경 이력</h3><span>{record.history.length}개 기록</span></div>
+        {!student && <details className={`${styles.section} ${styles.historyDisclosure}`} aria-label="업무 변경 이력"><summary>업무 변경 이력<span>{record.history.length}개 기록</span></summary>
           <ol className={styles.history}>{[...record.history].reverse().map((entry) => <li key={entry.id}>
             <span className={styles.historyDot} /><div><div className={styles.historyHeading}><strong>{entry.label}</strong><time dateTime={entry.at}>{date(entry.at)}</time></div><p>{entry.reason}</p><small>{ROLES.find((item) => item.id === entry.role)?.label} · {STAGE_LABELS[entry.from]}{entry.from !== entry.to ? ` → ${STAGE_LABELS[entry.to]}` : ""}</small></div>
           </li>)}</ol>
-        </section>}
+        </details>}
 
         {student && <section className={styles.studentNotice}><span><Glyph name="shield" size={21} /></span><div><h3>내 추천 진행 상황을 확인해요</h3><p>현재 상태는 <strong>{STAGE_LABELS[record.stage]}</strong>예요. 담당자 검토와 선발 승인 후 지급 결과를 확인할 수 있어요.</p>{record.externalResult && <p>모의 지급 결과: <strong>{{ success: "성공", failed: "실패", held: "보류" }[record.externalResult.status]}</strong></p>}</div></section>}
       </div>
@@ -160,7 +159,7 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
       <aside className={styles.aside} aria-label={`${roleLabel} 작업`}>
         <section className={styles.actionCard}>
           <span className={styles.roleChip}><Glyph name={student ? "file" : "shield"} size={14} />{roleLabel}</span>
-          <h3>{student ? "필요한 증빙을 제출해요" : role === "auditor" ? "검토 기록을 확인해요" : "다음 업무를 이어가세요"}</h3><p className={styles.guidance}>{roleGuidance[role]}</p>
+          <h3>{student ? "증빙 제출" : role === "auditor" ? "조회 전용" : "업무 처리"}</h3><details className={styles.guidance}><summary>처리 안내</summary><p>{roleGuidance[role]}</p></details>
           {actions.length > 0 && !student ? <form onSubmit={handleAction} className={styles.form}>
             <label htmlFor={`action-${record.id}`}>처리할 업무</label>
             <select id={`action-${record.id}`} value={selectedAction?.type ?? ""} onChange={(event) => { setSelectedType(event.target.value as ActionType); setActionFeedback(null); }} disabled={locked}>{actions.map((action) => <option key={action.type} value={action.type}>{action.label}{action.enabled ? "" : " · 선행 확인 필요"}</option>)}</select>

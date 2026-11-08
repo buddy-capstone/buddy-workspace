@@ -59,13 +59,13 @@ export function DocumentDetail({ document, documents, busy, onSave, onChat }: {
         setSaved(success); setSaveError(success ? "" : "저장하지 못했어요. 내용을 유지했으니 다시 시도해 주세요.");
       }}>
         <div className={styles.sectionTitle}><h3>서류 확인</h3><span className={styles.smallLabel}>담당자 검토</span></div>
-        <div className={styles.evidence}><Glyph name="spark" size={17} /><div><strong>분류 근거</strong><p>{document.reason}</p>{!document.text && <p>본문은 분석하지 않았어요.</p>}</div></div>
+        <details className={styles.evidence}><summary>분류 근거</summary><p>{document.reason}</p>{!document.text && <p>본문 분석 없이 파일명으로 분류했습니다.</p>}</details>
         <label className={styles.field}>서류 유형<select aria-label="서류 유형" value={category} onChange={event => setCategory(event.target.value as Category)}>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
         <label className={styles.field}>접수번호<input aria-label="접수번호" value={applicant} maxLength={40} placeholder="예: 샘플-001" onChange={event => setApplicant(event.target.value)} /><small>같은 접수번호의 서류를 함께 확인해요.</small></label>
         <div className={styles.checklist}><strong>기본 서류 접수 확인</strong><p>{document.applicant || "접수번호를 저장하면 확인할 수 있어요."}</p>{document.applicant && expectedCategories.map(value => <div key={value} data-missing={missing.includes(value)}><Glyph name={missing.includes(value) ? "warning" : "check"} size={16} /><span>{value}</span><small>{missing.includes(value) ? "미접수" : "접수됨"}</small></div>)}<small>인터뷰 전 예시 기준이며 서류 내용의 적격 판정은 아니에요.</small></div>
         <label className={styles.field}>검토 상태<select aria-label="검토 상태" value={status} onChange={event => setStatus(event.target.value as ReviewStatus)}>{statuses.map(value => <option key={value}>{value}</option>)}</select></label>
         <label className={styles.field}>검토 메모 {status === "보완 필요" && <span className={styles.required}>(필수)</span>}<textarea aria-label="검토 메모" rows={3} value={note} maxLength={2000} required={status === "보완 필요"} placeholder="확인한 내용이나 필요한 보완 사항을 남겨 주세요." onChange={event => setNote(event.target.value)} /></label>
-        <p className={styles.hint}>검토 완료는 문서 확인 상태예요. 장학금 지급을 승인하지 않아요.</p>
+        <details className={styles.helpDisclosure}><summary>검토 상태 안내</summary><p>검토 완료는 문서 확인 상태이며 지급 승인이 아닙니다.</p></details>
         <button type="submit" disabled={busy || !dirty} className={styles.primary}>{busy ? "저장 중…" : "검토 내용 저장"}<Glyph name="check" size={17} /></button>
         <div role="status" className={styles.saved}>{saved && "검토 내용을 이 브라우저에 저장했어요."}</div>
         {saveError && <p role="alert" className={styles.required}>{saveError}</p>}

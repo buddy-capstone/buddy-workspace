@@ -2,12 +2,12 @@
   --primary: #603cff;
   --primary-hover: #4a25e1;
   --primary-soft: #f2efff;
-  --ink: #1b2559;
-  --body: #47547a;
-  --muted: #697697;
-  --line: #e9edf7;
-  --weak: #f4f7fe;
-  --canvas: #fdfdff;
+  --ink: #172033;
+  --body: #334155;
+  --muted: #526176;
+  --line: #d7dee8;
+  --weak: #f4f6f9;
+  --canvas: #f6f7f9;
   --green: #16724c;
   --amber: #946000;
   --red: #c52a3b;
@@ -17,7 +17,7 @@
   font-family: var(--font-pretendard), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.55;
-  letter-spacing: -.02em; --focus: #b5a4ff; --brand-gradient: linear-gradient(135deg, #7b5aff 0%, #4a25e1 100%); --card-shadow: 0 12px 38px -12px rgb(112 144 176 / 18%); --panel-shadow: 0 17px 40px 4px rgb(112 144 176 / 10%); --radius-card: 20px; --radius-control: 14px; }
+  letter-spacing: -.02em; --focus: #603cff; --brand-gradient: #603cff; --card-shadow: 0 12px 38px -12px rgb(112 144 176 / 18%); --panel-shadow: 0 17px 40px 4px rgb(112 144 176 / 10%); --radius-card: 10px; --radius-control: 7px; }
 .app *, .app *::before, .app *::after { box-sizing: border-box; }
 .app button, .app input, .app textarea, .app select { font: inherit; letter-spacing: inherit; }
 .app button { transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .16s ease; }
@@ -462,3 +462,32 @@
 @media (prefers-reduced-motion: reduce) {
   .app *, .app *::before, .app *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Readability: neutral surfaces, clear boundaries and semantic emphasis. */
+
+.app { font-size:15px; line-height:1.6; letter-spacing:-.015em; }
+.app :is(input,textarea)::placeholder { color:#64748b; opacity:1; }
+.app summary { cursor:pointer; font-weight:600; }
+.app summary:focus-visible { outline:3px solid var(--focus); outline-offset:3px; border-radius:4px; }
+.primary,.secondary,.danger { min-height:40px; border-radius:7px; font-size:14px; box-shadow:none; padding:9px 15px; }
+.primary { background:var(--primary); }.secondary{background:white;border:1px solid #cbd5e1;color:#334155;}
+.modal { border-radius:12px; border-color:#cbd5e1; box-shadow:0 24px 64px #0f172a33; }
+.modal::backdrop { background:#17203380; backdrop-filter:none; }
+.modalHeader { position:sticky; top:0; z-index:5; background:white; padding:12px 24px; }
+.modalHeader h2 { font-size:17px; }.iconButton{color:#475569;}
+.status { border-radius:5px; font-size:13px; line-height:20px; font-weight:600; padding:3px 7px; border:1px solid #cbd5e1; background:#f1f5f9; color:#475569; }
+.status[data-status="보완 필요"] { color:#92400e; background:#fffbeb; border-color:#f1d58c; }
+.status[data-status="검토 완료"] { color:#166534; background:#f0fdf4; border-color:#bbdfc7; }
+.fileMark { color:#1d4ed8; }.fileMark[data-tone="red"]{color:#b42318;}.fileMark[data-tone="green"]{color:#166534;}.fileMark[data-tone="purple"]{color:#6d28d9;}
+.detailTitle p { font-size:13px; }.detailGrid{gap:24px;}.detailTitle h3{font-size:20px;}
+.tabs>button { font-size:14px; }.reviewForm{padding-left:24px;}.sectionTitle h3{font-size:17px;}
+.field { font-size:14px; font-weight:600; }.field :is(input,select,textarea){border-color:#b9c5d4;border-radius:6px;font-size:14px;min-height:42px;}
+.field small,.hint,.smallLabel,.paperKicker,.saved{font-size:13px;color:#526176;}
+.paper{background:#fff;border-color:#cbd5e1;padding:24px;}.paper pre{font-size:15px;line-height:1.8;color:#263348;}
+.evidence { display:block; color:#334155; background:#f4f6f9; border:1px solid #d7dee8; border-radius:6px; padding:12px; }
+.evidence summary,.helpDisclosure summary{font-size:14px;min-height:24px;}
+.evidence p,.helpDisclosure p{font-size:14px;line-height:1.65;margin-top:10px;color:#475569;}
+.helpDisclosure{margin:14px 0;color:#475569;}.checklist{border-color:#d7dee8;background:#f8fafc;}.checklist>strong{font-size:14px;}.checklist p,.checklist>small,.checklist>div{font-size:13px;}.checklist>div{color:#166534;}.checklist>div[data-missing="true"]{color:#92400e;}
+.error,.loading,.toast{font-size:14px;}.history strong{font-size:14px;}.history time{font-size:13px;color:#526176;}
+.fileMark small{font-size:10px;letter-spacing:0;}.checklist>p{color:#526176;}.checklist>div>small{font-size:12px;}
+@media(max-width:760px){.wideModal{width:calc(100vw - 16px);max-height:calc(100dvh - 20px);}.modalHeader{padding:10px 16px;}.detail{padding:0 16px 20px;}.reviewForm{padding-left:0;}.paper{padding:16px;}}
