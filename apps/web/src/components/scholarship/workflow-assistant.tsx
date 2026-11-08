@@ -165,11 +165,10 @@ function AssistantSession({ record, role, onOpenCase, onOpenAssumptions }: Workf
   return <section className={styles.assistant} aria-label="BUDDY AI 업무 도우미">
     <header className={styles.header}>
       <span className={styles.logo}><Glyph name="spark" size={22} /></span>
-      <div><h2>BUDDY AI</h2><p>업무의 다음 단계를 함께</p></div>
+      <div><h2>BUDDY AI</h2></div>
       <button type="button" className={styles.clear} disabled={!messages.length} title="대화 지우기" aria-label="대화 지우기" onClick={() => { setMessages([]); setDraft(""); inputRef.current?.focus(); }}><Glyph name="restore" size={17} /></button>
     </header>
 
-    <div className={styles.mode}><span />로컬 규칙 도우미</div>
 
     {record && <button type="button" className={styles.context} onClick={onOpenCase}>
       <span className={styles.contextIcon}><Glyph name="file" size={17} /></span>
@@ -180,8 +179,7 @@ function AssistantSession({ record, role, onOpenCase, onOpenAssumptions }: Workf
     <div ref={scrollRef} className={styles.scroll}>
       {messages.length === 0 && <div className={styles.welcome}>
         <span className={styles.welcomeIcon}><Glyph name="spark" size={29} /></span>
-        <h3>{role === "student" ? <>내 장학 진행 상황,<br />함께 확인해요.</> : <>지금 확인할 일부터<br />차근차근 정리해요.</>}</h3>
-        <p>{role === "student" ? "제출할 서류와 내 처리 단계를 간단히 안내해 드려요." : "선택한 장학 건의 확인 항목과 다음 담당자에게 넘길 일을 알려드려요."}</p>
+        <h3>무엇을 도와드릴까요?</h3>
         <div className={styles.suggestions}>{prompts.map((prompt) => <button type="button" key={prompt} onClick={() => send(prompt)}>{prompt}<Glyph name="arrow" size={14} /></button>)}</div>
       </div>}
 
@@ -206,8 +204,7 @@ function AssistantSession({ record, role, onOpenCase, onOpenAssumptions }: Workf
         }} />
         <div className={styles.composeBottom}><small>Shift + Enter 줄바꿈</small><button type="submit" aria-label="질문 보내기" disabled={!draft.trim()}><Glyph name="send" size={18} /></button></div>
       </div>
-      <p>AI 모델 미연결 · 합성자료</p>
-      <span className={styles.ruleVersion}>{RULE_VERSION}</span>
+      <p>로컬 도우미</p>
     </form>
   </section>;
 }

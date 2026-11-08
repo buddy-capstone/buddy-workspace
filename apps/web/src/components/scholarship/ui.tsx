@@ -28,6 +28,11 @@ const paths = {
   grid: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z",
   settings: "M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6",
   message: "M4 4h16v13H9l-5 4Z",
+  user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 8 0 0 1 16 0v2",
+  dots: "M5 12h.1M12 12h.1M19 12h.1",
+  edit: "m16 3 5 5L8 21H3v-5ZM14 5l5 5",
+  up: "m6 15 6-6 6 6",
+  back: "M19 12H5m6-6-6 6 6 6",
 } as const;
 export type GlyphName = keyof typeof paths;
 export function Glyph({ name, size = 20 }: { name: GlyphName; size?: number }) {

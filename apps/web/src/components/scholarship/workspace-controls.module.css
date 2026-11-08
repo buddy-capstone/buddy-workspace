@@ -1,0 +1,61 @@
+.account { position: relative; margin-top: auto; padding-top: 18px; border-top: 1px solid #e9edf7; }
+.profileButton { width: 100%; display: flex; align-items: center; gap: 11px; padding: 11px 9px; text-align: left; border-radius: 14px; }
+.profileButton:hover { background: #f4f2fc; }
+.avatar { flex-shrink: 0; display: grid; place-items: center; width: 37px; height: 37px; background: #ece7ff; color: #6340cf; font-weight: 700; border-radius: 50%; }
+.profileButton > span:nth-child(2) { min-width: 0; flex: 1; }
+.profileButton strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #1b2559; }
+.profileButton small { display: block; margin-top: 4px; color: #697697; font-size: 11px; }
+.profileButton > svg { color: #697697; }
+.accountMenu { position: absolute; bottom: calc(100% - 8px); left: 0; right: 0; padding: 6px; background: #fff; border: 1px solid #e9edf7; border-radius: 16px; box-shadow: 0 14px 50px #1b255922; z-index: 60; }
+.accountMenu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; text-align: left; border-radius: 10px; font-size: 14px; }
+.accountMenu button:hover, .accountMenu button:focus-visible { background: #f3efff; }
+.accountMenu button > svg:last-child { margin-left: auto; color: #8b91a8; }
+.settingsBody { padding: 26px; color: #1b2559; }
+.settingsBody label:not(.settingToggle) { display: block; margin-bottom: 20px; font-size: 14px; font-weight: 600; }
+.settingsBody input:not([type="checkbox"]), .settingsBody select { display: block; width: 100%; padding: 11px 12px; margin-top: 8px; border: 1px solid #dfe3ee; border-radius: 10px; background: #fff; font-weight: 400; }
+.settingsBody label small { font-weight: 400; color: #697697; font-size: 12px; }
+.settingsBody form > button { width: 100%; }
+.profilePreview { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.profilePreview .avatar { width: 54px; height: 54px; font-size: 22px; }
+.accountInfo { display: grid; gap: 7px; padding: 18px; border-radius: 14px; background: #f5f6fc; margin-bottom: 24px; font-size: 14px; }
+.accountInfo small, .helpText { color: #697697; font-size: 12px; line-height: 1.8; }
+.settingToggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.settingToggle small { display: block; margin-top: 5px; }
+.settingToggle input { accent-color: #603cff; width: 19px; height: 19px; }
+.helpItem { margin-bottom: 22px; }
+.helpItem strong { font-size: 14px; }
+.helpItem p { font-size: 13px; line-height: 1.8; color: #697697; margin-top: 6px; }
+.settingsBody > button { margin-top: 18px; }
+.aiLauncher { position: fixed; right: 26px; bottom: 24px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: white; background: linear-gradient(145deg, #8a68ff, #603cff 60%, #4b27d6); box-shadow: 0 8px 25px #603cff40, inset 0 1px 0 #ffffff50; z-index: 70; border: 1px solid #ffffff44; }
+.aiLauncher:hover { transform: translateY(-2px); }
+.chatPanel { position: fixed; z-index: 70; right: 26px; bottom: 96px; width: 390px; height: min(650px, calc(100dvh - 122px)); background: white; border: 1px solid #e6e1f3; border-radius: 23px; box-shadow: 0 20px 65px #1b25592a; overflow: hidden; }
+.chatPanel[hidden] { display: none; }
+.chatContent { height: 100%; min-height: 0; }
+.chatContent > :first-child { height: 100%; }
+.chatContent > section > header, .chatContent > div > div:first-child { padding-right: 52px; }
+.chatClose { position: absolute; right: 12px; top: 19px; display: grid; place-items: center; border-radius: 9px; width: 30px; height: 30px; color: #697697; z-index: 2; }
+.chatClose:hover { background: #f2efff; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.boardColumn { min-width: 0; padding: 17px; background: #f2f4fa; border: 1px solid #edf0f7; border-radius: 20px; min-height: 460px; }
+.boardColumn > header { display: flex; align-items: center; gap: 8px; margin: 1px 0 18px; }
+.boardColumn > header > span { width: 8px; height: 8px; border-radius: 50%; background: #a0a8bb; }
+.boardColumn[data-column="active"] > header > span { background: #8060e8; }
+.boardColumn[data-column="done"] > header > span { background: #38a384; }
+.boardColumn > header h2 { font-size: 14px; }
+.boardColumn > header strong { font-size: 12px; color: #737d96; background: #e7eaf3; border-radius: 6px; padding: 1px 6px; font-weight: 500; }
+.boardCards { display: grid; gap: 12px; }
+.workCard { width: 100%; min-width: 0; background: white; border: 1px solid #e9eaf3; border-radius: 16px; padding: 17px; text-align: left; box-shadow: 0 4px 14px -8px #1b25591c; }
+.workCard:hover { border-color: #c6b7f3; transform: translateY(-2px); box-shadow: 0 8px 20px -12px #603cff40; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; color: #8a93a9; font-size: 11px; margin-bottom: 13px; }
+.workCard h3 { font-size: 15px; font-weight: 650; color: #1b2559; line-height: 1.6; overflow-wrap: anywhere; }
+.workCard > p { color: #7b849d; font-size: 12px; margin-top: 4px; }
+.cardMeta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.cardMeta > span { font-size: 11px; color: #7157b0; background: #f2edfc; padding: 4px 8px; border-radius: 6px; }
+.cardMeta > span[data-stage="supplement"], .cardMeta > span[data-stage="held"] { background: #fff4e4; color: #936b29; }
+.cardMeta > span[data-stage="closed"] { background: #eaf7ef; color: #347a59; }
+.cardMeta strong { font-size: 13px; font-weight: 600; color: #465274; }
+.workCard footer { border-top: 1px solid #f0f1f7; margin-top: 16px; padding-top: 12px; display: flex; align-items: center; justify-content: space-between; color: #8c95a9; font-size: 11px; }
+.workCard footer > span { display: flex; align-items: center; gap: 5px; }
+.emptyColumn { display: grid; justify-items: center; gap: 11px; color: #939bb0; padding: 70px 5px; font-size: 12px; }
+@media (max-width: 1100px) and (min-width: 761px) { .board { gap: 12px; } .boardColumn { padding: 12px; } .workCard { padding: 13px; } }
+@media (max-width: 760px) { .board { grid-template-columns: 1fr; gap: 16px; } .boardColumn { min-height: 0; } .emptyColumn { padding: 24px 5px; } .aiLauncher { right: 18px; bottom: 18px; width: 54px; height: 54px; } .chatPanel { right: 12px; left: 12px; bottom: 84px; width: auto; height: min(620px, calc(100dvh - 104px)); } .settingsBody { padding: 22px; } }

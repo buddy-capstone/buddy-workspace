@@ -4,9 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ROLES, STAGE_LABELS, RULE_VERSION, PAYMENT_METHOD_LABELS, createWorkflowCases, getRoleCases, getExceptions, getMissingDocuments, getNextActions, applyAction, type Role, type WorkflowCase, type WorkflowAction, type PaymentMethod } from '@/lib/scholarship-workflow';
 import { loadDocuments, saveDocuments, prepareUpload, MAX_TOTAL_BYTES, type DocumentRecord, type Category } from '@/lib/scholarship-documents';
 import { initialWorkflowEvidence, loadLocalWorkflow, persistLocalWorkflow, projectEvidence } from '@/lib/workflow-local';
-import { ScholarshipWorkspace } from './workspace';
+import { DocumentExplorer } from './document-explorer';
+import { AccountMenu, AccountDialog, defaultProfile, PROFILE_KEY, type Profile, type AccountPanel } from './account-menu';
+import { FloatingAssistant } from './floating-assistant';
+import { WorkflowBoard } from './workflow-board';
 import { WorkflowCaseDetail } from './workflow-case-detail';
 import { WorkflowAssistant } from './workflow-assistant';
+import { WorkflowAccent, useWorkflowMotion } from './workflow-effects';
 import { DocumentPreview, downloadDocument } from './document-detail';
 import { Glyph, Modal, type GlyphName } from './ui';
 import base from './workspace.module.css';
@@ -15,27 +19,12 @@ import styles from './workflow-workspace.module.css';
 type Page = 'overview' | 'cases' | 'documents' | 'payments' | 'history' | 'assumptions';
 type Filter = 'all' | 'attention' | 'intake' | 'review' | 'approval' | 'payment' | 'result';
 const roleTitles: Record<Role, string> = { scholarship: '장학행정 업무함', student: '내 장학 현황', department: '학과 추천 업무함', approver: '장학 결재함', payment: '지급 인계 업무함', auditor: '업무 이력 살펴보기' };
-const roleDescriptions: Record<Role, string> = {
-  scholarship: '추천부터 결과 확인까지, 확인이 필요한 업무부터 차근차근.',
-  student: '추천받은 장학금과 내가 제출할 증빙을 확인하세요.',
-  department: '추천한 학생의 서류와 담당 부서로 넘어간 진행 상황을 확인하세요.',
-  approver: '담당자의 검토 근거를 확인하고 다음 단계로 전달하세요.',
-  payment: '승인된 금액과 명세를 대조하고, 모의 처리 결과를 확인하세요.',
-  auditor: '업무별 처리 근거와 제안 규칙 버전, 변경 기록을 확인하세요.',
-};
 const navItems: { id: Page; label: string; icon: GlyphName; roles?: Role[] }[] = [
   { id: 'overview', label: '업무함', icon: 'grid' },
   { id: 'cases', label: '접수·검토', icon: 'list' },
   { id: 'documents', label: '문서 관리', icon: 'folder', roles: ['scholarship'] },
   { id: 'payments', label: '지급 연계', icon: 'restore', roles: ['scholarship', 'payment', 'approver', 'auditor'] },
   { id: 'history', label: '처리 이력', icon: 'clock', roles: ['scholarship', 'department', 'approver', 'payment', 'auditor'] },
-];
-const phases: { filter: Filter; label: string; owner: string; icon: GlyphName }[] = [
-  { filter: 'intake', label: '추천·접수', owner: '학과 · 학생', icon: 'file' },
-  { filter: 'review', label: '사전검토', owner: '장학 담당자', icon: 'search' },
-  { filter: 'approval', label: '결재', owner: '결재권자', icon: 'check' },
-  { filter: 'payment', label: '지급 인계', owner: '지급 담당자', icon: 'restore' },
-  { filter: 'result', label: '결과 확인', owner: '기존 시스템', icon: 'shield' },
 ];
 const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value) + '원';
 function inPhase(record: WorkflowCase, filter: Filter) {
@@ -46,14 +35,6 @@ function inPhase(record: WorkflowCase, filter: Filter) {
   if (filter === 'result') return ['result_received', 'closed', 'recovery'].includes(record.stage);
   return true;
 }
-function nextOwner(record: WorkflowCase) {
-  if (record.stage === 'supplement') return '학생 · 추천 부서';
-  if (['received', 'reviewing', 'held', 'rejected'].includes(record.stage)) return '장학 담당자';
-  if (record.stage === 'approval_requested') return '결재권자';
-  if (['approved', 'payment_requested'].includes(record.stage)) return '지급 담당자';
-  if (record.stage === 'result_received') return '장학 담당자';
-  return record.stage === 'closed' ? '처리 종료' : '담당자 확인';
-}
 function visibleIssues(record: WorkflowCase, role: Role) {
   if (role === 'student') return getMissingDocuments(record).filter(name => name === '수상 증빙').map(detail => ({ code: 'missing_docs', label: '내 증빙 보완', detail }));
   if (role === 'department') return getMissingDocuments(record).map(detail => ({ code: 'missing_docs', label: '서류 보완', detail }));
@@ -62,6 +43,10 @@ function visibleIssues(record: WorkflowCase, role: Role) {
 }
 
 export function WorkflowWorkspace() {
+  const motionAllowed = useWorkflowMotion();
+  const [profile, setProfile] = useState<Profile>(defaultProfile);
+  const [accountPanel, setAccountPanel] = useState<AccountPanel | null>(null);
+  const effectsActive = motionAllowed && profile.effects;
   const [cases, setCases] = useState<WorkflowCase[]>([]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [ready, setReady] = useState(false);
@@ -88,7 +73,12 @@ export function WorkflowWorkspace() {
         const storedDocs = await loadDocuments();
         const evidence = initialWorkflowEvidence(storedDocs);
         if (evidence.length) await saveDocuments(evidence);
-        if (live) { setCases(savedCases); setDocuments([...storedDocs, ...evidence]); setReady(true); }
+        if (live) {
+          try { const value = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null');
+            if (value && typeof value.name === 'string' && value.name.trim()) setProfile({ name: value.name.slice(0, 32), email: typeof value.email === 'string' ? value.email.slice(0, 120) : '', effects: value.effects !== false, compact: value.compact === true });
+          } catch { /* Use defaults if optional profile storage is unavailable. */ }
+          setCases(savedCases); setDocuments([...storedDocs, ...evidence]); setReady(true);
+        }
       } catch { if (live) setLoadError('로컬 업무 상태를 읽지 못했어요. 사이트 저장소 설정을 확인한 뒤 다시 불러와 주세요.'); }
     }
     void initialize();
@@ -102,7 +92,6 @@ export function WorkflowWorkspace() {
   const detail = scoped.find(record => record.id === detailId);
   const source = documents.find(document => document.id === sourceId && !document.deletedAt
     && scoped.some(record => record.id === document.applicant) && (role !== 'student' || document.category === '수상 증빙'));
-  const attention = scoped.filter(record => visibleIssues(record, role).length);
   const filtered = scoped.filter(record => (filter === 'attention' ? visibleIssues(record, role).length > 0 : inPhase(record, filter))
     && `${record.id} ${record.studentAlias} ${record.department}`.toLowerCase().includes(query.trim().toLowerCase()));
   const paymentCases = scoped.filter(record => record.approvedAmount !== null && ['approved', 'payment_requested', 'result_received', 'closed', 'recovery'].includes(record.stage));
@@ -111,7 +100,11 @@ export function WorkflowWorkspace() {
   function navigate(next: Page) { setPage(next); setFilter('all'); setQuery(''); setMobileNav(false); }
   function changeRole(next: Role) { setRole(next); setPage('overview'); setFilter('all'); setQuery(''); setSelectedId(null); setDetailId(null); setSourceId(null); setMobileNav(false); setMobileAi(false); }
   function showCase(id: string) { setSelectedId(id); setDetailId(id); setMobileAi(false); }
-  function phaseFilter(next: Filter) { setFilter(next); setPage('cases'); }
+  function saveProfile(next: Profile) {
+    if (!next.name.trim()) return false;
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); setProfile(next); return true; }
+    catch { return false; }
+  }
 
   async function execute(record: WorkflowCase, action: WorkflowAction) {
     if (mutation.current) return { ok: false, error: '앞선 작업을 저장하고 있어요.' };
@@ -164,58 +157,39 @@ export function WorkflowWorkspace() {
     catch { return '추천 건을 저장하지 못했어요. 다시 시도해 주세요.'; }
   }
 
-  const navigation = (surface: 'desktop' | 'mobile') => <>
-    <div className={styles.brand}><span>b.</span><div><strong>BUDDY</strong><small>장학행정 워크스페이스</small></div></div>
-    <div className={styles.roleControl}><label htmlFor={`workflow-role-${surface}`}>역할 미리보기</label><select id={`workflow-role-${surface}`} value={role} onChange={event => changeRole(event.target.value as Role)}>{ROLES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><p>{role === 'student' ? '예시 학생 A · 본인 화면' : role === 'department' ? '컴퓨터공학과 · 예시 부서' : '합성자료로 업무 흐름 살펴보기'}</p></div>
-    <p className={styles.navCaption}>워크스페이스</p><nav aria-label="업무 메뉴">{activeNav.map(item => <button key={item.id} className={styles.navItem} aria-current={page === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><Glyph name={item.icon} size={19} /><span>{item.id === 'cases' && role === 'student' ? '내 추천 건' : item.id === 'cases' && role === 'approver' ? '결재 요청' : item.id === 'cases' && role === 'department' ? '추천 건 관리' : item.label}</span>{item.id === 'cases' && <small>{scoped.length}</small>}</button>)}</nav>
-    <div className={styles.sideDivider} /><p className={styles.navCaption}>현재 검증할 업무</p><div className={styles.projectCard}><span>학과 추천형 · 가설 01</span><strong>공모전 입상 장학금</strong><p>2026학년도 2학기<br />추천부터 결과 확인까지</p><small><span />인터뷰 확인 대기</small></div>
-    <div className={styles.sideBottom}><button className={styles.navItem} aria-current={page === 'assumptions' ? 'page' : undefined} onClick={() => navigate('assumptions')}><Glyph name="settings" size={19} /><span>운영 가정·인터뷰</span></button><div className={styles.localNote}><Glyph name="shield" size={16} /><p>합성자료 · 이 브라우저에 보관<br /><span>역할 전환은 실제 로그인이 아니에요.</span></p></div></div>
+  const navigation = () => <>
+    <div className={styles.brand}><span>b.</span><div><strong>BUDDY</strong></div></div>
+    <nav className={styles.cleanNav} aria-label="업무 메뉴">{activeNav.map(item => <button key={item.id} className={styles.navItem} aria-current={page === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><Glyph name={item.icon} size={19} /><span>{item.label}</span>{item.id === 'cases' && <small>{scoped.length}</small>}</button>)}</nav>
+    <AccountMenu profile={profile} role={role} onPanel={panel => { setMobileNav(false); setAccountPanel(panel); }} />
   </>;
   const assistant = <WorkflowAssistant key={`${role}:${current?.id ?? 'empty'}`} record={current} role={role} onOpenCase={() => current && showCase(current.id)} onOpenAssumptions={() => { navigate('assumptions'); setMobileAi(false); }} />;
-  const title = page === 'overview' ? roleTitles[role] : page === 'cases' ? (role === 'student' ? '내 추천 건' : role === 'department' ? '추천 건 관리' : role === 'approver' ? '결재 요청' : '접수·검토') : page === 'payments' ? '지급 인계와 결과 확인' : page === 'history' ? '처리 근거와 이력' : '운영 가정·인터뷰';
+  const title = page === 'overview' ? roleTitles[role] : page === 'cases' ? '접수·검토' : page === 'documents' ? '문서 관리' : page === 'payments' ? '지급 연계' : page === 'history' ? '처리 이력' : '운영 정보';
 
-  return <div className={`${base.app} ${styles.app}`}>
+  return <div className={`${base.app} ${styles.app}`} data-motion={effectsActive ? 'on' : 'off'}>
     <a className={base.skipLink} href="#workflow-main">본문으로 이동</a>
-    <aside className={styles.sidebar}>{navigation('desktop')}</aside>
+    <aside className={styles.sidebar}>{navigation()}</aside>
     <div className={styles.shell}>
-      <header className={styles.topbar}><button className={`${base.iconButton} ${styles.mobileOnly}`} aria-label="업무 메뉴 열기" onClick={() => setMobileNav(true)}><Glyph name="menu" /></button><div className={styles.breadcrumb}><span>BUDDY</span><Glyph name="chevron" size={13} /><strong>{page === 'documents' ? '문서 관리' : title}</strong></div><div className={styles.topRight}><span className={styles.term}>2026학년도 2학기</span><span className={styles.mockBadge}>모의 연계</span><button className={`${base.iconButton} ${styles.aiToggle}`} aria-label="업무 AI 열기" onClick={() => setMobileAi(true)}><Glyph name="spark" /></button></div></header>
-      <div className={styles.notice}><span><Glyph name="file" size={15} /><strong>인터뷰 전 업무 가설</strong><span className={styles.noticeDetail}>실제 부서·필수서류·결재 절차는 확인 후 조정해요.</span></span><button onClick={() => navigate('assumptions')}>확인할 내용<Glyph name="arrow" size={14} /></button></div>
-      <div className={`${styles.workspaceBody} ${page === 'documents' || page === 'assumptions' ? styles.fullWidth : ''}`}>
+      <header className={styles.topbar}><button className={`${base.iconButton} ${styles.mobileOnly}`} aria-label="업무 메뉴 열기" onClick={() => setMobileNav(true)}><Glyph name="menu" /></button><div className={styles.breadcrumb}><span>워크스페이스</span><Glyph name="chevron" size={13} /><strong>{title}</strong></div><span className={styles.demoBadge}>데모</span></header>
+      <div className={styles.cleanWorkspace}>
         <main id="workflow-main" className={styles.main}>
           {loadError && <div className={base.error} role="alert"><Glyph name="warning" /><span>{loadError}</span><button className={base.secondary} onClick={() => window.location.reload()}>다시 불러오기</button></div>}
-          {page === 'documents' ? ready && <ScholarshipWorkspace embedded onDocumentsChange={setDocuments} /> : <>
-            <div className={styles.pageHeading}><div><p className={styles.kicker}>{role === 'student' ? 'MY SCHOLARSHIP' : 'SCHOLARSHIP OPERATIONS'}</p><h1>{title}</h1><p>{page === 'overview' ? roleDescriptions[role] : page === 'assumptions' ? '예상하는 운영 구조와, 인터뷰에서 꼭 확인할 내용을 나눠 두었어요.' : '예시 업무를 열어 원문과 처리 근거를 확인하세요.'}</p></div>{role === 'department' && ['overview', 'cases'].includes(page) ? <button className={base.primary} disabled={!ready} onClick={() => setNewRecommendation(true)}><Glyph name="plus" size={18} />모의 추천 등록</button> : page === 'overview' && <span className={styles.stagePill}>학과 추천형 장학금 1종</span>}</div>
-            {!ready && !loadError ? <div className={base.loading} role="status"><div /><div />모의 업무를 불러오고 있어요…</div> : <>
-            {page === 'overview' && <>
-              <section className={styles.metrics} aria-label="업무 현황">{[
-                { label: role === 'student' ? '내 추천 건' : '접수·추천 건', count: scoped.length, filter: 'all', icon: 'folder', tone: 'blue', hint: '현재 업무 전체 보기' },
-                { label: role === 'student' ? '증빙 보완 필요' : '담당자 확인 필요', count: attention.length, filter: 'attention', icon: 'warning', tone: 'amber', hint: '근거와 함께 확인해요' },
-                { label: '승인 요청', count: scoped.filter(record => record.stage === 'approval_requested').length, filter: 'approval', icon: 'check', tone: 'purple', hint: '사람의 결정이 필요해요' },
-                { label: '지급 인계', count: scoped.filter(record => ['approved', 'payment_requested'].includes(record.stage)).length, filter: 'payment', icon: 'restore', tone: 'green', hint: '명세와 결과를 대조해요' },
-              ].map(metric => <button key={metric.filter} className={styles.metric} onClick={() => phaseFilter(metric.filter as Filter)}><span>{metric.label}<i data-tone={metric.tone}><Glyph name={metric.icon as GlyphName} size={18} /></i></span><strong>{metric.count}<small>건</small></strong><p>{metric.hint}<Glyph name="chevron" size={12} /></p></button>)}</section>
-              <section className={styles.flowPanel} aria-label="예상 업무 흐름"><div className={styles.sectionHeading}><h2>하나의 업무로 이어지는 장학행정</h2><span>예상 인계 흐름</span></div><div className={styles.flow}>{phases.map((phase, index) => <button key={phase.filter} onClick={() => phaseFilter(phase.filter)}><span className={styles.flowIcon}><Glyph name={phase.icon} size={20} /></span><strong>{phase.label}<small>{scoped.filter(record => inPhase(record, phase.filter)).length}</small></strong><p>{phase.owner}</p>{index < phases.length - 1 && <span className={styles.flowArrow}><Glyph name="chevron" size={15} /></span>}</button>)}</div><div className={styles.flowFoot}><Glyph name="shield" size={14} />선발·승인은 사람이, 실제 집행은 기존 학교 시스템에서 진행하는 구조를 가정했어요.</div></section>
-              <div className={styles.priorityTitle}><h2>{role === 'student' ? '지금 내가 확인할 내용' : '우선 확인할 업무'}</h2><span>담당자 판단을 돕는 확인 항목</span></div>
-              <section className={styles.priorityGrid}>{attention.slice(0, 3).map(record => { const issue = visibleIssues(record, role)[0]; return <button key={record.id} onClick={() => showCase(record.id)}><span className={styles.issueIcon} data-code={issue.code}><Glyph name={issue.code === 'missing_docs' ? 'file' : issue.code === 'amount' ? 'restore' : 'warning'} size={20} /></span><div><strong>{issue.label}<small>1건</small></strong><p>{record.id} · {record.studentAlias}</p></div><Glyph name="chevron" size={14} /></button>; })}{!attention.length && <div className={styles.noIssues}><Glyph name="check" />표시된 확인 항목이 없어요. 검토 범위 밖의 내용은 담당자가 따로 확인해 주세요.</div>}</section>
-            </>}
-            {['overview', 'cases'].includes(page) && <section className={styles.casePanel} aria-label="추천·검토 업무 목록"><div className={styles.sectionHeading}><h2>{page === 'overview' ? '추천·검토 건' : '업무 목록'}<span>{filtered.length}</span></h2><label className={styles.search}><Glyph name="search" size={16} /><input aria-label="업무 검색" type="search" placeholder="업무번호, 학생, 부서 검색" value={query} onChange={event => setQuery(event.target.value)} /></label></div><div className={styles.caseTabs}>{([{ id: 'all', label: '전체' }, { id: 'attention', label: '확인 필요' }, { id: 'approval', label: '승인 요청' }, { id: 'payment', label: '지급 인계' }] as { id: Filter; label: string }[]).map(tab => <button key={tab.id} aria-pressed={filter === tab.id} onClick={() => setFilter(tab.id)}>{tab.label}{tab.id === 'attention' && <small>{attention.length}</small>}</button>)}{['intake', 'review', 'result'].includes(filter) && <button aria-pressed="true" onClick={() => setFilter('all')}>{phases.find(phase => phase.filter === filter)?.label}<Glyph name="close" size={12} /></button>}</div><div className={styles.tableHeading}><span>업무 / 대상자</span><span>진행 상태</span><span>{role === 'student' ? '안내 사항' : '확인할 항목'}</span><span>다음 담당</span></div>
-              {filtered.map(record => { const issues = visibleIssues(record, role); return <button key={record.id} className={styles.caseRow} data-selected={current?.id === record.id} onClick={() => showCase(record.id)}><div className={styles.caseName}><span className={styles.caseIcon}><Glyph name="file" size={21} /></span><div><strong>{record.id}<span>{record.studentAlias}</span></strong><small>{record.department} · 공모전 입상</small></div></div><span className={styles.status} data-stage={record.stage}>{STAGE_LABELS[record.stage]}</span><div className={styles.rowIssue}>{issues.length ? <><strong data-alert="true">{issues[0].label}{issues.length > 1 && ` +${issues.length - 1}`}</strong><small>{role === 'student' ? '내 증빙을 확인해 주세요' : '원문과 대조가 필요해요'}</small></> : <><strong>기본 확인 항목 충족</strong><small>최종 판단은 담당자가 진행해요</small></>}</div><span className={styles.owner}>{nextOwner(record)}<Glyph name="chevron" size={15} /></span></button>; })}
-              {!filtered.length && <div className={styles.empty}><Glyph name="search" size={30} /><h3>조건에 맞는 업무가 없어요</h3><p>검색어나 진행 단계 필터를 바꿔 보세요.</p><button className={base.secondary} onClick={() => { setQuery(''); setFilter('all'); }}>전체 보기</button></div>}
-              <footer className={styles.listFooter}><span>{filtered.length}건 · 합성 추천 자료</span><span>{RULE_VERSION} · 제안 규칙</span></footer>
-            </section>}
-            {page === 'payments' && <><div className={styles.integrationBanner}><span><Glyph name="restore" size={24} /></span><div><h2>학교 시스템과의 연결을 미리 살펴봐요</h2><p>지급 지시를 실제로 보내지 않아요. 요청번호를 기준으로 모의 응답과 중복 처리를 확인해요.</p></div><strong>실제 API 미연결</strong></div><div className={styles.adapterGrid}>{['학적·장학 이력', '전자결재', '회계·지급 결과'].map((item, index) => <div key={item}><span>연계 영역 0{index + 1}</span><h3>{item}</h3><p>{index === 0 ? '합성 조회값 대조' : index === 1 ? '역할별 모의 승인 기록' : '동일 요청번호로 모의 결과 확인'}</p><small>연계 방식 · 담당 부서 확인 필요</small></div>)}</div><section className={styles.casePanel}><div className={styles.sectionHeading}><h2>지급 인계 명세<span>{paymentCases.length}</span></h2><span>승인 상태를 가진 예시만 표시</span></div>{paymentCases.map(record => <button key={record.id} className={styles.paymentRow} onClick={() => showCase(record.id)}><div><strong>{record.requestId ?? '요청번호 발급 전'}</strong><p>{record.id} · {record.studentAlias}</p><small>{record.fund}</small></div><div><span>모의 승인액</span><strong>{won(record.approvedAmount ?? 0)}</strong></div><div data-mismatch={record.approvedAmount !== record.paymentAmount}><span>지급 명세</span><strong>{won(record.paymentAmount)}</strong></div><div><span>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</span><strong className={styles.status} data-stage={record.stage}>{record.externalResult ? `모의 결과 · ${record.externalResult.status === 'success' ? '성공' : record.externalResult.status === 'failed' ? '실패' : '보류'}` : STAGE_LABELS[record.stage]}</strong></div><Glyph name="chevron" size={16} /></button>)}{!paymentCases.length && <div className={styles.empty}><Glyph name="shield" size={30} /><h3>승인된 지급 인계 건이 없어요</h3><p>담당자 검토와 결재를 거친 뒤 인계할 수 있어요.</p></div>}</section></>}
-            {page === 'history' && <section className={styles.casePanel}><div className={styles.sectionHeading}><h2>모의 처리 이력</h2><span>로컬 작업 기록 · 실제 감사로그 아님</span></div><div className={styles.historyList}>{scoped.flatMap(record => record.history.map(entry => ({ ...entry, caseId: record.id, student: record.studentAlias }))).sort((a, b) => b.at.localeCompare(a.at)).map(entry => <button key={`${entry.caseId}-${entry.id}`} onClick={() => showCase(entry.caseId)}><span className={styles.historyDot} /><div><strong>{entry.label}<small>{entry.caseId} · {entry.student}</small></strong><p>{entry.reason}</p><span>{ROLES.find(item => item.id === entry.role)?.label} · {entry.ruleVersion}</span></div><time>{new Date(entry.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></button>)}</div></section>}
+          {page === 'documents' ? ready && <DocumentExplorer compact={profile.compact} onDocumentsChange={setDocuments} /> : <>
+            <div className={styles.cleanHeading}><div><h1>{title}</h1>{['overview', 'cases'].includes(page) && <span>{scoped.length}개 업무</span>}</div>{page === 'overview' && profile.effects && <div className={styles.smallAccent}><WorkflowAccent active={effectsActive} /></div>}{role === 'department' && ['overview', 'cases'].includes(page) && <button className={base.primary} disabled={!ready} onClick={() => setNewRecommendation(true)}><Glyph name="plus" size={17} />추천 등록</button>}</div>
+            {!ready && !loadError ? <div className={base.loading} role="status">업무를 불러오는 중…</div> : <>
+            {['overview', 'cases'].includes(page) && <><div className={styles.boardToolbar}><div className={styles.boardFilters}>{([{ id: 'all', label: '전체 업무' }, { id: 'attention', label: '확인 필요' }, { id: 'approval', label: '결재 대기' }] as const).map(item => <button key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div><label className={styles.boardSearch}><Glyph name="search" size={17} /><input aria-label="업무 검색" type="search" placeholder="업무 검색" value={query} onChange={event => setQuery(event.target.value)} /></label></div><WorkflowBoard records={filtered} role={role} onOpen={showCase} /></>}
+            {page === 'payments' && <section className={styles.casePanel}><div className={styles.sectionHeading}><h2>지급 인계 명세<span>{paymentCases.length}</span></h2></div>{paymentCases.map(record => <button key={record.id} className={styles.paymentRow} onClick={() => showCase(record.id)}><div><strong>{record.requestId ?? '요청번호 발급 전'}</strong><p>{record.id} · {record.studentAlias}</p><small>{record.fund}</small></div><div><span>모의 승인액</span><strong>{won(record.approvedAmount ?? 0)}</strong></div><div data-mismatch={record.approvedAmount !== record.paymentAmount}><span>지급 명세</span><strong>{won(record.paymentAmount)}</strong></div><div><span>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</span><strong className={styles.status} data-stage={record.stage}>{record.externalResult ? `모의 결과 · ${record.externalResult.status === 'success' ? '성공' : record.externalResult.status === 'failed' ? '실패' : '보류'}` : STAGE_LABELS[record.stage]}</strong></div><Glyph name="chevron" size={16} /></button>)}{!paymentCases.length && <div className={styles.empty}><Glyph name="shield" size={30} /><h3>승인된 지급 인계 건이 없어요</h3><p>담당자 검토와 결재를 거친 뒤 인계할 수 있어요.</p></div>}</section>}
+            {page === 'history' && <section className={styles.casePanel}><div className={styles.sectionHeading}><h2>처리 이력</h2></div><div className={styles.historyList}>{scoped.flatMap(record => record.history.map(entry => ({ ...entry, caseId: record.id, student: record.studentAlias }))).sort((a, b) => b.at.localeCompare(a.at)).map(entry => <button key={`${entry.caseId}-${entry.id}`} onClick={() => showCase(entry.caseId)}><span className={styles.historyDot} /><div><strong>{entry.label}<small>{entry.caseId} · {entry.student}</small></strong><p>{entry.reason}</p><span>{ROLES.find(item => item.id === entry.role)?.label}</span></div><time>{new Date(entry.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></button>)}</div></section>}
             {page === 'assumptions' && <Assumptions />}
             </>}
-            <footer className={styles.footer}>합성자료 기반 업무 시연 · 대학의 확정 절차, 실제 승인·지급 또는 운영 권한을 의미하지 않아요.</footer>
           </>}
         </main>
-        {page !== 'documents' && page !== 'assumptions' && <aside className={styles.assistant} aria-label="업무 검토 도우미">{assistant}</aside>}
       </div>
     </div>
-    {mobileNav && <Modal title="업무 메뉴" onClose={() => setMobileNav(false)}><div className={styles.mobileNavigation}>{navigation('mobile')}</div></Modal>}
-    {mobileAi && <Modal title="BUDDY AI 업무 도우미" onClose={() => setMobileAi(false)}><div className={styles.mobileAssistant}>{assistant}</div></Modal>}
-    {detail && !source && <Modal title="업무 상세 · 합성자료" wide onClose={() => { if (!busy) setDetailId(null); }}><WorkflowCaseDetail key={`${role}:${detail.id}`} record={detail} role={role} documents={documents.filter(document => !document.deletedAt && document.applicant === detail.id && (role !== 'student' || document.category === '수상 증빙'))} busy={busy} onAction={action => execute(detail, action)} onUpload={(file, category) => uploadEvidence(detail, file, category)} onOpenDocument={setSourceId} /></Modal>}
-    {source && <Modal title="근거 원문" wide onClose={() => setSourceId(null)}><div className={styles.sourceHeader}><div><h3>{source.name}</h3><p>{source.applicant} · {source.demo ? '합성 예시 원문' : '업로드한 원본'} · 지급 판단 근거로 확정되지 않음</p></div><button className={base.secondary} onClick={() => downloadDocument(source)}><Glyph name="download" size={17} />원본 내려받기</button></div><div className={styles.sourceBody}><DocumentPreview document={source} /></div></Modal>}
+    <FloatingAssistant open={mobileAi} onOpenChange={setMobileAi} enabled={page !== 'documents'}>{assistant}</FloatingAssistant>
+    {mobileNav && <Modal title="업무 메뉴" onClose={() => setMobileNav(false)}><div className={styles.mobileNavigation}>{navigation()}</div></Modal>}
+    {accountPanel && <AccountDialog key={accountPanel} panel={accountPanel} profile={profile} role={role} onRole={changeRole} onSave={saveProfile} onClose={() => setAccountPanel(null)} onHelp={() => { setAccountPanel(null); navigate('assumptions'); }} />}
+    {detail && !source && <Modal title="업무 상세" wide onClose={() => { if (!busy) setDetailId(null); }}><WorkflowCaseDetail key={`${role}:${detail.id}`} record={detail} role={role} documents={documents.filter(document => !document.deletedAt && document.applicant === detail.id && (role !== 'student' || document.category === '수상 증빙'))} busy={busy} onAction={action => execute(detail, action)} onUpload={(file, category) => uploadEvidence(detail, file, category)} onOpenDocument={setSourceId} /></Modal>}
+    {source && <Modal title="근거 원문" wide onClose={() => setSourceId(null)}><div className={styles.sourceHeader}><div><h3>{source.name}</h3><p>{source.applicant}</p></div><button className={base.secondary} onClick={() => downloadDocument(source)}><Glyph name="download" size={17} />원본 내려받기</button></div><div className={styles.sourceBody}><DocumentPreview document={source} /></div></Modal>}
     {newRecommendation && <Modal title="모의 추천 등록" onClose={() => setNewRecommendation(false)}><RecommendationForm onSubmit={addRecommendation} /></Modal>}
     {toast && <div className={base.toast} role="status"><Glyph name="check" size={18} /><span>{toast}</span><button aria-label="알림 닫기" onClick={() => setToast('')}><Glyph name="close" size={16} /></button></div>}
   </div>;

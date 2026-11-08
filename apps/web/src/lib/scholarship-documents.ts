@@ -14,6 +14,7 @@ export type DocumentRecord = {
   text: string; category: Category; reason: string; applicant: string;
   status: ReviewStatus; note: string; createdAt: string; updatedAt: string;
   deletedAt: string | null; hash: string; demo: boolean;
+  folderId?: string | null;
   history: { at: string; message: string }[];
 };
 
@@ -78,9 +79,16 @@ export function createDemoDocuments(): DocumentRecord[] {
 let database: Promise<IDBDatabase> | undefined;
 function openDatabase() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("buddy-scholarship-local-v1", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("documents", { keyPath: "id" });
-    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+    const request = indexedDB.open("buddy-scholarship-local-v1", 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("documents")) db.createObjectStore("documents", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("folders")) {
+        const store = db.createObjectStore("folders", { keyPath: "id" });
+        categories.forEach((name, index) => store.put({ id: `category-${index}`, name, parentId: null, deletedAt: null, updatedAt: new Date().toISOString() }));
+      }
+    };
+    request.onsuccess = () => { request.result.onversionchange = () => { request.result.close(); database = undefined; }; resolve(request.result); };
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("다른 탭을 닫고 다시 시도해 주세요."));
   }).catch(error => { database = undefined; throw error; });
@@ -95,6 +103,32 @@ export async function saveDocuments(documents: DocumentRecord[]) {
     transaction.onabort = () => reject(transaction.error ?? new Error("문서를 저장하지 못했어요."));
     transaction.onerror = () => reject(transaction.error);
     for (const document of documents) transaction.objectStore("documents").put(document);
+  });
+}
+
+export type DocumentFolder = { id: string; name: string; parentId: string | null; deletedAt: string | null; updatedAt: string };
+
+export async function loadDocumentFolders(): Promise<DocumentFolder[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('folders', 'readonly');
+    const request = transaction.objectStore('folders').getAll();
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+/** Folder and file changes commit together; original Blobs and workflow metadata remain intact. */
+export async function saveExplorerChanges(documents: DocumentRecord[], folders: DocumentFolder[]) {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['documents', 'folders'], 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('변경을 저장하지 못했어요.'));
+    tx.onerror = () => reject(tx.error);
+    documents.forEach(document => tx.objectStore('documents').put(document));
+    folders.forEach(folder => tx.objectStore('folders').put(folder));
   });
 }
 

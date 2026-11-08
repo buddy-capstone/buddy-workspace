@@ -103,10 +103,9 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
   }
 
   return <div className={styles.detail}>
-    <div className={styles.context}><Glyph name="shield" size={16} /><span>모의 처리 · 실제 승인/지급 없음</span><span>인터뷰 전 업무 가설</span></div>
     <header className={styles.caseHeader}>
-      <div><p className={styles.eyebrow}>{record.id} <span>합성자료</span></p><h2>{record.studentAlias}<span className={styles.stageBadge} data-stage={record.stage}>{STAGE_LABELS[record.stage]}</span></h2><p className={styles.caseSubtitle}>{record.department} · {record.scholarshipName}</p></div>
-      <div className={styles.amount}><span>{student ? "추천 금액" : "모의 추천 금액"}</span><strong>{money(record.amount)}</strong></div>
+      <div><p className={styles.eyebrow}>{record.id}</p><h2>{record.studentAlias}<span className={styles.stageBadge} data-stage={record.stage}>{STAGE_LABELS[record.stage]}</span></h2><p className={styles.caseSubtitle}>{record.department} · {record.scholarshipName}</p></div>
+      <div className={styles.amount}><span>추천 금액</span><strong>{money(record.amount)}</strong></div>
     </header>
 
     <div className={styles.progressPanel}>
@@ -127,12 +126,10 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
           <div className={styles.amountCompare}><div><span>승인 금액</span><strong>{money(record.approvedAmount)}</strong></div><Glyph name="arrow" size={18} /><div data-mismatch={record.approvedAmount !== record.paymentAmount}><span>지급 명세</span><strong>{money(record.paymentAmount)}</strong></div></div>
           <dl className={styles.facts}><div><dt>재원</dt><dd>{record.fund}</dd></div><div><dt>지급 방식</dt><dd>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</dd></div><div><dt>모의 결과</dt><dd>{record.externalResult ? { success: "성공", failed: "실패", held: "보류" }[record.externalResult.status] : "수신 전"}</dd></div></dl>
           <ul className={styles.paymentChecks}>{getPaymentChecklist(record).map((check) => <li key={check.id} data-checked={check.checked}><span><Glyph name={check.checked ? "check" : "clock"} size={15} /></span>{check.label}</li>)}</ul>
-          <p className={styles.muted}>요청번호를 재사용해 모의 중복 처리를 막아요. 실제 집행은 연결되어 있지 않아요.</p>
         </section>}
 
         <section className={styles.section} aria-label={student ? "내 수상 증빙" : "필수서류와 원문"}>
           <div className={styles.sectionHeading}><h3>{student ? "내 수상 증빙" : "필수서류와 원문"}</h3><span>{visibleCategories.filter((name) => record.submittedDocs.includes(name)).length}/{visibleCategories.length} 접수</span></div>
-          <p className={styles.sectionDescription}>{student ? "제출한 원문을 다시 열어 확인할 수 있어요." : "필수서류는 제안 기준이에요. 접수 여부와 내용 검토는 구분해 주세요."}</p>
           <div className={styles.documents}>{visibleCategories.map((name) => {
             const originals = linked.filter((document) => document.category === name);
             const received = record.submittedDocs.includes(name);
@@ -145,10 +142,9 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
 
         {!student && <section className={styles.section} aria-label="담당자 검토 근거">
           <div className={styles.sectionHeading}><h3>담당자 검토 근거</h3><span className={styles.ruleBadge}>{RULE_VERSION}</span></div>
-          <div className={styles.sourceRow}><Glyph name="clock" size={15} /><span>모의 자료 기준 시점</span><strong>{record.checks.sourceTimestamp ? date(record.checks.sourceTimestamp) : "추가 확인 필요"}</strong></div>
+          <div className={styles.sourceRow}><Glyph name="clock" size={15} /><span>자료 기준 시점</span><strong>{record.checks.sourceTimestamp ? date(record.checks.sourceTimestamp) : "추가 확인 필요"}</strong></div>
           <div className={styles.exceptions}>{exceptions.length ? exceptions.map((exception) => <article className={styles.exception} key={exception.code}><Glyph name="warning" size={17} /><div><strong>{exception.label}</strong><p>{exception.detail}</p></div></article>) : <article className={styles.clearCheck}><Glyph name="check" size={18} /><div><strong>현재 표시된 확인 항목을 검토했어요</strong><p>모든 자격의 충족이나 최종 선발을 자동으로 확정하지 않아요.</p></div></article>}</div>
-          <p className={styles.muted}>로컬 제안 규칙과 합성 조회값을 대조한 결과예요. 학교 규정·학사 API·실제 AI는 연결되지 않았어요.</p>
-          {!payment && <dl className={styles.facts}><div><dt>모의 승인 금액</dt><dd>{money(record.approvedAmount)}</dd></div><div><dt>예상 지급 방식</dt><dd>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</dd></div></dl>}
+          {!payment && <dl className={styles.facts}><div><dt>승인 금액</dt><dd>{money(record.approvedAmount)}</dd></div><div><dt>예상 지급 방식</dt><dd>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</dd></div></dl>}
         </section>}
 
         {!student && <section className={styles.section} aria-label="업무 변경 이력">
@@ -158,12 +154,12 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
           </li>)}</ol>
         </section>}
 
-        {student && <section className={styles.studentNotice}><span><Glyph name="shield" size={21} /></span><div><h3>내 추천 진행 상황을 확인해요</h3><p>현재 상태는 <strong>{STAGE_LABELS[record.stage]}</strong>예요. 담당자 검토와 선발 승인 후 지급 결과를 확인할 수 있어요.</p>{record.externalResult && <p>모의 지급 결과: <strong>{{ success: "성공", failed: "실패", held: "보류" }[record.externalResult.status]}</strong></p>}<small>합성 학생의 화면 미리보기이며 실제 선발·지급 결과가 아니에요.</small></div></section>}
+        {student && <section className={styles.studentNotice}><span><Glyph name="shield" size={21} /></span><div><h3>내 추천 진행 상황을 확인해요</h3><p>현재 상태는 <strong>{STAGE_LABELS[record.stage]}</strong>예요. 담당자 검토와 선발 승인 후 지급 결과를 확인할 수 있어요.</p>{record.externalResult && <p>모의 지급 결과: <strong>{{ success: "성공", failed: "실패", held: "보류" }[record.externalResult.status]}</strong></p>}</div></section>}
       </div>
 
       <aside className={styles.aside} aria-label={`${roleLabel} 작업`}>
         <section className={styles.actionCard}>
-          <span className={styles.roleChip}><Glyph name={student ? "file" : "shield"} size={14} />{roleLabel} 미리보기</span>
+          <span className={styles.roleChip}><Glyph name={student ? "file" : "shield"} size={14} />{roleLabel}</span>
           <h3>{student ? "필요한 증빙을 제출해요" : role === "auditor" ? "검토 기록을 확인해요" : "다음 업무를 이어가세요"}</h3><p className={styles.guidance}>{roleGuidance[role]}</p>
           {actions.length > 0 && !student ? <form onSubmit={handleAction} className={styles.form}>
             <label htmlFor={`action-${record.id}`}>처리할 업무</label>
@@ -174,7 +170,6 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
             <textarea id={`reason-${record.id}`} rows={4} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="어떤 자료와 내용을 확인했는지 기록해 주세요." required disabled={locked} />
             <div className={styles.characterCount}>{reason.length.toLocaleString("ko-KR")}/2,000</div>
             <button type="submit" className={styles.primary} disabled={locked || !selectedAction?.enabled || !reason.trim()}><Glyph name="check" size={17} />{pending === "action" ? "기록하는 중…" : selectedAction?.label ?? "처리 기록"}</button>
-            <p className={styles.actionNotice}>선택한 작업은 이 브라우저의 합성 업무 기록에만 반영돼요.</p>
           </form> : !student && <p className={styles.readOnly}><Glyph name="shield" size={17} />이 역할과 현재 단계에서 처리할 업무가 없어요.</p>}
           {actionFeedback && <p className={styles.feedback} data-error={actionFeedback.error} role={actionFeedback.error ? "alert" : "status"}>{actionFeedback.text}</p>}
 
@@ -184,12 +179,10 @@ export function WorkflowCaseDetail({ record, role, documents, busy, onAction, on
             <label htmlFor={`file-${record.id}`}>업로드할 파일</label><input ref={input} id={`file-${record.id}`} className={styles.fileInput} type="file" accept={acceptedExtensions.map((extension) => `.${extension}`).join(",")} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadFeedback(null); }} disabled={locked} required />
             <p className={styles.fileHelp}>{file ? `${file.name} · ${formatBytes(file.size)}` : "PDF·문서·이미지 파일 1개, 최대 20 MB"}</p>
             <button type="submit" className={styles.uploadButton} disabled={locked || !file}><Glyph name="attach" size={17} />{pending === "upload" ? "연결하는 중…" : "증빙 연결·보완"}</button>
-            <p className={styles.actionNotice}>합성자료만 올려 주세요. 원문은 이 브라우저에 보관되고 해당 검토 건에 연결돼요.</p>
           </form>}
           {student && !canUpload && <div className={styles.receivedNotice}><Glyph name="check" size={20} /><strong>{missing.includes("수상 증빙") ? "현재는 담당자 검토 단계예요" : "수상 증빙이 접수되었어요"}</strong><p>{missing.includes("수상 증빙") ? "추가 제출이 필요한 경우 보완 단계에서 연결할 수 있어요." : "원문 접수 후 담당자가 내용을 확인해요."}</p></div>}
           {uploadFeedback && <p className={styles.feedback} data-error={uploadFeedback.error} role={uploadFeedback.error ? "alert" : "status"}>{uploadFeedback.text}</p>}
         </section>
-        <p className={styles.scopeNote}><Glyph name="shield" size={14} />역할 전환은 화면 시연이에요. 실제 로그인과 서버 권한 검사는 아직 연결되지 않았어요.</p>
       </aside>
     </div>
   </div>;

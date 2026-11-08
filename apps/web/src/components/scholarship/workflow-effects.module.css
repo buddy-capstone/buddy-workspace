@@ -1,0 +1,12 @@
+.accent { position: absolute; right: 12px; top: 0; width: 180px; height: 164px; pointer-events: none; isolation: isolate; }
+.halo { position: absolute; width: 142px; height: 38px; bottom: 7px; left: 19px; border-radius: 50%; background: radial-gradient(ellipse, rgb(96 60 255 / 16%), transparent 70%); }
+.orb { position: absolute; inset: 28px 36px 30px; border-radius: 44% 56% 54% 46% / 48% 42% 58% 52%; background: radial-gradient(circle at 28% 22%, #faf8ff 0%, #d3c7ff 20%, #9775f0 49%, #5b37bc 78%, #c8b9f5 100%); box-shadow: inset -6px -8px 16px rgb(57 32 133 / 18%), inset 6px 6px 14px rgb(255 255 255 / 60%), 0 15px 25px -16px #6e43c6; }
+.scene { position: absolute; inset: 0; }
+.scene canvas { display: block; }
+.spark { position: absolute; right: 24px; top: 30px; font-size: 19px; color: #a48add; }
+@media (max-width: 760px) {
+  .accent { right: -16px; top: -12px; width: 126px; height: 126px; opacity: .65; }
+  .orb { inset: 28px 28px 24px; }
+  .halo { display: none; }
+  .spark { right: 18px; font-size: 13px; }
+}
