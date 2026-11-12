@@ -17,7 +17,7 @@ import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type Workspac
 
 type Result = { ok: true } | { ok: false; error: string };
 type UploadTarget = { folderId: string | null; workId: string | null };
-export interface ScholarshipPreset { phase?: 'all' | 'intake' | 'review' | 'approval' | 'payment' | 'done'; attention?: boolean }
+export interface ScholarshipPreset { phase?: 'all' | 'intake' | 'review' | 'approval' | 'statement' | 'done'; attention?: boolean }
 export interface ChatMessage { id: string; from: 'user' | 'assistant'; text: string; answer?: Answer; planId?: string }
 
 interface WorkspaceValue {
@@ -48,9 +48,9 @@ interface WorkspaceValue {
   uploadFiles: (files: File[], target: UploadTarget) => Promise<void>;
   runCaseAction: (caseId: string, action: CaseAction) => Promise<Result>;
   attachCaseFile: (caseId: string, docType: DocType, file: File) => Promise<Result>;
-  addNomination: (input: { alias: string; studentNo: string; amount: number; channel: PayoutChannel }) => Promise<Result>;
+  addNomination: (input: { alias: string; studentNo: string; department: string; amount: number; channel: PayoutChannel }) => Promise<Result>;
   importNominations: (csv: string, fileName: string) => Promise<Result>;
-  logExport: (programId: string, count: number) => Promise<void>;
+  exportStatement: (programId: string) => Promise<{ ok: true; cases: ScholarshipCase[] } | { ok: false; error: string }>;
   updateSettings: (settings: Settings) => Promise<void>;
   reset: () => Promise<void>;
   caseContext: (record: ScholarshipCase) => ActionContext;
@@ -292,9 +292,10 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       return { ok: true };
     });
 
-    const addNomination = (input: { alias: string; studentNo: string; amount: number; channel: PayoutChannel }) => guarded(async () => {
-      if (role !== 'DEPT_NOMINATOR') return { ok: false, error: '학과 추천 담당 역할에서 등록해 주세요.' };
+    const addNomination = (input: { alias: string; studentNo: string; department: string; amount: number; channel: PayoutChannel }) => guarded(async () => {
+      if (role !== 'SCHOLARSHIP_OFFICER') return { ok: false, error: '장학 담당자 역할에서 등록해 주세요.' };
       if (!input.alias.trim() || !/^DEMO-[A-Z0-9-]{4,16}$/.test(input.studentNo.trim())) return { ok: false, error: '합성 이름과 DEMO-로 시작하는 가상 학번을 입력해 주세요.' };
+      if (!input.department.trim()) return { ok: false, error: '추천 부서를 입력해 주세요.' };
       if (!Number.isSafeInteger(input.amount) || input.amount <= 0) return { ok: false, error: '금액을 확인해 주세요.' };
       const program = data.programs[0];
       if (data.cases.some(item => item.programId === program.id && item.studentNo === input.studentNo.trim())) return { ok: false, error: '같은 학번의 추천 건이 이미 있어요.' };
@@ -303,22 +304,22 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       const id = `APP-2026-${String(number).padStart(3, '0')}`;
       const record: ScholarshipCase = {
         id, programId: program.id, studentId: `S-${String(number).padStart(3, '0')}`, studentAlias: input.alias.trim().slice(0, 30), studentNo: input.studentNo.trim(),
-        department: '컴퓨터공학과', state: 'DRAFT', amount: input.amount, payoutChannel: input.channel, departmentApproved: true,
+        department: input.department.trim().slice(0, 30), state: 'SUBMITTED', amount: input.amount, payoutChannel: input.channel, departmentApproved: true,
         snapshot: { enrollment: null, tuitionRequired: null, priorTuitionAid: null, duplicateSuspect: false, capturedAt: at, source: 'MOCK' },
-        evidence: {}, fields: {}, evaluation: null, issues: [], correctionNote: null, award: null, holds: [], payment: null, postEvents: [],
-        history: [{ id: `${id}-h1`, at, role, action: 'create', label: '추천 건 작성', from: 'DRAFT', to: 'DRAFT', reason: '합성 추천 건', ruleVersion: RULE_VERSION }],
+        evidence: {}, fields: {}, evaluation: null, issues: [], correctionNote: null, award: null, holds: [], statement: null,
+        history: [{ id: `${id}-h1`, at, role, action: 'create', label: '추천 건 등록', from: 'SUBMITTED', to: 'SUBMITTED', reason: `추천 부서 ${input.department.trim().slice(0, 30)}`, ruleVersion: RULE_VERSION }],
         rowVersion: 1,
       };
-      await commit({ cases: [record], audit: [audit({ action: 'case.create', targetType: 'case', targetId: id, summary: '추천 건 작성', result: 'ok' }, at)] });
+      await commit({ cases: [record], audit: [audit({ action: 'case.create', targetType: 'case', targetId: id, summary: '추천 건 등록', result: 'ok' }, at)] });
       setOpenCaseId(id);
       return { ok: true };
     });
 
     const importNominations = (csv: string, fileName: string) => guarded(async () => {
-      if (!['SCHOLARSHIP_OFFICER', 'DEPT_NOMINATOR'].includes(role)) return { ok: false, error: '이 역할에서는 명단을 반입할 수 없어요.' };
+      if (role !== 'SCHOLARSHIP_OFFICER') return { ok: false, error: '이 역할에서는 명단을 반입할 수 없어요.' };
       const program = data.programs[0];
       // Checked again at commit time: the preview on screen is never trusted as-is.
-      const preview = previewNominations(csv, data.cases, program, role === 'DEPT_NOMINATOR' ? '컴퓨터공학과' : null);
+      const preview = previewNominations(csv, data.cases, program);
       if (preview.error) return { ok: false, error: preview.error };
       if (!preview.counts.new) return { ok: false, error: '새로 반입할 행이 없어요.' };
       const at = now();
@@ -340,9 +341,23 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       return { ok: true };
     });
 
-    const logExport = async (programId: string, count: number) => {
+    /** Marks every ready case of the program as handed over and returns them for the mock file. Held cases stay out. */
+    const exportStatement = async (programId: string): Promise<{ ok: true; cases: ScholarshipCase[] } | { ok: false; error: string }> => {
       const at = now();
-      await commitQuietly({ audit: [audit({ action: 'payment.export_mock', targetType: 'case', targetId: programId, summary: `모의 지급명세 내보내기 ${count}건`, result: 'ok' }, at)] });
+      const ready = data.cases.filter(item => item.programId === programId && item.state === 'STATEMENT_READY');
+      if (!ready.length) return { ok: false, error: '명세에 넣을 건이 없어요.' };
+      const exported: ScholarshipCase[] = [];
+      for (const record of ready) {
+        const result = applyAction(record, { type: 'export_statement', at }, role, caseContext(record));
+        if (!result.ok) {
+          await commit({ audit: [audit({ action: 'statement.export_mock', targetType: 'case', targetId: programId, summary: '모의 지급명세 내보내기 차단', result: 'blocked' }, at)] });
+          return result;
+        }
+        exported.push(result.record);
+      }
+      const total = exported.reduce((sum, record) => sum + (record.statement?.amount ?? 0), 0);
+      if (!await commitQuietly({ cases: exported, audit: [audit({ action: 'statement.export_mock', targetType: 'case', targetId: programId, summary: `모의 지급명세 내보내기 ${exported.length}건 · ${total.toLocaleString('ko-KR')}원`, result: 'ok' }, at)] })) return { ok: false, error: '저장하지 못했어요.' };
+      return { ok: true, cases: exported };
     };
 
     const setRole = (next: RoleCode) => {
@@ -366,7 +381,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       data, today, role, view, scholarshipPreset, openWorkId, openCaseId, planDraft, commandOpen, chat, sendChat, clearChat: () => setChat([]),
       setView, setRole, openWork: setOpenWorkId, openCase: setOpenCaseId, setCommandOpen, setPlanDraft,
       proposePlan, approvePlan, discardPlan, addTask, setTaskStatus, addEvent, uploadFiles, runCaseAction, attachCaseFile,
-      addNomination, importNominations, logExport, updateSettings, reset, caseContext,
+      addNomination, importNominations, exportStatement, updateSettings, reset, caseContext,
     };
   }, [data, today, role, view, scholarshipPreset, openWorkId, openCaseId, planDraft, commandOpen, chat, audit, commit, commitQuietly, guarded]);
 

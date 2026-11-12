@@ -34,7 +34,7 @@ function splitLine(line: string): string[] {
   return cells;
 }
 
-/** `scopeDepartment` limits a nominator to their own department. */
+/** `scopeDepartment` limits the list to one recommending department when the officer registers it for that department. */
 export function previewNominations(csv: string, existing: Pick<ScholarshipCase, 'studentNo' | 'programId'>[], program: Program, scopeDepartment: string | null = null): ImportPreview {
   const counts: Record<ImportStatus, number> = { new: 0, duplicate: 0, error: 0 };
   const lines = csv.replace(/^﻿/, '').split(/\r?\n/).map((raw, index) => ({ raw, line: index + 1 })).filter(item => item.raw.trim());
@@ -81,8 +81,8 @@ export function buildImportedCases(preview: ImportPreview, program: Program, las
       snapshot: { enrollment: null, tuitionRequired: null, priorTuitionAid: null, duplicateSuspect: false, capturedAt: at, source: 'MOCK' },
       evidence: { NOMINATION_LIST: { documentId: document.id, version: document.version, verifiedBy: null } },
       fields: extractDocument(`${DOC_TYPE_LABELS.NOMINATION_LIST}.txt`, text).fields,
-      evaluation: null, issues: [], correctionNote: null, award: null, holds: [], payment: null, postEvents: [],
-      history: [{ id: `${id}-h1`, at, role: 'SCHOLARSHIP_OFFICER', action: 'import', label: '명단 반입', from: 'DRAFT', to: 'SUBMITTED', reason: `반입 ${row.line}행`, ruleVersion: RULE_VERSION }],
+      evaluation: null, issues: [], correctionNote: null, award: null, holds: [], statement: null,
+      history: [{ id: `${id}-h1`, at, role: 'SCHOLARSHIP_OFFICER', action: 'import', label: '명단 반입', from: 'SUBMITTED', to: 'SUBMITTED', reason: `반입 ${row.line}행`, ruleVersion: RULE_VERSION }],
       rowVersion: 1,
     };
   });

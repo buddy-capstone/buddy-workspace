@@ -47,31 +47,31 @@ export function CalendarView() {
   };
 
   return (
-    <div data-view="calendar" className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-72px)] lg:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-block">
-        <header className="flex flex-wrap items-center gap-2 px-5 py-3">
-          <h1 className="tabular text-xl font-semibold tracking-tight">{month.slice(0, 4)}년 {Number(month.slice(5))}월</h1>
+    <div data-view="calendar" className="grid grid-cols-1 gap-4 lg:h-[calc(100dvh-72px)] lg:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-surface shadow-soft">
+        <header className="flex flex-wrap items-center gap-2 p-4 pl-6">
+          <h1 className="tabular text-xl font-semibold">{month.slice(0, 4)}년 {Number(month.slice(5))}월</h1>
           <div className="ml-auto flex items-center gap-1">
             <Button isIconOnly size="sm" variant="ghost" aria-label="이전 달" onPress={() => shift(-1)}><Icon name="chevron" size={16} className="rotate-180" /></Button>
             <Button size="sm" variant="outline" onPress={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>오늘</Button>
             <Button isIconOnly size="sm" variant="ghost" aria-label="다음 달" onPress={() => shift(1)}><Icon name="chevron" size={16} /></Button>
-            <Button size="sm" variant="primary" className="ml-2" onPress={() => { setForm({ title: '', date: selected, time: '' }); setAdding(true); }}><Icon name="plus" size={15} />일정</Button>
+            <Button size="sm" variant="primary" className="ml-2" onPress={() => { setForm({ title: '', date: selected, time: '' }); setAdding(true); }}><Icon name="plus" size={16} />일정</Button>
           </div>
         </header>
-        <div className="grid grid-cols-7 px-2 text-center text-xs font-medium text-muted">
+        <div className="grid grid-cols-7 px-3 text-center text-xs font-medium text-muted">
           {WEEKDAYS.map((day, index) => <div key={day} className={`pb-2 ${index === 0 ? 'text-danger' : ''}`}>{day}</div>)}
         </div>
-        <div className="grid min-h-0 flex-1 grid-cols-7 gap-1 px-2 pb-2" style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}>
+        <div className="grid min-h-0 flex-1 grid-cols-7 gap-1 px-3 pb-3" style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}>
           {days.slice(0, weeks * 7).map(day => {
             const items = sortEntries(entries.get(day) ?? []);
             const inMonth = day.startsWith(month);
             return (
               <button key={day} type="button" onClick={() => setSelected(day)} aria-label={`${formatDay(day)} 일정 ${items.length}건`} aria-pressed={selected === day}
-                className={`flex min-h-14 flex-col items-stretch gap-1 overflow-hidden rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-20 ${selected === day ? 'bg-surface ring-2 ring-accent/60' : inMonth ? 'bg-surface hover:ring-1 hover:ring-border' : 'bg-transparent'} ${inMonth ? '' : 'text-muted/50'}`}>
-                <span className={`tabular grid size-6 shrink-0 place-items-center self-start rounded-full text-xs ${day === today ? 'bg-accent font-bold text-accent-foreground' : ''}`}>{Number(day.slice(8))}</span>
+                className={`flex min-h-14 flex-col items-stretch gap-1 overflow-hidden rounded-lg p-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent md:min-h-20 ${selected === day ? 'bg-stat' : inMonth ? 'bg-block hover:bg-stat' : 'hover:bg-block'} ${inMonth ? '' : 'text-muted/50'}`}>
+                <span className={`tabular grid size-6 shrink-0 place-items-center self-start rounded-full text-xs font-medium ${day === today ? 'bg-accent text-accent-foreground' : selected === day ? 'text-accent' : ''}`}>{Number(day.slice(8))}</span>
                 <span className="hidden min-h-0 flex-col gap-0.5 md:flex">
-                  {items.slice(0, 3).map(item => <span key={item.id} className="flex items-center gap-1 truncate text-[11px] leading-4"><span className={`size-1.5 shrink-0 rounded-full ${DOT[item.type]}`} /><span className="truncate">{item.title.split(' · ').pop()}</span></span>)}
-                  {items.length > 3 && <span className="text-[11px] text-muted">+{items.length - 3}</span>}
+                  {items.slice(0, 3).map(item => <span key={item.id} className="flex items-center gap-1 truncate text-xs leading-4"><span className={`size-1.5 shrink-0 rounded-full ${DOT[item.type]}`} /><span className="truncate">{item.title.split(' · ').pop()}</span></span>)}
+                  {items.length > 3 && <span className="text-xs text-muted">+{items.length - 3}</span>}
                 </span>
                 <span className="flex gap-0.5 md:hidden">{items.slice(0, 3).map(item => <span key={item.id} className={`size-1.5 rounded-full ${DOT[item.type]}`} />)}</span>
               </button>
@@ -80,18 +80,18 @@ export function CalendarView() {
         </div>
       </section>
 
-      <div className="flex min-h-0 flex-col gap-5">
+      <div className="flex min-h-0 flex-col gap-4">
         <Panel title={formatDay(selected)} count={selectedEntries.length}>
-          <ul className="px-2 pb-2">
+          <ul>
             {selectedEntries.map(item => <EntryRow key={item.id} entry={item} onOpen={open} />)}
-            {!selectedEntries.length && <li className="px-3 py-6 text-center text-sm text-muted">일정이 없어요</li>}
+            {!selectedEntries.length && <li className="px-4 py-6 text-center text-sm text-muted">일정이 없어요</li>}
           </ul>
         </Panel>
         <Panel title="이후 일정" className="min-h-0 flex-1" bodyClassName="overflow-y-auto">
-          <ol className="px-2 pb-2">
+          <ol>
             {upcoming.map(([date, list]) => (
-              <li key={date} className="px-3 py-2">
-                <button type="button" onClick={() => { setSelected(date); setMonth(date.slice(0, 7)); }} className="tabular mb-1 flex w-full items-center justify-between text-xs font-semibold text-muted hover:text-foreground">
+              <li key={date} className="py-1">
+                <button type="button" onClick={() => { setSelected(date); setMonth(date.slice(0, 7)); }} className="tabular flex h-8 w-full items-center justify-between rounded-full px-4 text-xs font-semibold text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent">
                   <span>{formatDay(date)}</span><span className="text-accent">{dueLabel(date, today)}</span>
                 </button>
                 <ul>{sortEntries(list).map(item => <EntryRow key={item.id} entry={item} onOpen={open} compact />)}</ul>
@@ -120,9 +120,9 @@ export function CalendarView() {
 function EntryRow({ entry, onOpen, compact = false }: { entry: Entry; onOpen: (entry: Entry) => void; compact?: boolean }) {
   return (
     <li>
-      <button type="button" disabled={!entry.workId} onClick={() => onOpen(entry)} className={`flex w-full items-center gap-2.5 rounded-lg text-left text-sm enabled:hover:bg-block ${compact ? 'px-1 py-1' : 'px-3 py-2'}`}>
+      <button type="button" disabled={!entry.workId} onClick={() => onOpen(entry)} className={`flex w-full items-center gap-3 rounded-full px-4 text-left text-sm outline-none transition-colors enabled:hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent ${compact ? 'min-h-9' : 'min-h-11'}`}>
         <span className={`size-2 shrink-0 rounded-full ${DOT[entry.type]}`} />
-        <span className="min-w-0 flex-1 truncate">{entry.title.split(' · ').pop()}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{entry.title.split(' · ').pop()}</span>
         <span className="tabular shrink-0 text-xs text-muted">{entry.time ?? TYPE_LABELS[entry.type]}</span>
       </button>
     </li>

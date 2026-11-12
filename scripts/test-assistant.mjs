@@ -36,11 +36,12 @@ test('chat answers from workspace data', () => {
 });
 
 test('chat stays inside the role preview and never shows student numbers', () => {
-  assert.equal(ask('오늘 할 일', 'STUDENT').intent, 'unavailable');
-  const nominator = ask('장학 진행 현황', 'DEPT_NOMINATOR');
-  const officer = ask('장학 진행 현황');
-  assert.ok(Number(nominator.text.match(/(\d+)건/)[1]) < Number(officer.text.match(/(\d+)건/)[1]));
-  assert.match(ask('APP-2026-003', 'DEPT_NOMINATOR').text, /볼 수 없거나/);
-  const all = JSON.stringify([ask('결재 대기 중인 건'), ask('서류 보완이 필요한 건'), ask('APP-2026-001')]);
+  assert.equal(ask('오늘 할 일', 'IT_ADMIN').intent, 'unavailable');
+  assert.match(ask('장학 진행 현황').text, /14건/);
+  assert.match(ask('장학 진행 현황', 'SCHOLARSHIP_MANAGER').text, /14건/);
+  assert.match(ask('APP-2026-003', 'IT_ADMIN').text, /볼 수 없거나|쓸 수 없/);
+  const waiting = ask('결재 결과 기록할 건');
+  assert.deepEqual(waiting.items.map(item => item.id), ['APP-2026-009']);
+  const all = JSON.stringify([waiting, ask('서류 보완이 필요한 건'), ask('APP-2026-001')]);
   assert.ok(!/DEMO-2026-\d{4}/.test(all));
 });

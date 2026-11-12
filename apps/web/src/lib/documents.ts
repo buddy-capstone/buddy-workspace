@@ -67,6 +67,17 @@ export function classifyUpload(name: string, text: string, scholarship: boolean)
   return { kind: result.type, classification: { confidence: result.confidence, reason: result.reason } };
 }
 
+/**
+ * Hides resident registration numbers and account numbers in text before it
+ * is stored or shown (docs/planning/10 §3.10). The uploaded original file is
+ * kept as it is; only the extracted text is masked.
+ */
+export function maskSensitive(text: string): string {
+  return text
+    .replace(/(\d{6})\s*-\s*[1-8]\d{6}/g, '$1-*******')
+    .replace(/(계좌(?:번호)?\s*[:：]?\s*)([\d][\d-]{7,}\d)/g, (_, label: string, digits: string) => `${label}${digits.replace(/\d(?=(?:-?\d){4})/g, '*')}`);
+}
+
 async function sha256(buffer: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', buffer);
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -79,7 +90,7 @@ export async function readUpload(file: File, target: { folderId: string | null; 
   const buffer = await file.arrayBuffer();
   const hash = await sha256(buffer);
   const extension = extensionOf(file.name);
-  const text = TEXT_EXTENSIONS.includes(extension) ? new TextDecoder('utf-8').decode(buffer).slice(0, 20_000) : '';
+  const text = TEXT_EXTENSIONS.includes(extension) ? maskSensitive(new TextDecoder('utf-8').decode(buffer).slice(0, 20_000)) : '';
   const { version, previous } = nextVersion(file.name, target, documents);
   if (previous.some(document => document.sha256 === hash)) throw new Error(`같은 내용의 파일이 이미 있어요: ${file.name}`);
   const { kind, classification } = classifyUpload(file.name, text, target.scholarship);

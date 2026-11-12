@@ -27,9 +27,11 @@ const NAV: { id: ViewId; label: string; icon: IconName; group: number }[] = [
   { id: 'calendar', label: '캘린더', icon: 'calendar', group: 1 },
   { id: 'documents', label: '문서', icon: 'folder', group: 1 },
   { id: 'scholarship', label: '장학', icon: 'award', group: 2 },
-  { id: 'approvals', label: '승인함', icon: 'inbox', group: 2 },
+  { id: 'approvals', label: '확정·결재', icon: 'inbox', group: 2 },
   { id: 'audit', label: '이력', icon: 'history', group: 3 },
 ];
+
+const SIDEBAR_KEY = 'buddy.sidebar.collapsed';
 
 const EXAMPLES = [
   '공모전 입상 학과추천 장학금 접수 시작, 11월 28일 마감, 대상 10명',
@@ -61,47 +63,79 @@ function Shell() {
   const info = roleInfo(role);
   const items = NAV.filter(item => info.views.includes(item.id));
   const pendingPlans = info.canUseAssistant ? data.plans.filter(plan => plan.status === 'draft').length : 0;
-  const pendingApprovals = role === 'FINAL_APPROVER' ? data.cases.filter(record => record.state === 'APPROVAL_PENDING').length : 0;
+  const pendingApprovals = info.views.includes('approvals') ? visibleCases(data.cases, role).filter(record => record.state === 'RECOMMENDED').length : 0;
   const actionable = info.views.includes('scholarship') ? visibleCases(data.cases, role).filter(record => availableActions(record, role, caseContext(record)).some(action => !action.blockedBy)).length : 0;
   const badge = (id: ViewId) => (id === 'approvals' ? pendingPlans + pendingApprovals : id === 'scholarship' ? actionable : 0);
   const tabItems = items.length > 5 ? items.slice(0, 4) : items;
   const fullBleed = view === 'assistant';
+  // Shell renders only on the client (after IndexedDB loads), so storage is readable here.
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === '1'; } catch { return false; }
+  });
+  const toggleSidebar = () => setCollapsed(previous => {
+    try { localStorage.setItem(SIDEBAR_KEY, previous ? '0' : '1'); } catch { /* storage unavailable */ }
+    return !previous;
+  });
+  // Last group (이력) sits under a divider, like the secondary nav in the sidebar design.
+  const lastGroup = Math.max(...items.map(item => item.group));
+  const mainItems = items.filter(item => item.group !== lastGroup || items.every(other => other.group === lastGroup));
+  const secondaryItems = items.filter(item => !mainItems.includes(item));
+  const navItem = (item: (typeof NAV)[number]) => {
+    const active = view === item.id;
+    const count = badge(item.id);
+    return (
+      <button key={item.id} type="button" aria-current={active ? 'page' : undefined} onClick={() => setView(item.id)}
+        aria-label={collapsed ? `${item.label}${count > 0 ? ` ${count}건` : ''}` : undefined} title={collapsed ? item.label : undefined}
+        className={`group relative flex h-11 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-11 justify-center' : 'w-full px-4'} ${active ? 'bg-stat text-accent' : 'text-muted hover:bg-stat hover:text-foreground'}`}>
+        <Icon name={item.icon} size={18} />
+        {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
+        {count > 0 && (collapsed
+          ? <span aria-hidden="true" className="absolute left-3 top-6 size-2 rounded-full border border-surface bg-accent" />
+          : <span className="tabular text-xs font-semibold text-accent">{count}</span>)}
+      </button>
+    );
+  };
 
   return (
-    <div className="min-h-dvh md:pl-60">
+    <div className={`min-h-dvh transition-[padding] duration-300 ${collapsed ? 'md:pl-19' : 'md:pl-70'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">본문으로 이동</a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-block md:flex">
-        <div className="flex h-14 items-center gap-2 px-5">
-          <span className="grid size-7 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-foreground">b.</span>
-          <strong className="text-base tracking-tight">BUDDY</strong>
-        </div>
-        <div className="px-3 pb-2">
-          <button type="button" onClick={() => setCommandOpen(true)} className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-muted outline-none hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-accent">
-            <Icon name={info.canUseAssistant ? 'plus' : 'search'} size={15} className={info.canUseAssistant ? 'text-accent' : ''} />
-            <span className={info.canUseAssistant ? 'font-medium text-foreground' : ''}>{info.canUseAssistant ? '업무 등록 · 검색' : '검색'}</span>
-            <Kbd className="ml-auto text-[11px]">Ctrl K</Kbd>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-surface shadow-nav transition-[width] duration-300 md:flex ${collapsed ? 'w-19' : 'w-70'}`}>
+        <div className={`relative flex items-center gap-2 py-6 ${collapsed ? 'justify-center px-4' : 'px-6'}`}>
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
+          {!collapsed && <strong className="whitespace-nowrap text-xl font-semibold">BUDDY</strong>}
+          <button type="button" onClick={toggleSidebar} aria-label={collapsed ? '사이드바 펼치기' : '사이드바 접기'} aria-expanded={!collapsed}
+            className="absolute -right-3 top-7 grid place-items-center rounded-full border border-border bg-surface p-1 text-foreground outline-none hover:bg-block focus-visible:ring-2 focus-visible:ring-accent">
+            <Icon name="chevron" size={16} className={`transition-transform duration-300 ${collapsed ? '' : 'rotate-180'}`} />
           </button>
         </div>
-        <nav aria-label="주 메뉴" className="flex flex-1 flex-col overflow-y-auto px-3 pt-1">
-          {items.map((item, index) => (
-            <button key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => setView(item.id)}
-              className={`flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent ${index > 0 && item.group !== items[index - 1].group ? 'mt-3' : ''} ${view === item.id ? 'bg-surface font-semibold shadow-[0_0_0_1px_var(--border)]' : 'text-foreground/75 hover:bg-block-strong'}`}>
-              <Icon name={item.icon} size={17} className={view === item.id ? 'text-accent' : 'text-muted'} />{item.label}
-              {badge(item.id) > 0 && <span className="tabular ml-auto text-xs font-semibold text-accent">{badge(item.id)}</span>}
-            </button>
-          ))}
+        <div className={`pb-4 ${collapsed ? 'flex justify-center px-4' : 'px-6'}`}>
+          <button type="button" onClick={() => setCommandOpen(true)} aria-label={collapsed ? (info.canUseAssistant ? '업무 등록 · 검색' : '검색') : undefined} title={collapsed ? 'Ctrl K' : undefined}
+            className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full border border-border bg-surface text-sm text-muted outline-none hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-11 justify-center' : 'w-full px-4'}`}>
+            <Icon name={info.canUseAssistant ? 'plus' : 'search'} size={18} className={info.canUseAssistant ? 'text-accent' : ''} />
+            {!collapsed && <>
+              <span className={info.canUseAssistant ? 'font-medium text-foreground' : ''}>{info.canUseAssistant ? '업무 등록 · 검색' : '검색'}</span>
+              <Kbd className="ml-auto text-xs">Ctrl K</Kbd>
+            </>}
+          </button>
+        </div>
+        <nav aria-label="주 메뉴" className="flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden">
+          <div className={`flex flex-col gap-1 ${collapsed ? 'items-center px-4' : 'px-6'}`}>{mainItems.map(navItem)}</div>
+          {secondaryItems.length > 0 && <>
+            <hr className="border-border" />
+            <div className={`flex flex-col gap-1 ${collapsed ? 'items-center px-4' : 'px-6'}`}>{secondaryItems.map(navItem)}</div>
+          </>}
         </nav>
-        <div className="p-2"><ProfileMenu onReset={() => setResetOpen(true)} /></div>
+        <div className={`border-t border-border ${collapsed ? 'flex justify-center px-4 py-6' : 'p-6'}`}><ProfileMenu collapsed={collapsed} onReset={() => setResetOpen(true)} /></div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-surface/90 px-4 backdrop-blur md:hidden">
-        <span className="grid size-7 place-items-center rounded-md bg-accent text-sm font-bold text-accent-foreground">b.</span>
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-surface/90 px-4 shadow-soft backdrop-blur md:hidden">
+        <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <strong className="tracking-tight">BUDDY</strong>
         <div className="ml-auto"><ProfileMenu compact onReset={() => setResetOpen(true)} /></div>
       </header>
 
-      <main id="main" className={fullBleed ? 'w-full' : 'mx-auto w-full max-w-[1200px] px-4 pb-28 pt-5 md:px-10 md:pb-10 md:pt-8'}>
+      <main id="main" className={fullBleed ? 'w-full' : 'mx-auto w-full max-w-[1240px] px-4 pb-28 pt-5 md:px-10 md:pb-10 md:pt-8'}>
         {view === 'home' && <HomeView />}
         {view === 'assistant' && <AssistantView />}
         {view === 'tasks' && <TasksView />}
@@ -114,19 +148,19 @@ function Shell() {
       </main>
 
       {info.canUseAssistant && view !== 'assistant' && (
-        <Button isIconOnly variant="primary" aria-label="업무 등록" onPress={() => setCommandOpen(true)} className="fixed bottom-20 right-4 z-30 size-13 rounded-full shadow-lg md:hidden"><Icon name="spark" size={22} /></Button>
+        <Button isIconOnly variant="primary" aria-label="업무 등록" onPress={() => setCommandOpen(true)} className="fixed bottom-20 right-4 z-30 size-13 w-13 rounded-full shadow-nav md:hidden"><Icon name="plus" size={18} /></Button>
       )}
-      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-surface/95 backdrop-blur md:hidden">
+      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col bg-surface/95 shadow-[0_-8px_24px_rgb(0_0_0/0.05)] backdrop-blur md:hidden">
         {tabItems.map(item => (
           <button key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => setView(item.id)}
-            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] outline-none ${view === item.id ? 'font-semibold text-accent' : 'text-muted'}`}>
-            <Icon name={item.icon} size={22} />{item.label}
+            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs outline-none ${view === item.id ? 'font-semibold text-accent' : 'text-muted'}`}>
+            <Icon name={item.icon} size={18} />{item.label}
             {badge(item.id) > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 size-2 rounded-full bg-accent" />}
           </button>
         ))}
         {items.length > 5 && (
-          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] outline-none ${tabItems.some(item => item.id === view) ? 'text-muted' : 'font-semibold text-accent'}`}>
-            <Icon name="grid" size={22} />전체
+          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs outline-none ${tabItems.some(item => item.id === view) ? 'text-muted' : 'font-semibold text-accent'}`}>
+            <Icon name="grid" size={18} />전체
           </button>
         )}
       </nav>
@@ -134,7 +168,7 @@ function Shell() {
       <Dialog title="전체 메뉴" open={menuOpen} onClose={() => setMenuOpen(false)} size="sm">
         <div className="flex flex-col gap-1">
           {items.map(item => (
-            <button key={item.id} type="button" onClick={() => { setView(item.id); setMenuOpen(false); }} className={`flex h-11 items-center gap-3 rounded-lg px-3 text-left ${view === item.id ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'hover:bg-block'}`}>
+            <button key={item.id} type="button" onClick={() => { setView(item.id); setMenuOpen(false); }} className={`flex h-11 items-center gap-3 rounded-full px-4 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${view === item.id ? 'bg-stat text-accent' : 'text-muted hover:bg-stat hover:text-foreground'}`}>
               <Icon name={item.icon} />{item.label}
               {badge(item.id) > 0 && <span className="tabular ml-auto text-xs font-semibold text-accent">{badge(item.id)}</span>}
             </button>
@@ -155,7 +189,7 @@ function Avatar({ label, size = 32 }: { label: string; size?: number }) {
 }
 
 /** Account-style menu: the previewed role, role switch, settings and reset. */
-function ProfileMenu({ compact = false, onReset }: { compact?: boolean; onReset: () => void }) {
+function ProfileMenu({ compact = false, collapsed = false, onReset }: { compact?: boolean; collapsed?: boolean; onReset: () => void }) {
   const { role, setRole, setView } = useWorkspace();
   const info = roleInfo(role);
   const onAction = (key: Key) => {
@@ -165,17 +199,17 @@ function ProfileMenu({ compact = false, onReset }: { compact?: boolean; onReset:
   };
   return (
     <Dropdown>
-      <Button variant="ghost" aria-label={`프로필 · ${info.label}`} className={compact ? 'h-9 min-w-0 rounded-full p-0.5' : 'h-auto w-full justify-start gap-2.5 rounded-lg px-2 py-2'}>
-        <Avatar label={info.label} size={compact ? 30 : 32} />
-        {!compact && <>
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block truncate text-sm font-semibold">{info.label}</span>
-            <span className="block truncate text-xs font-normal text-muted">합성 데모</span>
+      <Button variant="ghost" aria-label={`프로필 · ${info.label}`} className={compact ? 'h-9 min-w-0 rounded-full p-0.5' : collapsed ? 'size-10 min-w-0 rounded-full p-0' : 'h-auto w-full justify-start gap-3 rounded-xl p-0 hover:bg-transparent'}>
+        <Avatar label={info.label} size={compact ? 30 : 40} />
+        {!compact && !collapsed && <>
+          <span className="min-w-0 flex-1 text-left font-medium leading-5">
+            <span className="block truncate text-xs text-muted">합성 데모</span>
+            <span className="block truncate text-sm text-foreground">{info.label}</span>
           </span>
-          <Icon name="updown" size={15} className="text-muted" />
+          <Icon name="chevron" size={18} className="text-foreground" />
         </>}
       </Button>
-      <Dropdown.Popover placement={compact ? 'bottom end' : 'top start'} className="min-w-[264px]">
+      <Dropdown.Popover placement={compact ? 'bottom end' : collapsed ? 'end bottom' : 'top start'} className="min-w-[264px]">
         <div className="flex items-center gap-2.5 border-b border-border px-3 py-3">
           <Avatar label={info.label} size={36} />
           <span className="min-w-0">
@@ -228,11 +262,11 @@ function CommandPalette() {
       footer={<><Button variant="tertiary" onPress={() => setCommandOpen(false)}>닫기</Button><Button variant="primary" isDisabled={!text.trim()} onPress={submit}>계획 만들기</Button></>}>
       <Composer value={text} onChange={setText} onSubmit={submit} examples={EXAMPLES} autoFocus />
       {hits.length > 0 && (
-        <ul className="mt-3 overflow-hidden rounded-xl border border-border">
+        <ul className="mt-3 rounded-2xl bg-block p-1">
           {hits.map(hit => (
-            <li key={hit.key} className="border-b border-border/60 last:border-0">
-              <button type="button" onClick={() => { setCommandOpen(false); setText(''); hit.go(); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-block">
-                <Icon name={hit.icon} size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate">{hit.label}</span><span className="shrink-0 text-xs text-muted">{hit.meta}</span>
+            <li key={hit.key}>
+              <button type="button" onClick={() => { setCommandOpen(false); setText(''); hit.go(); }} className="flex h-11 w-full items-center gap-3 rounded-full px-4 text-left text-sm font-medium outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent">
+                <Icon name={hit.icon} size={18} className="text-muted" /><span className="min-w-0 flex-1 truncate">{hit.label}</span><span className="shrink-0 text-xs text-muted">{hit.meta}</span>
               </button>
             </li>
           ))}
@@ -245,14 +279,14 @@ function CommandPalette() {
 export function Composer({ value, onChange, onSubmit, examples, autoFocus = false }: { value: string; onChange: (value: string) => void; onSubmit: () => void; examples: string[]; autoFocus?: boolean }) {
   return (
     <div className="flex flex-col gap-2">
-      <textarea aria-label="업무 설명" autoFocus={autoFocus} rows={3} maxLength={500} value={value} placeholder="어떤 업무가 들어왔나요? 기한과 함께 적어 주세요."
+      <textarea aria-label="업무 설명" autoFocus={autoFocus} rows={3} maxLength={500} value={value} placeholder="업무와 기한"
         onChange={event => onChange(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onSubmit(); } }}
-        className="w-full resize-none rounded-xl border border-border bg-surface p-3.5 text-[15px] outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
+        className="w-full resize-none rounded-2xl border border-border bg-surface p-4 text-[15px] outline-none transition-colors placeholder:text-muted hover:border-foreground/20 focus:border-accent focus:ring-2 focus:ring-accent/20" />
       <div className="flex flex-col">
         {examples.map(example => (
-          <button key={example} type="button" onClick={() => onChange(example)} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-[13px] text-muted hover:text-foreground">
-            <Icon name="plus" size={13} /><span className="truncate">{example}</span>
+          <button key={example} type="button" onClick={() => onChange(example)} className="flex h-9 min-w-0 items-center gap-2 rounded-full px-3 text-left text-[13px] font-medium text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">
+            <Icon name="plus" size={14} /><span className="truncate">{example}</span>
           </button>
         ))}
       </div>
@@ -281,7 +315,7 @@ export function PlanPreview({ plan, onChange }: { plan: ActionPlan; onChange?: (
         <Meta items={[<span key="kind" className="font-semibold text-accent">{WORK_KIND_LABELS[plan.kind]}</span>, plan.dueDate ? `${formatDay(plan.dueDate)}${plan.time ? ` ${plan.time}` : ''}` : '날짜 없음', plan.headcount != null ? `${plan.headcount}명` : null]} />
       </div>
       {editable
-        ? <input aria-label="업무 이름" value={plan.title} maxLength={60} onChange={event => onChange?.({ ...plan, title: event.target.value })} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-base font-semibold outline-none focus:border-accent focus:ring-2 focus:ring-accent/20" />
+        ? <input aria-label="업무 이름" value={plan.title} maxLength={60} onChange={event => onChange?.({ ...plan, title: event.target.value })} className="h-11 w-full rounded-full border border-border bg-surface px-4 text-base font-semibold outline-none transition-colors hover:border-foreground/20 focus:border-accent focus:ring-2 focus:ring-accent/20" />
         : <p className="text-base font-semibold">{plan.title}</p>}
 
       {plan.blocked.map(message => (
@@ -305,13 +339,13 @@ export function PlanPreview({ plan, onChange }: { plan: ActionPlan; onChange?: (
 
 function PlanList({ icon, title, items, onRemove }: { icon: IconName; title: string; items: { key: string; title: string; meta?: string }[]; onRemove?: (key: string) => void }) {
   return (
-    <div className="rounded-xl border border-border bg-surface">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-sm font-semibold"><Icon name={icon} size={15} />{title}<span className="tabular ml-auto text-muted">{items.length}</span></div>
+    <div className="rounded-2xl bg-block p-1">
+      <div className="flex h-10 items-center gap-2 px-3 text-sm font-semibold"><Icon name={icon} size={16} className="text-accent" />{title}<span className="tabular ml-auto text-muted">{items.length}</span></div>
       <ul className="flex flex-col">
         {items.map(item => (
-          <li key={item.key} className="flex items-center gap-2 border-b border-border/60 px-3 py-2 last:border-0">
+          <li key={item.key} className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 [&+&]:mt-1">
             <span className="min-w-0 flex-1"><span className="block truncate text-sm">{item.title}</span>{item.meta && <span className="tabular block text-xs text-muted">{item.meta}</span>}</span>
-            {onRemove && <button type="button" aria-label={`${item.title} 빼기`} onClick={() => onRemove(item.key)} className="rounded p-1 text-muted hover:bg-block hover:text-foreground"><Icon name="close" size={14} /></button>}
+            {onRemove && <button type="button" aria-label={`${item.title} 빼기`} onClick={() => onRemove(item.key)} className="rounded-full p-1 text-muted hover:bg-stat hover:text-accent"><Icon name="close" size={14} /></button>}
           </li>
         ))}
         {!items.length && <li className="px-3 py-3 text-sm text-muted">없음</li>}

@@ -10,17 +10,16 @@ import type { ActionType, ScholarshipCase } from './model.ts';
 type FollowUp = { key: string; title: string; ownerRole: RoleCode; days: number };
 
 const OPENS: Partial<Record<ActionType, (after: ScholarshipCase) => FollowUp | null>> = {
-  request_correction: () => ({ key: 'correction', title: '보완 서류 제출', ownerRole: 'DEPT_NOMINATOR', days: 7 }),
-  resubmit: () => ({ key: 'recheck', title: '재제출 서류 확인', ownerRole: 'SCHOLARSHIP_OFFICER', days: 2 }),
-  submit_approval: () => ({ key: 'approval', title: '결재 대기', ownerRole: 'FINAL_APPROVER', days: 3 }),
-  approve: () => ({ key: 'payment', title: '지급 검증', ownerRole: 'FINANCE_OFFICER', days: 3 }),
-  validate_payment: after => (after.state === 'PAYMENT_ON_HOLD' ? { key: 'hold', title: '지급 보류 재검토', ownerRole: 'SCHOLARSHIP_OFFICER', days: 2 } : null),
-  confirm_result: after => (after.payment && after.payment.observedAmount !== after.payment.plannedAmount ? { key: 'mismatch', title: '지급 결과 불일치 확인', ownerRole: 'FINANCE_OFFICER', days: 2 } : null),
+  request_correction: () => ({ key: 'correction', title: '보완 서류 받기', ownerRole: 'SCHOLARSHIP_OFFICER', days: 7 }),
+  resubmit: () => ({ key: 'recheck', title: '보완 서류 확인', ownerRole: 'SCHOLARSHIP_OFFICER', days: 2 }),
+  recommend: () => ({ key: 'approval', title: '결재 결과 기록', ownerRole: 'SCHOLARSHIP_OFFICER', days: 5 }),
+  record_approval: () => ({ key: 'statement', title: '전달 직전 재검증', ownerRole: 'SCHOLARSHIP_OFFICER', days: 3 }),
+  validate_statement: after => (after.state === 'STATEMENT_ON_HOLD' ? { key: 'hold', title: '명세 보류 재검토', ownerRole: 'SCHOLARSHIP_OFFICER', days: 2 } : null),
 };
 
 const CLOSES: Partial<Record<ActionType, string[]>> = {
-  resubmit: ['correction'], start_doc_check: ['recheck'], approve: ['approval'], reject: ['approval'],
-  start_payment_validation: ['payment'], release_hold: ['hold'], reconcile: ['mismatch'],
+  resubmit: ['correction'], start_doc_check: ['recheck'], record_approval: ['approval'], record_rejection: ['approval'], reopen: ['approval'],
+  validate_statement: ['statement'], release_hold: ['hold'],
 };
 
 export function followUps(after: ScholarshipCase, action: ActionType, workId: string | null, today: string, now: string): { open: TaskCard[]; closeIds: string[] } {

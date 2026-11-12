@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyUpload, extensionOf, formatBytes, nextVersion, validateFile, MAX_FILE_BYTES } from '../apps/web/src/lib/documents.ts';
+import { classifyUpload, extensionOf, formatBytes, maskSensitive, nextVersion, validateFile, MAX_FILE_BYTES } from '../apps/web/src/lib/documents.ts';
 import { followUps } from '../apps/web/src/lib/scholarship/followups.ts';
 import { createSeed } from '../apps/web/src/lib/scholarship/seed.ts';
 import { HUMAN_ROLES, ROLES, AI_PERMISSIONS, roleInfo } from '../apps/web/src/lib/core/roles.ts';
@@ -34,21 +34,37 @@ test('follow-up cards: no personal detail in titles, stable ids, closed by the n
   const now = '2026-11-12T10:00:00+09:00';
   const asked = followUps({ ...record, state: 'NEEDS_CORRECTION' }, 'request_correction', 'work-1', '2026-11-12', now);
   assert.equal(asked.open[0].id, `task-sys-${record.id}-correction`);
-  assert.equal(asked.open[0].title, `보완 서류 제출 · ${record.id}`);
+  assert.equal(asked.open[0].title, `보완 서류 받기 · ${record.id}`);
+  assert.equal(asked.open[0].ownerRole, 'SCHOLARSHIP_OFFICER');
   assert.ok(!asked.open[0].title.includes(record.studentAlias) && !asked.open[0].title.includes(record.studentNo));
   assert.equal(asked.open[0].dueDate, '2026-11-19');
   const again = followUps({ ...record, state: 'NEEDS_CORRECTION' }, 'request_correction', 'work-1', '2026-11-12', now);
   assert.equal(again.open[0].id, asked.open[0].id);
   const back = followUps({ ...record, state: 'RESUBMITTED' }, 'resubmit', 'work-1', '2026-11-12', now);
   assert.deepEqual(back.closeIds, [asked.open[0].id]);
-  const ok = followUps({ ...record, state: 'PAYMENT_READY' }, 'validate_payment', 'work-1', '2026-11-12', now);
+  const ok = followUps({ ...record, state: 'STATEMENT_READY' }, 'validate_statement', 'work-1', '2026-11-12', now);
   assert.equal(ok.open.length, 0);
+  const held = followUps({ ...record, state: 'STATEMENT_ON_HOLD' }, 'validate_statement', 'work-1', '2026-11-12', now);
+  assert.equal(held.open[0].title, `명세 보류 재검토 · ${record.id}`);
+  const listed = followUps({ ...record, state: 'RECOMMENDED' }, 'recommend', 'work-1', '2026-11-12', now);
+  assert.equal(listed.open[0].title, `결재 결과 기록 · ${record.id}`);
 });
 
-test('roles: ten codes; AI is not a seat; forbidden AI actions cannot be adjusted', () => {
-  assert.equal(ROLES.length, 10);
+test('masking: resident numbers and account numbers are hidden before text is stored', () => {
+  const masked = maskSensitive('[합성자료]\n주민등록번호: 000101-3123456\n계좌번호: 123-456-789012\n학번: DEMO-2026-0001\n금액: 500,000원');
+  assert.ok(!masked.includes('3123456'));
+  assert.match(masked, /000101-\*{7}/);
+  assert.ok(!masked.includes('123-456-789012'));
+  assert.match(masked, /계좌번호: [*-]+9012/);
+  // Student numbers and amounts are needed for the work and stay readable.
+  assert.ok(masked.includes('DEMO-2026-0001') && masked.includes('500,000원'));
+  assert.equal(maskSensitive('수상일: 2026-10-15'), '수상일: 2026-10-15');
+});
+
+test('roles: three seats and the AI actor; the administrator sees no student material; forbidden AI actions cannot be adjusted', () => {
+  assert.deepEqual(ROLES.map(role => role.code), ['SCHOLARSHIP_OFFICER', 'SCHOLARSHIP_MANAGER', 'IT_ADMIN', 'AI_SERVICE']);
   assert.ok(!HUMAN_ROLES.some(role => role.code === 'AI_SERVICE'));
-  assert.deepEqual(roleInfo('AUDITOR').views, ['audit', 'settings']);
+  assert.deepEqual(roleInfo('IT_ADMIN').views, ['audit', 'settings']);
   assert.ok(!roleInfo('IT_ADMIN').views.includes('documents'));
   const never = AI_PERMISSIONS.filter(item => item.level === 'never');
   assert.equal(never.length, 5);
