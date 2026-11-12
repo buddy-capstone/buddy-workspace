@@ -125,7 +125,7 @@ pnpm.cmd build:api
 ```
 
 웹 typecheck는 먼저 Next route 타입을 생성하므로 새 clone에서도 실행 가능합니다.
-웹 폰트는 Pretendard·JetBrains Mono를 프로젝트에 포함해 `next/font/local`로 제공합니다. 폰트 CDN 접근 없이 build할 수 있습니다. 의존성 최초 설치에는 별도 네트워크가 필요합니다.
+웹 폰트는 내려받지 않고 시스템 글꼴(Windows: Segoe UI·맑은 고딕, macOS: SF·Apple SD Gothic Neo)을 씁니다. 폰트 CDN 접근 없이 build할 수 있습니다. 의존성 최초 설치에는 별도 네트워크가 필요합니다.
 API 테스트는 health, 허용·거부 CORS, 합성자료 모드 제한을 확인합니다.
 추가로 합성 WorkProfile 입력·응답을 검사합니다. `pnpm.cmd build:web` 후 `pnpm.cmd test:connected`는
 실제 웹 프록시 → API 성공·입력 거부·API 중단을 검사합니다. 3107/8107 테스트 포트가 비어 있어야 합니다.

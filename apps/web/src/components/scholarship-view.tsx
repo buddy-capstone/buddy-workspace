@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from 'react';
-import { Button, Chip } from '@heroui/react';
+import { Button } from '@heroui/react';
 import type { RoleCode } from '@/lib/core/types.ts';
 import { IMPORT_TEMPLATE, previewNominations } from '@/lib/scholarship/import.ts';
 import { RULE_SET } from '@/lib/scholarship/rules.ts';
 import { DOC_TYPE_LABELS, missingDocs, needsAttention, nextStepLabel, PAYOUT_LABELS, PHASES, phaseOf, STATE_LABELS, visibleCases, type PayoutChannel, type Phase, type Program, type ScholarshipCase } from '@/lib/scholarship/model.ts';
-import { Dialog, Empty, Icon, inputClass, PageHeader, Segmented, StateChip, won } from './ui';
+import { Dialog, Empty, Icon, inputClass, Meta, PageHeader, Segmented, StateLabel, StatCard, won } from './ui';
 import { useWorkspace } from './workspace-context';
 
 /** Minimum exposure: roles that do not need the full number see it masked. */
@@ -48,7 +48,7 @@ export function ScholarshipView() {
   return (
     <>
       <PageHeader title={role === 'STUDENT' ? '내 장학 신청' : program.name}
-        meta={<span className="flex flex-wrap items-center gap-2"><span>{program.round}</span><Chip size="sm" variant="soft">규칙 {program.ruleVersion}</Chip><Chip size="sm" variant="soft">모의 결재·지급</Chip></span>}
+        meta={<Meta items={[program.round, `규칙 ${program.ruleVersion}`, "모의 결재·지급"]} />}
         actions={<>
           {['SCHOLARSHIP_OFFICER', 'SCHOLARSHIP_MANAGER', 'FINAL_APPROVER', 'COMMITTEE_MEMBER'].includes(role) && <Button variant="outline" onPress={() => setRules(true)}>규정</Button>}
           {['SCHOLARSHIP_OFFICER', 'DEPT_NOMINATOR'].includes(role) && <Button variant="outline" onPress={() => setImporting(true)}><Icon name="upload" size={16} />명단 반입</Button>}
@@ -56,10 +56,18 @@ export function ScholarshipView() {
           {role === 'FINANCE_OFFICER' && <Button variant="outline" isDisabled={!payable.length} onPress={() => { exportMockStatement(program, payable, today); void logExport(program.id, payable.length); }}><Icon name="download" size={16} />모의 지급명세</Button>}
         </>} />
 
-      {showBudget && (
-        <div className="mb-4 rounded-xl border border-border bg-surface p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-3 text-sm"><span className="text-muted">승인 예산 (모의)</span><span className="tabular font-semibold">{won(approved)} <span className="font-normal text-muted">/ {won(program.budget)}</span></span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-default"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (approved / program.budget) * 100)}%` }} /></div>
+      {role !== 'STUDENT' && (
+        <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard label="신청" value={cases.length} note={`확인 필요 ${cases.filter(record => needsAttention(record, program)).length}`} onClick={() => { setPhase('all'); setAttentionOnly(false); }} />
+          <StatCard tone="gray" label="서류 누락" value={cases.filter(record => phaseOf(record.state) === 'intake' && missingDocs(record, program).length > 0).length} onClick={() => { setPhase('intake'); setAttentionOnly(true); }} />
+          <StatCard label="결재 대기" value={cases.filter(record => record.state === 'APPROVAL_PENDING').length} onClick={() => { setPhase('approval'); setAttentionOnly(false); }} />
+          {showBudget
+            ? <div className="flex min-w-0 flex-col gap-3 rounded-2xl bg-block-strong p-5">
+                <span className="text-sm font-medium">승인 예산 (모의)</span>
+                <span className="tabular truncate text-[22px] font-semibold leading-none">{won(approved)}</span>
+                <span className="flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, (approved / program.budget) * 100)}%` }} /></span><span className="tabular text-xs text-muted">{Math.round((approved / program.budget) * 100)}%</span></span>
+              </div>
+            : <StatCard tone="gray" label="종료" value={cases.filter(record => phaseOf(record.state) === 'done').length} />}
         </div>
       )}
 
@@ -75,20 +83,20 @@ export function ScholarshipView() {
 
       {!rows.length ? <Empty icon="award">{cases.length ? '조건에 맞는 신청 건이 없어요' : '이 역할에서 볼 수 있는 신청 건이 없어요'}</Empty> : (
         <>
-          <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
+          <div className="hidden overflow-x-auto rounded-2xl bg-block px-2 pb-2 md:block">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2.5 font-medium">접수번호</th><th className="px-2 py-2.5 font-medium">학생</th><th className="px-2 py-2.5 font-medium">학과</th><th className="px-2 py-2.5 font-medium">상태</th><th className="px-2 py-2.5 font-medium">다음 할 일</th><th className="px-2 py-2.5 font-medium">서류</th><th className="px-4 py-2.5 text-right font-medium">금액</th>
+              <thead><tr className="text-left text-xs text-muted">
+                <th className="px-4 py-3 font-medium">접수번호</th><th className="px-2 py-2.5 font-medium">학생</th><th className="px-2 py-2.5 font-medium">학과</th><th className="px-2 py-2.5 font-medium">상태</th><th className="px-2 py-2.5 font-medium">다음 할 일</th><th className="px-2 py-2.5 font-medium">서류</th><th className="px-4 py-2.5 text-right font-medium">금액</th>
               </tr></thead>
               <tbody>
                 {rows.map(record => {
                   const missing = missingDocs(record, program).length;
                   return (
-                    <tr key={record.id} onClick={() => openCase(record.id)} className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-default/50">
+                    <tr key={record.id} onClick={() => openCase(record.id)} className="cursor-pointer odd:bg-surface hover:bg-stat [&>td:first-child]:rounded-l-xl [&>td:last-child]:rounded-r-xl">
                       <td className="tabular whitespace-nowrap px-4 py-3"><button type="button" onClick={event => { event.stopPropagation(); openCase(record.id); }} className="font-semibold hover:text-accent">{record.id}</button></td>
                       <td className="px-2 py-3"><span className="block">{record.studentAlias}</span><span className="tabular block text-xs text-muted">{maskStudentNo(record.studentNo, role)}</span></td>
                       <td className="whitespace-nowrap px-2 py-3 text-muted">{record.department}</td>
-                      <td className="whitespace-nowrap px-2 py-3"><StateChip state={record.state} /></td>
+                      <td className="whitespace-nowrap px-2 py-3"><StateLabel state={record.state} /></td>
                       <td className="whitespace-nowrap px-2 py-3">{needsAttention(record, program) && <span className="mr-1.5 inline-block size-1.5 rounded-full bg-accent align-middle" aria-label="확인 필요" />}{nextStepLabel(record)}</td>
                       <td className={`tabular whitespace-nowrap px-2 py-3 ${missing ? 'font-semibold text-danger' : 'text-muted'}`}>{program.requiredDocs.length - missing}/{program.requiredDocs.length}</td>
                       <td className="tabular whitespace-nowrap px-4 py-3 text-right">{won(record.amount)}</td>
@@ -98,12 +106,12 @@ export function ScholarshipView() {
               </tbody>
             </table>
           </div>
-          <ul className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface md:hidden">
+          <ul className="flex flex-col overflow-hidden rounded-2xl bg-block p-1 md:hidden">
             {rows.map(record => (
-              <li key={record.id} className="border-b border-border/60 last:border-0">
-                <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-default">
+              <li key={record.id} className="rounded-xl odd:bg-surface">
+                <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-block-strong">
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2"><strong className="tabular text-sm">{record.id}</strong><StateChip state={record.state} /></span>
+                    <span className="flex items-center gap-2"><strong className="tabular text-sm">{record.id}</strong><StateLabel state={record.state} className="text-xs text-muted" /></span>
                     <span className="mt-0.5 block truncate text-sm text-muted">{record.studentAlias} · {nextStepLabel(record)}</span>
                   </span>
                   <span className="tabular shrink-0 text-sm">{won(record.amount)}</span>
@@ -119,7 +127,7 @@ export function ScholarshipView() {
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
       <Dialog title="규정 · 서류 요건" open={rules} onClose={() => setRules(false)} size="md">
         <div className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-wrap items-center gap-2"><Chip size="sm" variant="soft" color="accent">{RULE_SET.rule_version}</Chip><Chip size="sm" variant="soft">승인된 규칙</Chip><Chip size="sm" variant="soft">가상 예시 · 실제 규정 아님</Chip></div>
+          <div className="text-muted"><Meta items={[<span key="v" className="font-semibold text-accent">{RULE_SET.rule_version}</span>, "승인된 규칙", "가상 예시 · 실제 규정 아님"]} /></div>
           <div>
             <h3 className="mb-1.5 font-semibold">자격 조건</h3>
             <ul className="rounded-lg border border-border">
@@ -186,7 +194,7 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
       footer={<><Button variant="tertiary" onPress={close}>취소</Button><Button variant="primary" isDisabled={!preview?.counts.new} onPress={() => void commit()}>{preview?.counts.new ?? 0}건 반입</Button></>}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-default">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-block">
             <Icon name="upload" size={15} />CSV 선택
             <input type="file" accept=".csv,.txt" hidden onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) { const text = await file.text(); setFileName(file.name); setCsv(text.slice(0, 200_000)); setError(''); } }} />
           </label>

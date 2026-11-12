@@ -1,21 +1,5 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
-
-const pretendard = localFont({
-  src: "./fonts/PretendardVariable.woff2",
-  variable: "--font-pretendard",
-  weight: "45 920",
-  display: "swap",
-});
-
-const jetbrainsMono = localFont({
-  src: "./fonts/JetBrainsMono-Regular.woff2",
-  variable: "--font-jetbrains-mono",
-  weight: "400",
-  display: "swap",
-  preload: false,
-});
 
 export const metadata: Metadata = {
   title: "BUDDY · 문서·업무 워크스페이스",
@@ -24,10 +8,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="ko"
-      className={`${pretendard.variable} ${jetbrainsMono.variable} h-full antialiased`}
-    >
+    <html lang="ko" className="h-full antialiased">
       <body>{children}</body>
     </html>
   );

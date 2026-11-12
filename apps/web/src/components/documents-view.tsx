@@ -1,105 +1,352 @@
 "use client";
 
-import { useMemo, useRef, useState } from 'react';
-import { Button, Chip } from '@heroui/react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Button, Dropdown } from '@heroui/react';
 import { formatDateTime } from '@/lib/core/dates.ts';
 import { roleInfo } from '@/lib/core/roles.ts';
-import { DOC_KIND_LABELS, downloadDocument, formatBytes, type DocRecord } from '@/lib/documents.ts';
-import { Dialog, Empty, Icon, inputClass, PageHeader } from './ui';
+import type { Folder } from '@/lib/core/types.ts';
+import { DOC_KIND_LABELS, downloadDocument, type DocRecord } from '@/lib/documents.ts';
+import { Dialog, Icon, Meta } from './ui';
 import { useWorkspace } from './workspace-context';
+
+/*
+ * File Explorer layout so Windows users feel at home: address bar with
+ * back/forward/up, command bar, navigation tree, details view, details pane
+ * and a status bar. Single click selects, double click opens.
+ */
+
+type SortKey = 'name' | 'date' | 'type' | 'size';
+type Row = { kind: 'folder'; folder: Folder } | { kind: 'file'; document: DocRecord };
+
+const TYPE_NAMES: Record<string, string> = {
+  txt: '텍스트 문서', csv: 'CSV 파일', pdf: 'PDF 문서', hwp: '한글 문서', hwpx: '한글 문서', doc: 'Word 문서', docx: 'Word 문서',
+  xls: 'Excel 워크시트', xlsx: 'Excel 워크시트', png: 'PNG 파일', jpg: 'JPG 파일', jpeg: 'JPG 파일', zip: '압축(ZIP) 폴더',
+};
+const typeName = (document: DocRecord) => TYPE_NAMES[document.extension.toLowerCase()] ?? `${document.extension.toUpperCase()} 파일`;
+const sizeLabel = (bytes: number) => `${Math.max(1, Math.ceil(bytes / 1024)).toLocaleString('ko-KR')}KB`;
+
+const DATE_FORMAT = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true });
+function explorerDate(iso: string): string {
+  const parts = Object.fromEntries(DATE_FORMAT.formatToParts(new Date(iso)).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.dayPeriod} ${parts.hour}:${parts.minute}`;
+}
+
+export function FolderGlyph({ size = 18, open = false }: { size?: number; open?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M2.5 6.5A1.5 1.5 0 0 1 4 5h5l2 2h9a1.5 1.5 0 0 1 1.5 1.5V9H2.5Z" fill="#E8A419" />
+      <path d={open ? 'M2.5 9h19l-2 9.5a1.5 1.5 0 0 1-1.5 1H4a1.5 1.5 0 0 1-1.5-1.5Z' : 'M2.5 8.5h19V18a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18Z'} fill="#FFC83D" />
+    </svg>
+  );
+}
+
+export function FileGlyph({ extension, size = 18 }: { extension: string; size?: number }) {
+  const ext = extension.toLowerCase();
+  const band = ext === 'csv' || ext.startsWith('xls') ? '#1D7A45' : ext === 'pdf' ? '#C4314B' : ext.startsWith('hwp') ? '#2B7CD3' : ext.startsWith('doc') ? '#2B579A' : null;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M6 2.5h8.5L19.5 7.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5Z" fill="#fff" stroke="#9A9AA5" strokeWidth="1" />
+      <path d="M14.5 2.5v5h5" fill="#EDEDF2" stroke="#9A9AA5" strokeWidth="1" strokeLinejoin="round" />
+      {band ? <rect x="4.5" y="13" width="9" height="5.5" rx="1" fill={band} /> : <path d="M8 11h8M8 14h8M8 17h5" stroke="#B5B5BF" strokeWidth="1.2" strokeLinecap="round" />}
+    </svg>
+  );
+}
 
 export function DocumentsView() {
   const { data, uploadFiles, openCase } = useWorkspace();
   const [folderId, setFolderId] = useState<string | null>(null);
+  const [back, setBack] = useState<(string | null)[]>([]);
+  const [forward, setForward] = useState<(string | null)[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [latestOnly, setLatestOnly] = useState(true);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [showOld, setShowOld] = useState(false);
+  const [layout, setLayout] = useState<'details' | 'icons'>('details');
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'name', asc: true });
+  const [detailsPane, setDetailsPane] = useState(true);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
-  const roots = data.folders.filter(folder => folder.parentId === null).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const childrenOf = (id: string) => data.folders.filter(folder => folder.parentId === id);
-  const current = data.folders.find(folder => folder.id === folderId) ?? null;
-  const scope = useMemo(() => {
-    if (!current) return null;
-    return new Set([current.id, ...data.folders.filter(folder => folder.parentId === current.id).map(folder => folder.id)]);
-  }, [current, data.folders]);
-  const search = query.trim().toLowerCase();
-  const documents = data.documents
-    .filter(document => (!scope || (document.folderId && scope.has(document.folderId))) && (!latestOnly || document.isLatest) && (!search || `${document.name} ${document.caseId ?? ''} ${DOC_KIND_LABELS[document.kind]}`.toLowerCase().includes(search)))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name, 'ko'));
-  const detail = data.documents.find(document => document.id === detailId) ?? null;
-  const upload = (files: FileList | File[] | null) => {
-    if (!files?.length) return;
-    void uploadFiles([...files], { folderId: current?.id ?? null, workId: current?.workId ?? null });
+  const folderById = useMemo(() => new Map(data.folders.map(folder => [folder.id, folder])), [data.folders]);
+  const childrenOf = (id: string | null) => data.folders.filter(folder => folder.parentId === id).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const descendants = (id: string): string[] => [id, ...childrenOf(id).flatMap(child => descendants(child.id))];
+  const pathOf = (id: string | null): Folder[] => { const out: Folder[] = []; let cursor = id ? folderById.get(id) : undefined; while (cursor) { out.unshift(cursor); cursor = cursor.parentId ? folderById.get(cursor.parentId) : undefined; } return out; };
+  const current = folderId ? folderById.get(folderId) ?? null : null;
+  const visible = (document: DocRecord) => showOld || document.isLatest;
+
+  const navigate = (id: string | null) => {
+    if (id === folderId) return;
+    setBack(stack => [...stack, folderId]); setForward([]); setFolderId(id); setSelected(null); setQuery('');
+    const ancestors = pathOf(id).map(folder => folder.id);
+    setExpanded(previous => new Set([...previous, ...ancestors]));
   };
-  const count = (ids: Set<string>) => data.documents.filter(document => document.isLatest && document.folderId && ids.has(document.folderId)).length;
+  const goBack = () => { const target = back.at(-1); if (target === undefined) return; setBack(stack => stack.slice(0, -1)); setForward(stack => [folderId, ...stack]); setFolderId(target); setSelected(null); };
+  const goForward = () => { const [target, ...rest] = forward; if (target === undefined) return; setForward(rest); setBack(stack => [...stack, folderId]); setFolderId(target); setSelected(null); };
+  const goUp = () => { if (current) navigate(current.parentId); };
+
+  const search = query.trim().toLowerCase();
+  const scope = current ? new Set(descendants(current.id)) : null;
+  const rows: Row[] = search
+    ? data.documents.filter(document => visible(document) && (!scope || (document.folderId && scope.has(document.folderId))) && `${document.name} ${DOC_KIND_LABELS[document.kind]}`.toLowerCase().includes(search)).map(document => ({ kind: 'file' as const, document }))
+    : [
+        ...childrenOf(folderId).map(folder => ({ kind: 'folder' as const, folder })),
+        ...data.documents.filter(document => visible(document) && document.folderId === folderId).map(document => ({ kind: 'file' as const, document })),
+      ];
+  const rowName = (row: Row) => (row.kind === 'folder' ? row.folder.name : row.document.name);
+  const rowDate = (row: Row) => (row.kind === 'folder' ? row.folder.createdAt : row.document.createdAt);
+  const rowType = (row: Row) => (row.kind === 'folder' ? '파일 폴더' : typeName(row.document));
+  const rowSize = (row: Row) => (row.kind === 'folder' ? -1 : row.document.bytes);
+  const sorted = [...rows].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+    const value = sort.key === 'name' ? rowName(a).localeCompare(rowName(b), 'ko') || (a.kind === 'file' && b.kind === 'file' ? b.document.version - a.document.version : 0)
+      : sort.key === 'date' ? rowDate(a).localeCompare(rowDate(b))
+        : sort.key === 'type' ? rowType(a).localeCompare(rowType(b), 'ko')
+          : rowSize(a) - rowSize(b);
+    return sort.asc ? value : -value;
+  });
+  const rowId = (row: Row) => (row.kind === 'folder' ? `folder:${row.folder.id}` : row.document.id);
+  const selectedRow = sorted.find(row => rowId(row) === selected) ?? null;
+  const open = (row: Row) => { if (row.kind === 'folder') navigate(row.folder.id); else setPreviewId(row.document.id); };
+  const upload = (files: FileList | File[] | null) => { if (files?.length) void uploadFiles([...files], { folderId: current?.id ?? null, workId: current?.workId ?? null }); };
+  const countIn = (id: string) => { const ids = new Set(descendants(id)); return data.documents.filter(document => document.isLatest && document.folderId && ids.has(document.folderId)).length; };
+  const preview = data.documents.find(document => document.id === previewId) ?? null;
+  const versionsOf = (document: DocRecord) => data.documents.filter(item => item.name === document.name && item.folderId === document.folderId && item.caseId === document.caseId).sort((a, b) => b.version - a.version);
+  const toggleSort = (key: SortKey) => setSort(previous => ({ key, asc: previous.key === key ? !previous.asc : true }));
+  const SORT_LABELS: Record<SortKey, string> = { name: '이름', date: '수정한 날짜', type: '유형', size: '크기' };
 
   return (
-    <>
-      <PageHeader title="문서" meta={`최신본 ${data.documents.filter(document => document.isLatest).length}건`}
-        actions={<>
-          <input ref={picker} type="file" multiple hidden onChange={event => { upload(event.target.files); event.target.value = ''; }} />
-          <Button variant="primary" onPress={() => picker.current?.click()}><Icon name="upload" size={16} />올리기</Button>
-        </>} />
+    <div data-view="documents" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface md:h-[calc(100dvh-56px-48px)]">
+      {/* Address bar */}
+      <div className="flex items-center gap-1 border-b border-border px-2 py-2">
+        <NavButton label="뒤로" disabled={!back.length} onPress={goBack}><Icon name="back" size={16} /></NavButton>
+        <NavButton label="앞으로" disabled={!forward.length} onPress={goForward}><Icon name="back" size={16} className="rotate-180" /></NavButton>
+        <NavButton label="위로" disabled={!current} onPress={goUp}><Icon name="up" size={16} /></NavButton>
+        <div className="mx-1 flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-lg border border-border bg-surface px-2 text-sm">
+          <FolderGlyph size={16} />
+          <button type="button" onClick={() => navigate(null)} className="shrink-0 rounded px-1.5 py-0.5 hover:bg-block-strong">문서</button>
+          {pathOf(folderId).map(folder => (
+            <span key={folder.id} className="flex shrink-0 items-center gap-1">
+              <Icon name="chevron" size={12} className="text-muted" />
+              <button type="button" onClick={() => navigate(folder.id)} className="max-w-56 truncate rounded px-1.5 py-0.5 hover:bg-block-strong">{folder.name}</button>
+            </span>
+          ))}
+        </div>
+        <label className="relative hidden w-64 sm:block">
+          <input aria-label="문서 검색" type="search" placeholder={`${current?.name ?? '문서'} 검색`} value={query} onChange={event => { setQuery(event.target.value); setSelected(null); }}
+            className="h-9 w-full rounded-lg border border-border bg-surface pl-3 pr-8 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
+          <Icon name="search" size={15} className="pointer-events-none absolute right-2.5 top-2.5 text-muted" />
+        </label>
+      </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <nav aria-label="폴더" className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-2 lg:flex-col lg:overflow-visible">
-          <FolderButton label="전체" active={folderId === null} count={data.documents.filter(document => document.isLatest).length} onClick={() => setFolderId(null)} />
-          {roots.map(root => (
-            <div key={root.id} className="flex gap-1 lg:flex-col">
-              <FolderButton label={root.name} active={folderId === root.id} count={count(new Set([root.id, ...childrenOf(root.id).map(folder => folder.id)]))} onClick={() => setFolderId(root.id)} />
-              {childrenOf(root.id).map(child => <FolderButton key={child.id} label={child.name} nested active={folderId === child.id} count={count(new Set([child.id]))} onClick={() => setFolderId(child.id)} />)}
-            </div>
+      {/* Command bar */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-border bg-block px-2 py-1.5">
+        <input ref={picker} type="file" multiple hidden onChange={event => { upload(event.target.files); event.target.value = ''; }} />
+        <Button size="sm" variant="ghost" onPress={() => picker.current?.click()}><Icon name="upload" size={15} className="text-accent" />올리기</Button>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <Button size="sm" variant="ghost" isDisabled={!selectedRow || selectedRow.kind !== 'file'} onPress={() => { if (selectedRow?.kind === 'file') downloadDocument(selectedRow.document); }}><Icon name="download" size={15} />내려받기</Button>
+        <Button size="sm" variant="ghost" isDisabled={!selectedRow} onPress={() => { if (selectedRow) open(selectedRow); }}><Icon name="file" size={15} />열기</Button>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <Dropdown>
+          <Button size="sm" variant="ghost"><Icon name="updown" size={15} />정렬</Button>
+          <Dropdown.Popover placement="bottom start">
+            <Dropdown.Menu aria-label="정렬" selectionMode="single" selectedKeys={new Set([sort.key])} onAction={key => setSort(previous => ({ key: key as SortKey, asc: previous.key === key ? previous.asc : true }))}>
+              {(Object.keys(SORT_LABELS) as SortKey[]).map(key => <Dropdown.Item key={key} id={key} textValue={SORT_LABELS[key]}>{SORT_LABELS[key]}<Dropdown.ItemIndicator /></Dropdown.Item>)}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
+        <Dropdown>
+          <Button size="sm" variant="ghost"><Icon name={layout === 'details' ? 'list' : 'grid'} size={15} />보기</Button>
+          <Dropdown.Popover placement="bottom start">
+            <Dropdown.Menu aria-label="보기" selectionMode="single" selectedKeys={new Set([layout])} onAction={key => setLayout(key as 'details' | 'icons')}>
+              <Dropdown.Item id="details" textValue="자세히"><Icon name="list" size={15} />자세히<Dropdown.ItemIndicator /></Dropdown.Item>
+              <Dropdown.Item id="icons" textValue="큰 아이콘"><Icon name="grid" size={15} />큰 아이콘<Dropdown.ItemIndicator /></Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
+        <label className="ml-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-block-strong"><input type="checkbox" checked={showOld} onChange={event => setShowOld(event.target.checked)} className="size-4 accent-[var(--accent)]" />이전 버전</label>
+        <Button size="sm" variant={detailsPane ? 'secondary' : 'ghost'} className="ml-auto hidden xl:inline-flex" aria-pressed={detailsPane} onPress={() => setDetailsPane(!detailsPane)}><Icon name="details" size={15} />세부 정보</Button>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Navigation pane */}
+        <nav aria-label="폴더" className="hidden w-56 shrink-0 overflow-y-auto border-r border-border py-2 md:block">
+          <TreeNode label="문서" depth={0} active={folderId === null} expandable expanded onToggle={() => undefined} onOpen={() => navigate(null)} count={data.documents.filter(document => document.isLatest).length} />
+          {childrenOf(null).map(folder => (
+            <Tree key={folder.id} folder={folder} depth={1} folderId={folderId} expanded={expanded} childrenOf={childrenOf} countIn={countIn}
+              onToggle={id => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpen={navigate} />
           ))}
         </nav>
 
-        <section
+        {/* Content */}
+        <section aria-label="항목"
           onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
           onDrop={event => { event.preventDefault(); setDragging(false); upload(event.dataTransfer.files); }}
-          className={`min-w-0 rounded-xl border bg-surface ${dragging ? 'border-accent ring-2 ring-accent/20' : 'border-border'}`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-            <label className="relative min-w-40 flex-1">
-              <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-3 text-muted" />
-              <input aria-label="문서 검색" type="search" placeholder="문서 검색" value={query} onChange={event => setQuery(event.target.value)} className={`${inputClass} pl-9`} />
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={latestOnly} onChange={event => setLatestOnly(event.target.checked)} className="size-4 accent-[var(--accent)]" />최신본만</label>
-          </div>
-          {documents.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] table-fixed text-sm">
-                <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="px-4 py-2.5 font-medium">이름</th><th className="w-28 px-2 py-2.5 font-medium">유형</th><th className="w-24 px-2 py-2.5 font-medium">버전</th><th className="w-32 px-2 py-2.5 font-medium">등록</th><th className="w-24 px-4 py-2.5 text-right font-medium">크기</th></tr></thead>
-                <tbody>
-                  {documents.map(document => (
-                    <tr key={document.id} className="border-b border-border/60 last:border-0 hover:bg-default/50">
-                      <td className="px-4 py-2.5"><button type="button" onClick={() => setDetailId(document.id)} className="flex w-full items-center gap-2 text-left hover:text-accent"><Icon name="file" size={16} className="text-muted" /><span className="truncate">{document.name}</span></button></td>
-                      <td className="whitespace-nowrap px-2 py-2.5"><Chip size="sm" variant="soft" color={document.kind === 'UNCLASSIFIED' ? 'warning' : 'default'}>{DOC_KIND_LABELS[document.kind]}</Chip></td>
-                      <td className="tabular whitespace-nowrap px-2 py-2.5">v{document.version}{document.isLatest ? <span className="ml-1.5 text-xs font-semibold text-accent">최신</span> : <span className="ml-1.5 text-xs text-muted">이전</span>}</td>
-                      <td className="tabular whitespace-nowrap px-2 py-2.5 text-muted">{formatDateTime(document.createdAt)}</td>
-                      <td className="tabular whitespace-nowrap px-4 py-2.5 text-right text-muted">{formatBytes(document.bytes)}</td>
+          onClick={event => { if (event.target === event.currentTarget) setSelected(null); }}
+          className={`min-w-0 flex-1 overflow-auto ${dragging ? 'bg-accent-soft/40 ring-2 ring-inset ring-accent/40' : ''}`}>
+          {sorted.length === 0 ? (
+            <div className="grid h-full min-h-60 place-items-center text-sm text-muted">{search ? '검색 결과가 없습니다.' : '이 폴더는 비어 있습니다.'}</div>
+          ) : layout === 'details' ? (
+            <table className="w-full min-w-[560px] table-fixed text-[13px]">
+              <thead className="sticky top-0 z-10 bg-surface">
+                <tr className="border-b border-border text-left text-muted">
+                  <SortHeader label="이름" active={sort.key === 'name'} asc={sort.asc} onClick={() => toggleSort('name')} className="pl-4" />
+                  <SortHeader label="수정한 날짜" active={sort.key === 'date'} asc={sort.asc} onClick={() => toggleSort('date')} className="w-40" />
+                  <SortHeader label="유형" active={sort.key === 'type'} asc={sort.asc} onClick={() => toggleSort('type')} className="w-24" />
+                  <th className="w-20 px-2 py-2 font-normal">{search ? '위치' : '분류'}</th>
+                  <SortHeader label="크기" active={sort.key === 'size'} asc={sort.asc} onClick={() => toggleSort('size')} className="w-16 pr-4 text-right" />
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map(row => {
+                  const id = rowId(row);
+                  const isSelected = selected === id;
+                  return (
+                    <tr key={id} aria-selected={isSelected} tabIndex={0}
+                      onClick={() => setSelected(id)} onDoubleClick={() => open(row)} onKeyDown={event => { if (event.key === 'Enter') open(row); }}
+                      className={`cursor-default outline-none ${isSelected ? 'bg-accent-soft' : 'hover:bg-block'} focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent`}>
+                      <td className="py-1.5 pl-4 pr-2">
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          {row.kind === 'folder' ? <FolderGlyph /> : <FileGlyph extension={row.document.extension} />}
+                          <span className={`truncate ${row.kind === 'file' && !row.document.isLatest ? 'text-muted' : ''}`}>{rowName(row)}</span>
+                          {row.kind === 'file' && (row.document.version > 1 || !row.document.isLatest) && <span className="tabular shrink-0 text-[11px] text-muted">v{row.document.version}{row.document.isLatest ? '' : ' 이전'}</span>}
+                        </span>
+                      </td>
+                      <td className="tabular whitespace-nowrap px-2 py-1.5 text-muted">{explorerDate(rowDate(row))}</td>
+                      <td className="truncate px-2 py-1.5 text-muted">{rowType(row)}</td>
+                      <td className="truncate px-2 py-1.5 text-muted">{row.kind === 'folder' ? '' : search ? (pathOf(row.document.folderId).at(-1)?.name ?? '문서') : DOC_KIND_LABELS[row.document.kind]}</td>
+                      <td className="tabular whitespace-nowrap py-1.5 pl-2 pr-4 text-right text-muted">{row.kind === 'file' ? sizeLabel(row.document.bytes) : ''}</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <div className="p-4"><Empty icon="folder">{search ? '검색 결과가 없어요' : '문서를 끌어다 놓거나 올리기를 눌러 주세요'}</Empty></div>}
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1 p-3">
+              {sorted.map(row => {
+                const id = rowId(row);
+                return (
+                  <li key={id}>
+                    <button type="button" aria-pressed={selected === id} onClick={() => setSelected(id)} onDoubleClick={() => open(row)} onKeyDown={event => { if (event.key === 'Enter') open(row); }}
+                      className={`flex w-full flex-col items-center gap-1.5 rounded-lg px-2 py-3 text-center text-[13px] outline-none ${selected === id ? 'bg-accent-soft' : 'hover:bg-block'} focus-visible:ring-1 focus-visible:ring-accent`}>
+                      {row.kind === 'folder' ? <FolderGlyph size={56} /> : <FileGlyph extension={row.document.extension} size={56} />}
+                      <span className="line-clamp-2 break-all">{rowName(row)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
+
+        {/* Details pane */}
+        {detailsPane && (
+          <aside aria-label="세부 정보" className="hidden w-64 shrink-0 overflow-y-auto border-l border-border p-4 xl:block">
+            {selectedRow?.kind === 'file' ? (
+              <FileDetails document={selectedRow.document} versions={versionsOf(selectedRow.document)} onOpen={() => setPreviewId(selectedRow.document.id)} onSelect={id => setSelected(id)} onOpenCase={openCase} />
+            ) : (
+              <div className="flex flex-col items-center gap-3 pt-6 text-center">
+                <FolderGlyph size={72} open />
+                <strong className="text-sm">{selectedRow?.kind === 'folder' ? selectedRow.folder.name : current?.name ?? '문서'}</strong>
+                <span className="text-xs text-muted">{selectedRow?.kind === 'folder' ? `파일 ${countIn(selectedRow.folder.id)}개` : `항목 ${sorted.length}개`}</span>
+                {!selectedRow && <span className="text-xs text-muted">파일을 선택하면 세부 정보가 표시됩니다.</span>}
+              </div>
+            )}
+          </aside>
+        )}
       </div>
 
-      <DocumentDialog document={detail} versions={detail ? data.documents.filter(item => item.name === detail.name && item.folderId === detail.folderId && item.caseId === detail.caseId).sort((a, b) => b.version - a.version) : []}
-        onClose={() => setDetailId(null)} onSelect={setDetailId} onOpenCase={id => { setDetailId(null); openCase(id); }} />
+      {/* Status bar */}
+      <div className="tabular flex h-8 shrink-0 items-center gap-4 border-t border-border px-4 text-xs text-muted">
+        <span>항목 {sorted.length}개</span>
+        {selectedRow && <span>1개 항목 선택함{selectedRow.kind === 'file' ? `  ${sizeLabel(selectedRow.document.bytes)}` : ''}</span>}
+        <span className="ml-auto hidden sm:inline">이 브라우저에만 저장 · 합성자료</span>
+      </div>
+
+      <DocumentDialog document={preview} versions={preview ? versionsOf(preview) : []} onClose={() => setPreviewId(null)} onSelect={setPreviewId} onOpenCase={id => { setPreviewId(null); openCase(id); }} />
+    </div>
+  );
+}
+
+function NavButton({ label, disabled, onPress, children }: { label: string; disabled: boolean; onPress: () => void; children: ReactNode }) {
+  return <Button isIconOnly size="sm" variant="ghost" aria-label={label} isDisabled={disabled} onPress={onPress}>{children}</Button>;
+}
+
+function SortHeader({ label, active, asc, onClick, className }: { label: string; active: boolean; asc: boolean; onClick: () => void; className?: string }) {
+  return (
+    <th aria-sort={active ? (asc ? 'ascending' : 'descending') : undefined} className={`px-2 py-0 font-normal ${className ?? ''}`}>
+      <button type="button" onClick={onClick} className={`flex h-8 w-full items-center gap-1 hover:text-foreground ${className?.includes('text-right') ? 'justify-end' : ''}`}>
+        {label}{active && <Icon name="chevron" size={11} className={asc ? '-rotate-90' : 'rotate-90'} />}
+      </button>
+    </th>
+  );
+}
+
+function TreeNode({ label, depth, active, expandable, expanded, onToggle, onOpen, count }: { label: string; depth: number; active: boolean; expandable: boolean; expanded: boolean; onToggle: () => void; onOpen: () => void; count: number }) {
+  return (
+    <div className={`group mx-2 flex h-8 items-center gap-1 rounded-md pr-2 text-[13px] ${active ? 'bg-accent-soft font-medium' : 'hover:bg-block'}`} style={{ paddingLeft: 4 + depth * 14 }}>
+      <button type="button" aria-label={expanded ? `${label} 접기` : `${label} 펼치기`} onClick={onToggle} className={`grid size-5 place-items-center rounded text-muted hover:bg-block-strong ${expandable ? '' : 'invisible'}`}>
+        <Icon name="chevron" size={11} className={expanded ? 'rotate-90' : ''} />
+      </button>
+      <button type="button" aria-current={active ? 'true' : undefined} onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+        <FolderGlyph size={16} open={active} />
+        <span className="truncate">{label}</span>
+        <span className="tabular ml-auto text-[11px] text-muted opacity-0 group-hover:opacity-100">{count}</span>
+      </button>
+    </div>
+  );
+}
+
+function Tree({ folder, depth, folderId, expanded, childrenOf, countIn, onToggle, onOpen }: { folder: Folder; depth: number; folderId: string | null; expanded: Set<string>; childrenOf: (id: string | null) => Folder[]; countIn: (id: string) => number; onToggle: (id: string) => void; onOpen: (id: string) => void }) {
+  const children = childrenOf(folder.id);
+  const isOpen = expanded.has(folder.id);
+  return (
+    <>
+      <TreeNode label={folder.name} depth={depth} active={folderId === folder.id} expandable={children.length > 0} expanded={isOpen} onToggle={() => onToggle(folder.id)} onOpen={() => onOpen(folder.id)} count={countIn(folder.id)} />
+      {isOpen && children.map(child => <Tree key={child.id} folder={child} depth={depth + 1} folderId={folderId} expanded={expanded} childrenOf={childrenOf} countIn={countIn} onToggle={onToggle} onOpen={onOpen} />)}
     </>
   );
 }
 
-function FolderButton({ label, count, active, nested = false, onClick }: { label: string; count: number; active: boolean; nested?: boolean; onClick: () => void }) {
+function FileDetails({ document, versions, onOpen, onSelect, onOpenCase }: { document: DocRecord; versions: DocRecord[]; onOpen: () => void; onSelect: (id: string) => void; onOpenCase: (id: string) => void }) {
+  const rows: [string, ReactNode][] = [
+    ['유형', typeName(document)],
+    ['분류', DOC_KIND_LABELS[document.kind]],
+    ['크기', sizeLabel(document.bytes)],
+    ['수정한 날짜', explorerDate(document.createdAt)],
+    ['올린 역할', roleInfo(document.uploadedBy).label],
+    ['버전', `v${document.version}${document.isLatest ? ' (최신)' : ' (이전)'}`],
+  ];
   return (
-    <button type="button" aria-current={active ? 'true' : undefined} onClick={onClick}
-      className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent lg:w-full ${nested ? 'lg:pl-8' : ''} ${active ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'hover:bg-default'}`}>
-      {!nested && <Icon name="folder" size={16} />}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="tabular text-xs text-muted">{count}</span>
-    </button>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-center gap-2 pt-2 text-center">
+        <FileGlyph extension={document.extension} size={72} />
+        <strong className="break-all text-sm">{document.name}</strong>
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" variant="primary" className="flex-1" onPress={onOpen}>열기</Button>
+        <Button size="sm" variant="outline" className="flex-1" onPress={() => downloadDocument(document)}>내려받기</Button>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-[13px]">
+        {rows.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted">{label}</dt><dd className="tabular min-w-0 truncate text-right">{value}</dd></div>)}
+      </dl>
+      <p className="rounded-lg bg-block p-3 text-xs text-muted">분류 근거 · {document.classification.reason}</p>
+      {document.caseId && <Button size="sm" variant="outline" onPress={() => onOpenCase(document.caseId!)}>신청 건 {document.caseId}</Button>}
+      {versions.length > 1 && (
+        <div>
+          <h3 className="mb-1.5 text-xs font-semibold text-muted">이전 버전</h3>
+          <ul className="flex flex-col">
+            {versions.map(version => (
+              <li key={version.id}>
+                <button type="button" onClick={() => onSelect(version.id)} className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[13px] hover:bg-block ${version.id === document.id ? 'font-semibold' : ''}`}>
+                  <span className="tabular">v{version.version}{version.isLatest ? ' · 최신' : ''}</span><span className="tabular text-xs text-muted">{formatDateTime(version.createdAt)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -112,23 +359,20 @@ export function DocumentDialog({ document, versions, onClose, onSelect, onOpenCa
       </>}>
       {document && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Chip size="sm" variant="soft" color={document.kind === 'UNCLASSIFIED' ? 'warning' : 'default'}>{DOC_KIND_LABELS[document.kind]}</Chip>
-            <Chip size="sm" variant="soft" color={document.isLatest ? 'accent' : 'default'}>v{document.version} {document.isLatest ? '최신' : '이전'}</Chip>
-            {document.synthetic && <Chip size="sm" variant="soft">합성자료</Chip>}
-            <span className="text-muted">{roleInfo(document.uploadedBy).label} · {formatDateTime(document.createdAt)}</span>
+          <div className="text-sm text-muted">
+            <Meta items={[<span key="kind" className="font-medium text-foreground">{DOC_KIND_LABELS[document.kind]}</span>, `v${document.version} ${document.isLatest ? '최신' : '이전'}`, document.synthetic ? '합성자료' : null, `${roleInfo(document.uploadedBy).label} · ${formatDateTime(document.createdAt)}`]} />
           </div>
           <p className="text-sm text-muted">분류 근거 · {document.classification.reason}</p>
           {document.text
-            ? <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-default p-4 font-sans text-sm leading-relaxed">{document.text}</pre>
-            : <p className="rounded-lg bg-default p-4 text-sm text-muted">이 형식은 미리보기를 지원하지 않아요. 원본을 내려받아 확인해 주세요.</p>}
+            ? <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-block p-4 font-sans text-sm leading-relaxed">{document.text}</pre>
+            : <p className="rounded-lg bg-block p-4 text-sm text-muted">이 형식은 미리보기를 지원하지 않아요. 원본을 내려받아 확인해 주세요.</p>}
           {versions.length > 1 && (
             <div>
               <h3 className="mb-1.5 text-sm font-semibold">버전</h3>
               <ul className="rounded-lg border border-border">
                 {versions.map(version => (
                   <li key={version.id} className="border-b border-border/60 last:border-0">
-                    <button type="button" onClick={() => onSelect?.(version.id)} className={`flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-default/60 ${version.id === document.id ? 'font-semibold' : ''}`}>
+                    <button type="button" onClick={() => onSelect?.(version.id)} className={`flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-block ${version.id === document.id ? 'font-semibold' : ''}`}>
                       <span className="tabular">v{version.version}{version.isLatest ? ' · 최신' : ''}</span><span className="tabular text-xs text-muted">{formatDateTime(version.createdAt)}</span>
                     </button>
                   </li>

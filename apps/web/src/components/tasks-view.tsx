@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from 'react';
-import { Button, Chip, Dropdown } from '@heroui/react';
+import { Button, Dropdown } from '@heroui/react';
 import { dueLabel, diffDays, formatDay, todayISO } from '@/lib/core/dates.ts';
 import { roleInfo } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
 import { DOC_KIND_LABELS } from '@/lib/documents.ts';
 import { needsAttention, nextStepLabel } from '@/lib/scholarship/model.ts';
-import { Dialog, Empty, Icon, inputBase, PageHeader, Segmented, ToggleSection } from './ui';
+import { Dialog, Empty, Icon, inputBase, Meta, PageHeader, Panel, Segmented, TaskStatusIcon, ToggleSection } from './ui';
 import { useWorkspace } from './workspace-context';
 
 type Progress = 'before' | 'active' | 'done';
@@ -35,7 +35,7 @@ function groupKey(work: Work, tasks: TaskCard[], by: GroupBy): { key: string; la
 }
 
 export function TasksView() {
-  const { data, today, openWorkId, openWork, setCommandOpen, role } = useWorkspace();
+  const { data, today, openWorkId, openWork, setCommandOpen, role, setTaskStatus } = useWorkspace();
   const [tab, setTab] = useState<Progress>('active');
   const [groupBy, setGroupBy] = useState<GroupBy>('created');
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -61,9 +61,12 @@ export function TasksView() {
   }
   const ordered = [...sections.entries()].sort(([a], [b]) => (groupBy === 'created' ? b.localeCompare(a) : a.localeCompare(b)));
   const toggle = (key: string) => setOpen(previous => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-  // A single section has nothing to choose between, so it starts open.
-  const isOpen = (key: string) => ordered.length === 1 ? !open.has(`${tab}:${groupBy}:${key}:closed`) : open.has(`${tab}:${groupBy}:${key}`);
+  // Sections start open; the set remembers the ones the user folded.
+  const isOpen = (key: string) => !open.has(`${tab}:${groupBy}:${key}`);
   const allOpen = ordered.every(([key]) => isOpen(key));
+  const tabWorkIds = new Set(works.filter(entry => entry.progress === tab).map(entry => entry.work.id));
+  const tabTasks = data.tasks.filter(task => task.workId && tabWorkIds.has(task.workId))
+    .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
 
   return (
     <>
@@ -73,7 +76,7 @@ export function TasksView() {
         <Segmented label="진행 상태" value={tab} onChange={setTab} options={[{ id: 'before', label: '진행 전', count: counts.before }, { id: 'active', label: '진행 중', count: counts.active }, { id: 'done', label: '완료', count: counts.done }]} />
         <div className="flex items-center gap-2">
           {groupBy !== 'none' && ordered.length > 1 && (
-            <Button size="sm" variant="ghost" onPress={() => setOpen(previous => { const next = new Set(previous); ordered.forEach(([key]) => { const id = `${tab}:${groupBy}:${key}`; if (allOpen) next.delete(id); else next.add(id); }); return next; })}>{allOpen ? '모두 접기' : '모두 펼치기'}</Button>
+            <Button size="sm" variant="ghost" onPress={() => setOpen(previous => { const next = new Set(previous); ordered.forEach(([key]) => { const id = `${tab}:${groupBy}:${key}`; if (allOpen) next.add(id); else next.delete(id); }); return next; })}>{allOpen ? '모두 접기' : '모두 펼치기'}</Button>
           )}
           <Dropdown>
             <Button variant="outline" aria-label="보기 기준"><Icon name="list" size={16} />{GROUPS.find(item => item.id === groupBy)?.label}</Button>
@@ -90,10 +93,29 @@ export function TasksView() {
       {groupBy === 'none'
         ? <WorkGrid items={ordered.flatMap(([, section]) => section.items)} today={today} onOpen={openWork} />
         : ordered.map(([key, section]) => (
-            <ToggleSection key={key} label={section.label} count={section.items.length} open={isOpen(key)} onToggle={() => toggle(ordered.length === 1 ? `${tab}:${groupBy}:${key}:closed` : `${tab}:${groupBy}:${key}`)}>
+            <ToggleSection key={key} label={section.label} count={section.items.length} open={isOpen(key)} onToggle={() => toggle(`${tab}:${groupBy}:${key}`)}>
               <WorkGrid items={section.items} today={today} onOpen={openWork} />
             </ToggleSection>
           ))}
+
+      {tabTasks.length > 0 && (
+        <Panel title="카드" count={tabTasks.length} className="mt-4">
+          <ul className="px-2 pb-2">
+            {tabTasks.map(task => (
+              <li key={task.id}>
+                <div className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-surface">
+                  <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} /></button>
+                  <button type="button" onClick={() => task.workId && openWork(task.workId)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
+                    <span className="hidden max-w-[40%] truncate text-xs text-muted sm:inline">{data.works.find(item => item.id === task.workId)?.title}</span>
+                    <span className="tabular w-14 shrink-0 text-right text-xs text-muted">{task.dueDate ? dueLabel(task.dueDate, today) : ''}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </>
   );
 }
@@ -106,10 +128,10 @@ function WorkGrid({ items, today, onOpen }: { items: { work: Work; tasks: TaskCa
         const next = tasks.filter(task => task.status !== 'done').sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
         return (
           <button key={work.id} type="button" onClick={() => onOpen(work.id)} aria-label={`${work.title} 열기`}
-            className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-accent sm:aspect-square">
-            <div className="flex min-h-24 flex-1 flex-col justify-end gap-3 border-b border-border/70 bg-default/60 p-3.5">
+            className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-block text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent sm:aspect-square">
+            <div className="m-1.5 mb-0 flex min-h-24 flex-1 flex-col justify-end gap-3 rounded-xl bg-surface p-3.5">
               <strong className="line-clamp-2 text-base font-bold leading-snug">{next ? next.title : '모든 카드 완료'}</strong>
-              <div className="h-1 overflow-hidden rounded-full bg-border" aria-label={`완료 ${done}/${tasks.length}`}><span className="block h-full bg-accent" style={{ width: `${tasks.length ? (done / tasks.length) * 100 : 0}%` }} /></div>
+              <div className="h-1 overflow-hidden rounded-full bg-block-strong" aria-label={`완료 ${done}/${tasks.length}`}><span className="block h-full bg-accent" style={{ width: `${tasks.length ? (done / tasks.length) * 100 : 0}%` }} /></div>
             </div>
             <div className="flex flex-col gap-0.5 px-3.5 pb-3 pt-2.5">
               <span className="truncate text-sm font-semibold">{work.title}</span>
@@ -152,20 +174,19 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
     <>
       <button type="button" onClick={onBack} className="mb-3 flex items-center gap-1.5 text-sm text-muted hover:text-foreground"><Icon name="back" size={15} />업무함</button>
       <PageHeader title={work.title}
-        meta={<span className="flex flex-wrap items-center gap-2"><Chip size="sm" variant="soft" color="accent">{WORK_KIND_LABELS[work.kind]}</Chip>{work.dueDate && <span className="tabular">{formatDay(work.dueDate)} · {dueLabel(work.dueDate, today)}</span>}</span>}
+        meta={<Meta items={[<span key="kind" className="font-medium text-accent">{WORK_KIND_LABELS[work.kind]}</span>, work.dueDate ? `${formatDay(work.dueDate)} · ${dueLabel(work.dueDate, today)}` : null, `카드 ${tasks.filter(task => task.status === 'done').length}/${tasks.length}`]} />}
         actions={<>
           {program && <Button variant="outline" onPress={() => setView('scholarship')}><Icon name="award" size={16} />신청 건 {cases.length}</Button>}
           <Button variant="outline" onPress={() => setHandover(true)}>인계 요약</Button>
         </>} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="rounded-xl border border-border bg-surface">
-          <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">카드 <span className="tabular text-muted">{tasks.filter(task => task.status === 'done').length}/{tasks.length}</span></h2>
-          <ul>
+        <Panel title="카드" count={tasks.length}>
+          <ul className="px-2">
             {sorted.map(task => (
-              <li key={task.id} className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5 last:border-0">
+              <li key={task.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface">
                 <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`}
-                  className={`w-16 shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${task.status === 'done' ? 'bg-success-soft text-success-soft-foreground' : task.status === 'doing' ? 'bg-accent-soft text-accent-soft-foreground' : 'bg-default text-muted'}`}>{STATUS_LABELS[task.status]}</button>
+                  className="flex w-20 shrink-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} />{STATUS_LABELS[task.status]}</button>
                 <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
                 <span className="hidden shrink-0 text-xs text-muted sm:inline">{roleInfo(task.ownerRole).label}</span>
                 {task.dueDate && <span className={`tabular w-14 shrink-0 text-right text-xs font-medium ${task.status !== 'done' && diffDays(today, task.dueDate) <= 0 ? 'text-danger' : 'text-muted'}`}>{dueLabel(task.dueDate, today)}</span>}
@@ -173,44 +194,39 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
             ))}
             {!tasks.length && <li className="px-4 py-6 text-center text-sm text-muted">카드가 없어요</li>}
           </ul>
-          <form className="flex flex-wrap gap-2 border-t border-border p-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
+          <form className="flex flex-wrap gap-2 p-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
             <input aria-label="새 카드 이름" value={title} onChange={event => setTitle(event.target.value)} placeholder="카드 추가" maxLength={80} className={`${inputBase} h-10 min-w-40 flex-1`} />
             <input aria-label="기한" type="date" value={due} onChange={event => setDue(event.target.value)} className={`${inputBase} h-10 w-40`} />
             <Button type="submit" variant="secondary" isDisabled={!title.trim()}>추가</Button>
           </form>
-        </section>
+        </Panel>
 
         <div className="flex flex-col gap-4">
-          <section className="rounded-xl border border-border bg-surface">
-            <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">일정 <span className="tabular text-muted">{events.length}</span></h2>
-            <ul>
+          <Panel title="일정" count={events.length}>
+            <ul className="px-2 pb-2">
               {events.map(event => (
-                <li key={event.id} className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2.5 text-sm last:border-0">
+                <li key={event.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 truncate">{event.title.split(' · ').pop()}</span>
                   <span className="tabular shrink-0 text-xs text-muted">{formatDay(event.date)}{event.time ? ` ${event.time}` : ''}</span>
                 </li>
               ))}
-              {!events.length && <li className="px-4 py-5 text-center text-sm text-muted">일정이 없어요</li>}
+              {!events.length && <li className="px-3 py-5 text-center text-sm text-muted">일정이 없어요</li>}
             </ul>
-          </section>
-          <section className="rounded-xl border border-border bg-surface">
-            <h2 className="flex items-center justify-between border-b border-border px-4 py-3 text-sm font-semibold">
-              <span>문서 <span className="tabular text-muted">{documents.length}</span></span>
-              <button type="button" onClick={() => setView('documents')} className="text-xs font-medium text-accent hover:underline">문서함</button>
-            </h2>
-            <ul>
+          </Panel>
+          <Panel title="문서" count={documents.length} action={<Button size="sm" variant="ghost" onPress={() => setView('documents')}>문서<Icon name="chevron" size={14} /></Button>}>
+            <ul className="px-2 pb-2">
               {documents.slice(0, 5).map(document => (
-                <li key={document.id} className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 text-sm last:border-0"><Icon name="file" size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
+                <li key={document.id} className="flex items-center gap-2 px-3 py-2 text-sm"><Icon name="file" size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
               ))}
-              {!documents.length && <li className="px-4 py-5 text-center text-sm text-muted">문서가 없어요</li>}
+              {!documents.length && <li className="px-3 py-5 text-center text-sm text-muted">문서가 없어요</li>}
             </ul>
-          </section>
+          </Panel>
         </div>
       </div>
 
       <Dialog title="인계 요약" open={handover} onClose={() => setHandover(false)} size="md"
         footer={<Button variant="primary" onPress={() => { void navigator.clipboard?.writeText(summary); setHandover(false); }}>복사</Button>}>
-        <pre className="whitespace-pre-wrap rounded-lg bg-default p-4 font-sans text-sm leading-relaxed">{summary}</pre>
+        <pre className="whitespace-pre-wrap rounded-lg bg-block p-4 font-sans text-sm leading-relaxed">{summary}</pre>
       </Dialog>
     </>
   );

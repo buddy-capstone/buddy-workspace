@@ -4,7 +4,7 @@
  * No real students, awards, rules, budgets or payments.
  */
 import type { DocRecord } from '../documents.ts';
-import type { CalendarEvent, Folder, TaskCard, Work } from '../core/types.ts';
+import type { AuditEvent, CalendarEvent, Folder, TaskCard, Work } from '../core/types.ts';
 import { extractDocument } from './extract.ts';
 import { DOC_TYPE_LABELS, type AppState, type DocType, type PayoutChannel, type Program, type ScholarshipCase, type StudentSnapshot } from './model.ts';
 import { evaluateRules, RULE_VERSION } from './rules.ts';
@@ -52,7 +52,7 @@ function documentText(type: DocType, record: { studentNo: string; studentAlias: 
   return `${head}지급 요청액: ${record.amount.toLocaleString('ko-KR')}원\n실제 지급을 요청하는 문서가 아닙니다.\n`;
 }
 
-export interface SeedData { program: Program; cases: ScholarshipCase[]; documents: DocRecord[]; work: Work; folders: Folder[]; tasks: TaskCard[]; events: CalendarEvent[] }
+export interface SeedData { program: Program; cases: ScholarshipCase[]; documents: DocRecord[]; works: Work[]; folders: Folder[]; tasks: TaskCard[]; events: CalendarEvent[] }
 
 export function createSeed(): SeedData {
   const folders: Folder[] = [
@@ -119,5 +119,48 @@ export function createSeed(): SeedData {
   ];
   const event = (key: string, title: string, date: string, kind: CalendarEvent['kind']): CalendarEvent => ({ id: `event-seed-${key}`, workId: SEED_WORK_ID, title: `${SEED_PROGRAM.name} · ${title}`, date, time: null, kind, createdAt: SEEDED_AT });
   const events = [event('1', '접수 마감', '2026-11-06', 'deadline'), event('2', '검토 완료 목표', '2026-11-17', 'milestone'), event('3', '결재 예정', '2026-11-20', 'milestone'), event('4', '지급 예정 (모의)', '2026-11-24', 'milestone')];
-  return { program: SEED_PROGRAM, cases, documents, work, folders, tasks, events };
+  const other = createExtraWorks();
+  return { program: SEED_PROGRAM, cases, documents, works: [work, ...other.works], folders: [...folders, ...other.folders], tasks: [...tasks, ...other.tasks], events: [...events, ...other.events] };
+}
+
+/** Everyday office work around the scholarship module, so every board tab has synthetic examples. */
+/** A short synthetic activity history so the timeline is not empty on first open. */
+export function createSeedAudit(cases: ScholarshipCase[]): AuditEvent[] {
+  const idOf = (state: AppState) => cases.find(record => record.state === state)?.id ?? SEED_PROGRAM.id;
+  const rows: [string, AuditEvent['role'], AuditEvent['targetType'], string, string, string][] = [
+    ['2026-11-04T09:00:00+09:00', 'DEPT_NOMINATOR', 'case', SEED_PROGRAM.id, 'case.import', `명단 반입: 신규 ${cases.length}`],
+    ['2026-11-05T10:20:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('DOC_CHECK'), 'case.start_doc_check', '서류 확인 시작: 접수 → 서류 확인'],
+    ['2026-11-06T15:40:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('NEEDS_CORRECTION'), 'case.request_correction', '보완 요청: 서류 확인 → 보완 요청'],
+    ['2026-11-09T10:00:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-committee', 'work.create', '업무 등록: 장학위원회 회의 준비'],
+    ['2026-11-10T09:30:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-report', 'work.create', '업무 등록: 2학기 장학 집행 현황 보고'],
+    ['2026-11-10T16:10:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('APPROVAL_PENDING'), 'case.submit_approval', '결재 상신: 추천 → 결재 대기'],
+    ['2026-11-11T11:05:00+09:00', 'FINANCE_OFFICER', 'case', idOf('PAYMENT_ON_HOLD'), 'case.validate_payment', '지급 재검증: 보류'],
+    ['2026-11-11T14:00:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-notice', 'work.create', '업무 등록: 2027 신규 장학 공고 검토'],
+  ];
+  return rows.map(([at, role, targetType, targetId, action, summary], index) => ({ id: `audit-seed-${index + 1}`, at, role, action, targetType, targetId, summary, result: 'ok' }));
+}
+
+export function createExtraWorks() {
+  const specs: { key: string; title: string; kind: Work['kind']; created: string; due: string; tasks: [string, string, TaskCard['status']][]; events: [string, string, string | null, CalendarEvent['kind']][] }[] = [
+    { key: 'committee', title: '장학위원회 회의 준비', kind: 'meeting', created: '2026-11-09T10:00:00+09:00', due: '2026-11-19',
+      tasks: [['안건 정리', '2026-11-12', 'done'], ['위원 일정 확인', '2026-11-14', 'doing'], ['회의 자료 배포', '2026-11-18', 'todo']],
+      events: [['장학위원회 회의', '2026-11-19', '14:00', 'meeting']] },
+    { key: 'report', title: '2학기 장학 집행 현황 보고', kind: 'report', created: '2026-11-10T09:30:00+09:00', due: '2026-12-04',
+      tasks: [['집행 실적 집계', '2026-11-27', 'todo'], ['보고서 초안', '2026-12-01', 'todo'], ['팀장 검토 요청', '2026-12-03', 'todo']],
+      events: [['집행 현황 보고 제출', '2026-12-04', null, 'deadline']] },
+    { key: 'notice', title: '2027 신규 장학 공고 검토', kind: 'general', created: '2026-11-11T14:00:00+09:00', due: '2026-11-27',
+      tasks: [['공고문 초안 검토', '2026-11-20', 'todo'], ['예산 범위 확인', '2026-11-25', 'todo']],
+      events: [['공고 검토 마감', '2026-11-27', null, 'deadline']] },
+    { key: 'settle', title: '1학기 성적우수 장학금 정산', kind: 'report', created: '2026-10-20T09:00:00+09:00', due: '2026-10-31',
+      tasks: [['지급 결과 대사', '2026-10-27', 'done'], ['정산 보고', '2026-10-31', 'done']],
+      events: [['정산 보고 제출', '2026-10-31', null, 'deadline']] },
+  ];
+  return {
+    works: specs.map((spec): Work => ({ id: `work-seed-${spec.key}`, title: spec.title, kind: spec.kind, request: '합성 예시 업무', dueDate: spec.due, planId: null, programId: null, createdAt: spec.created, closedAt: null })),
+    folders: specs.map((spec): Folder => ({ id: `folder-seed-${spec.key}`, name: spec.title, parentId: null, workId: `work-seed-${spec.key}`, createdAt: spec.created })),
+    tasks: specs.flatMap(spec => spec.tasks.map(([title, dueDate, status], index): TaskCard => ({
+      id: `task-seed-${spec.key}-${index + 1}`, workId: `work-seed-${spec.key}`, caseId: null, title, status, dueDate, ownerRole: 'SCHOLARSHIP_OFFICER', source: 'plan', createdAt: spec.created, doneAt: status === 'done' ? spec.created : null,
+    }))),
+    events: specs.flatMap(spec => spec.events.map(([title, date, time, kind], index): CalendarEvent => ({ id: `event-seed-${spec.key}-${index + 1}`, workId: `work-seed-${spec.key}`, title: `${spec.title} · ${title}`, date, time, kind, createdAt: spec.created }))),
+  };
 }

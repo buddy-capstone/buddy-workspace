@@ -114,12 +114,17 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
   - 상태·저장·동작: `components/workspace-context.tsx`, `lib/store.ts`
   - 계획 만들기: `lib/core/planner.ts` · 날짜 해석: `lib/core/dates.ts`
   - 장학: `lib/scholarship/{model,rules,extract,import,followups,seed}.ts`, 화면은 `scholarship-view.tsx`와 `case-workbench.tsx`
-  - 로직 테스트: `pnpm.cmd test:web` (`scripts/test-{planner,scholarship,documents,import}.mjs`)
+  - AI 채팅: `lib/core/assistant.ts`(로컬 규칙) · 화면 `components/assistant-view.tsx`
+  - 로직 테스트: `pnpm.cmd test:web` (`scripts/test-{planner,scholarship,documents,import,assistant}.mjs`)
 - HeroUI는 v3(3.2.7)이다. v2와 API가 다르다: `Card.Header`, `Modal.Backdrop > Modal.Container > Modal.Dialog`, `Button variant="primary|secondary|tertiary|outline|ghost|danger|danger-soft"`, `Chip color/variant`, `toast.success()`. 모르면 `node_modules/@heroui/react/dist/components/*/*.d.ts`를 본다.
 - **UI 원칙(사용자 지시):**
   - 카드와 화면에는 **핵심만** 넣고 부연 설명 문구는 넣지 않는다.
   - 색은 흰색·회색 중립 + BUDDY 보라 `#603CFF`만 쓴다. 장식용 다색 배지나 파스텔 배경은 쓰지 않는다.
-  - 업무함은 진행 전/진행 중/완료 탭 → ▶ 토글 묶음(칩 안에 개수) → 200px 정사각 카드(위: 다음 할 일 + 진행 막대, 아래: 업무 이름 + 카드 수·기한) 구조다.
+  - 업무함은 진행 전/진행 중/완료 탭 → 전체 폭 그룹 막대(이름 + 개수) → 200px 정사각 카드(위: 다음 할 일 + 진행 막대, 아래: 업무 이름 + 카드 수·기한) → 카드 목록 구조다.
+  - 상태는 상자형 칩 대신 진행 고리 아이콘 + 글자(`StateLabel`, `TaskStatusIcon`)로 보인다. HeroUI `Chip`은 쓰지 않는다.
+  - 배치는 SnowUI 대시보드 킷(Figma `dBzfp0BVEglOo5NhN1tF8B`, MIT)을 따른다: 흰 바탕, 테두리 없는 `bg-block` 블록(`Panel`), 지표 카드(`StatCard`), 위쪽 막대, 오른쪽 알림·활동·담당자 패널. 빈 여백이 남지 않게 배치한다.
+  - 문서 화면은 Windows 파일 탐색기 형태(주소 표시줄·트리·자세히 보기·세부 정보 창·상태 표시줄, 노란 폴더)다.
+  - 설정·역할 전환·초기화는 왼쪽 아래 프로필 메뉴에 있다. 글꼴은 Claude와 같은 시스템 글꼴 스택(Segoe UI·맑은 고딕)이다.
 - **라인 엔딩:** Windows에서 Python으로 파일을 쓰면 CRLF가 된다. `newline=''`을 쓰거나, 쓴 뒤 LF로 되돌리고 `git diff --check`로 확인한다.
 - **푸시 금지:** 사용자가 말하기 전에는 `git push`와 PR을 하지 않는다. 로컬 커밋만 한다.
 - 화면 확인은 실행 중인 dev 서버에서 headless Chrome(CDP)으로 데스크톱 1440과 모바일 390을 캡처해서 한다.

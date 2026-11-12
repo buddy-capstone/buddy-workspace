@@ -19,12 +19,12 @@ API와 DB 없이 동작합니다. `/api/backend/*` 프록시 경로만 FastAPI�
 - Next.js 16 · React 19 · Tailwind 4 · HeroUI 3.2.7
 - `src/components/workspace.tsx`: 진입점과 앱 틀
 - `src/components/workspace-context.tsx`: 상태, 저장, 모든 동작
-- `src/components/*-view.tsx`, `case-workbench.tsx`: 화면
-- `src/lib/core/`: 날짜, 계획 만들기, 역할, 타입
+- `src/components/*-view.tsx`, `case-workbench.tsx`: 화면 (`assistant-view.tsx`는 AI 채팅)
+- `src/lib/core/`: 날짜, 계획 만들기, AI 채팅 응답(`assistant.ts`), 역할, 타입
 - `src/lib/scholarship/`: 상태 전이, 규칙 판정, 추출, 명단 반입, 시드
 - `src/lib/store.ts`: IndexedDB (`buddy-workspace-v2`)
 - `src/app/globals.css`: HeroUI 테마와 BUDDY 보라 `#603CFF`
-- `src/app/fonts/`: Pretendard, JetBrains Mono (라이선스 포함)
+- 글꼴: 시스템 글꼴 (Segoe UI·맑은 고딕 / SF·Apple SD Gothic Neo). 따로 내려받지 않음
 
 ## 한계
 

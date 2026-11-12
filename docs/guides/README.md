@@ -25,7 +25,7 @@ Vercel 문서의 조건부 배포 절차는 지금 실행하는 설치 지시가
 | GitHub 협업 기반 | 구성 완료 | private monorepo, 역할·CODEOWNERS·PR 양식·CI·보드 |
 | 웹 → FastAPI 연결 | 구현·검증 완료 | health와 합성 WorkProfile 미리보기, 연결 통합 테스트 |
 | 문서함·오른쪽 AI 패널 | 합성 화면 구현·검증 | 문서 선택·템플릿·작성·폴더·일정, 화면 내 상태만 유지 |
-| 시각 스타일·폰트 | 구현·검증 완료 | 공통 CSS 토큰, 로컬 Pretendard·JetBrains Mono, 데스크톱·모바일 확인 |
+| 시각 스타일·폰트 | 구현·검증 완료 | HeroUI 3 + 공통 CSS 토큰, 시스템 글꼴, 데스크톱·모바일 확인 |
 | Codespaces 합성 웹 공유 | 검증 완료 | 웹 3000 공개, API/DB 비공개, 재시작 자동 서버 실행 검증 |
 | 노예현·송준혁 PC | 각자 검증 필요 | 저장소 참여 완료와 PC 설치 완료는 별도 |
 | Vercel 자동 Preview | 무료 방침에 따라 보류 | private 조직 저장소의 Hobby 직접 연결 제약 |

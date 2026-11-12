@@ -1,6 +1,6 @@
 import type { RoleCode } from './types.ts';
 
-export type ViewId = 'home' | 'tasks' | 'calendar' | 'documents' | 'scholarship' | 'approvals' | 'audit' | 'settings';
+export type ViewId = 'home' | 'assistant' | 'tasks' | 'calendar' | 'documents' | 'scholarship' | 'approvals' | 'audit' | 'settings';
 
 export interface RoleInfo { code: RoleCode; label: string; scope: string; views: ViewId[]; canUseAssistant: boolean }
 
@@ -9,9 +9,9 @@ export interface RoleInfo { code: RoleCode; label: string; scope: string; views:
  * screen preview only; real access control needs server-side checks.
  */
 export const ROLES: RoleInfo[] = [
-  { code: 'SCHOLARSHIP_OFFICER', label: '장학 담당자', scope: '접수·검토·지급안 작성', views: ['home', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'], canUseAssistant: true },
-  { code: 'SCHOLARSHIP_MANAGER', label: '장학 사업 관리자', scope: '규정·예산·업무 배정', views: ['home', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'], canUseAssistant: true },
-  { code: 'DEPT_NOMINATOR', label: '학과 추천 담당', scope: '소속 학과 추천·보완', views: ['home', 'tasks', 'calendar', 'scholarship', 'settings'], canUseAssistant: true },
+  { code: 'SCHOLARSHIP_OFFICER', label: '장학 담당자', scope: '접수·검토·지급안 작성', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'], canUseAssistant: true },
+  { code: 'SCHOLARSHIP_MANAGER', label: '장학 사업 관리자', scope: '규정·예산·업무 배정', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'], canUseAssistant: true },
+  { code: 'DEPT_NOMINATOR', label: '학과 추천 담당', scope: '소속 학과 추천·보완', views: ['home', 'assistant', 'tasks', 'calendar', 'scholarship', 'settings'], canUseAssistant: true },
   { code: 'STUDENT', label: '학생', scope: '본인 신청·증빙·결과', views: ['scholarship', 'settings'], canUseAssistant: false },
   { code: 'COMMITTEE_MEMBER', label: '심의위원', scope: '배정 안건 열람·의견', views: ['scholarship', 'settings'], canUseAssistant: false },
   { code: 'FINAL_APPROVER', label: '최종 결재권자 (모의)', scope: '결재선에 따른 승인·반려', views: ['home', 'tasks', 'scholarship', 'approvals', 'settings'], canUseAssistant: false },

@@ -10,14 +10,14 @@
 
 ```powershell
 pnpm.cmd dev:web        # http://localhost:3000 (API·DB 없이 동작)
-pnpm.cmd test:web       # 로직 테스트 32개
+pnpm.cmd test:web       # 로직 테스트 36개
 pnpm.cmd typecheck:web
 pnpm.cmd lint:web
 pnpm.cmd build:web
 pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 ```
 
-처음 상태로 되돌리려면 **설정 → 데모 데이터 초기화**를 누른다.
+처음 상태로 되돌리려면 왼쪽 아래 **프로필 → 데모 데이터 초기화**를 누른다.
 
 ## 핵심 흐름: 업무 등록
 
@@ -34,20 +34,37 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 
 `Ctrl+K` 창은 검색도 겸한다. 두 글자 이상 입력하면 업무·신청 건·문서가 나온다.
 
+## AI 채팅
+
+왼쪽 메뉴 **AI 채팅**에서 묻고 답한다. 로컬 규칙(`lib/core/assistant.ts`)이 지금 역할의 화면에 보이는 자료만 읽어 답한다. 모델 호출과 외부 전송은 없고, 대화는 새로고침하면 사라진다.
+
+- 질문 예: 오늘 할 일, 이번 주 마감, 서류 보완이 필요한 건, 결재 대기 중인 건, 장학 진행 현황, 예산, `APP-2026-004`, 업무 이름, 문서 찾기
+- 답의 항목을 누르면 해당 업무·신청 건·문서 화면으로 간다.
+- 기한이 있는 업무를 설명하면 업무 등록과 같은 실행 계획을 만든다. 생성은 계획 승인 후에만 된다.
+- 승인·반려·지급·송금·삭제·외부 전송·권한 변경 요청은 처리하지 않고 거절한다.
+- 학생·심의위원·결재권자·재무·감사·IT 역할에서는 쓸 수 없다.
+
 ## 화면
 
 | 메뉴 | 내용 |
 |---|---|
-| 홈 | 업무 등록, 내 역할의 할 일, 2주 안의 일정, 장학 단계별 건수 |
-| 업무함 | 업무 카드. 진행 전/중/완료 탭, 보기 기준(등록일·기한·종류·진행률·전체). 업무를 열면 카드 상태 변경, 카드 추가, 일정·문서, **인계 요약** |
+| 홈 | 업무 등록, 지표 카드(오늘 할 일·7일 안 마감·확인 필요·승인 대기), 할 일, 일정, 장학 단계, 진행 중인 업무 |
+| AI 채팅 | 업무 질문과 업무 등록. 로컬 규칙 |
+| 업무함 | 업무 카드. 진행 전/중/완료 탭, 보기 기준(등록일·기한·종류·진행률·전체), 아래에 탭의 카드 목록. 업무를 열면 카드 상태 변경, 카드 추가, 일정·문서, **인계 요약** |
 | 캘린더 | 월간 달력. 일정과 내 카드 기한. 일정 추가 |
-| 문서 | 업무별 폴더, 올리기(끌어다 놓기), 검색. 같은 이름을 다시 올리면 새 버전이 되고 이전 버전은 남는다 |
+| 문서 | Windows 파일 탐색기 형태: 뒤로·앞으로·위로, 주소 표시줄, 폴더 트리, 자세히/큰 아이콘 보기, 열 머리글 정렬, 세부 정보 창, 상태 표시줄. 한 번 누르면 선택, 두 번 누르면 열기. 올리기(끌어다 놓기), 검색. 같은 이름을 다시 올리면 새 버전이 되고 이전 버전은 "이전 버전"을 켜면 보인다 |
 | 장학 | 신청 건 목록, 단계 필터, 서류 검토 작업대, 명단 반입, 규정 보기, 모의 지급명세 |
 | 승인함 | 결재 대기 건, 승인 대기 AI 계획 |
 | 이력 | 누가 무엇을 했는지. 차단된 시도 포함 |
-| 설정 | 역할 미리보기, 브리핑 범위, AI 권한 표, 데이터 안내, 초기화 |
+| 설정 | 일반(역할·브리핑·업무 등록 방식·단축키), AI 권한 표, 데이터 안내·초기화. 프로필 메뉴나 `Ctrl+,`로 연다 |
 
-모바일은 하단 탭바와 아래에서 올라오는 시트로 같은 기능을 쓴다.
+화면 공통:
+
+- 왼쪽 아래 **프로필**: 지금 역할, 역할 전환, 설정, 이력, 데모 데이터 초기화.
+- 위쪽 막대: 현재 위치, 검색(`Ctrl+K`), 이력·설정, 오른쪽 패널 열고 닫기.
+- 오른쪽 패널(넓은 화면): 알림(기한 임박 카드, 승인 대기 계획, 차단 기록), 활동 기록, 담당자(누르면 그 역할로 전환). 문서 화면에서는 자리를 비켜 준다.
+
+모바일은 하단 탭바(4개 + 전체)와 아래에서 올라오는 시트로 같은 기능을 쓴다. 프로필은 위쪽 오른쪽 동그라미다.
 
 ## 장학 모듈
 
@@ -104,24 +121,24 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 apps/web/src/
 ├─ app/                    layout, page, globals.css(HeroUI 테마 + BUDDY 보라)
 ├─ components/
-│  ├─ workspace.tsx        앱 틀, 메뉴, 업무 등록 창, 계획 미리보기
+│  ├─ workspace.tsx        앱 틀, 메뉴, 프로필, 위쪽 막대, 오른쪽 패널, 업무 등록 창, 계획 미리보기
 │  ├─ workspace-context.tsx 상태·저장·모든 동작
-│  ├─ home / tasks / calendar / documents / scholarship / approvals / audit / settings -view.tsx
+│  ├─ home / assistant / tasks / calendar / documents / scholarship / approvals / audit / settings -view.tsx
 │  ├─ case-workbench.tsx   서류 검토 작업대
 │  └─ ui.tsx               아이콘, 대화상자, 토글, 탭
 └─ lib/
-   ├─ core/                dates, planner, roles, types
+   ├─ core/                dates, planner, assistant(AI 채팅), roles, types
    ├─ scholarship/         model(상태·권한·전이), rules, extract, import, followups, seed
    ├─ documents.ts         문서 기록·버전·업로드
    └─ store.ts             IndexedDB
-scripts/test-*.mjs         planner, scholarship, documents, import
+scripts/test-*.mjs         planner, scholarship, documents, import, assistant
 ```
 
 `lib/`의 파일은 서로 `.ts` 확장자를 붙여 import한다. Node가 테스트에서 타입을 벗겨 그대로 실행하기 때문이다.
 
 ## 디자인
 
-HeroUI 3.2.7(React Aria + Tailwind 4) 컴포넌트를 쓴다. 바탕은 흰색·회색이고 강조색은 BUDDY 보라 `#603CFF` 하나다. 화면에는 핵심만 넣는다. 화면 조사 자료는 [docs/research](research/BUDDY%20가독성%20개선%20기준.md)에 있다.
+HeroUI 3.2.7(React Aria + Tailwind 4) 컴포넌트를 쓴다. 배치는 SnowUI 대시보드 킷(MIT, snowui.byewind.com)을 참고했다: 흰 바탕, 테두리 없는 연회색 블록, 지표 카드, 위쪽 막대, 오른쪽 알림·활동 패널. 강조색은 BUDDY 보라 `#603CFF` 하나다. 문서 화면만 Windows 파일 탐색기에 맞춰 노란 폴더 아이콘을 쓴다. 상태는 상자형 배지 대신 진행 고리 아이콘과 글자로 보인다. 글꼴은 시스템 글꼴(Windows: Segoe UI·맑은 고딕)이다. 화면에는 핵심만 넣는다. 화면 조사 자료는 [docs/research](research/BUDDY%20가독성%20개선%20기준.md)에 있다.
 
 ## 관련 문서
 

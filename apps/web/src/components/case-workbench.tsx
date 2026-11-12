@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from 'react';
-import { Alert, Button, Chip, toast } from '@heroui/react';
+import { Alert, Button, toast } from '@heroui/react';
 import { addDays, formatDateTime } from '@/lib/core/dates.ts';
 import { roleInfo } from '@/lib/core/roles.ts';
 import type { RoleCode } from '@/lib/core/types.ts';
@@ -11,7 +11,7 @@ import { correctionDraft, reviewSummary } from '@/lib/scholarship/import.ts';
 import { ACTIONS, availableActions, DOC_TYPE_LABELS, PAYOUT_LABELS, PHASES, phaseOf, STATE_LABELS, type ActionType, type DocType, type ExtractedField, type ScholarshipCase } from '@/lib/scholarship/model.ts';
 import { OUTCOME_LABELS, type Outcome } from '@/lib/scholarship/rules.ts';
 import { maskStudentNo } from './scholarship-view';
-import { Dialog, Icon, inputBase, inputClass, StateChip, won } from './ui';
+import { Dialog, Icon, inputBase, inputClass, StateLabel, won } from './ui';
 import { useWorkspace } from './workspace-context';
 
 const DOC_VIEWERS: RoleCode[] = ['SCHOLARSHIP_OFFICER', 'SCHOLARSHIP_MANAGER', 'DEPT_NOMINATOR', 'FINAL_APPROVER', 'STUDENT'];
@@ -68,7 +68,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <StateChip state={record.state} />
+        <StateLabel state={record.state} className="font-semibold" />
         <span className="tabular text-muted">{maskStudentNo(record.studentNo, role)}</span>
         <span className="text-muted">{record.department}</span>
         <span className="tabular font-semibold">{won(record.amount)}</span>
@@ -80,7 +80,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
           const position = PHASES.findIndex(entry => entry.id === phase);
           return (
             <li key={item.id} aria-current={item.id === phase ? 'step' : undefined} className="flex flex-col gap-1.5">
-              <span className={`h-1 rounded-full ${index <= position ? 'bg-accent' : 'bg-default'}`} />
+              <span className={`h-1 rounded-full ${index <= position ? 'bg-accent' : 'bg-block-strong'}`} />
               <span className={`truncate text-xs ${item.id === phase ? 'font-semibold text-accent' : 'text-muted'}`}>{item.label}</span>
             </li>
           );
@@ -92,11 +92,11 @@ function Workbench({ record }: { record: ScholarshipCase }) {
 
       <div className={`grid grid-cols-1 gap-4 ${showDocs && showReview && !student ? 'lg:grid-cols-3' : showDocs && !student ? 'lg:grid-cols-2' : ''}`}>
         {showDocs && (
-          <section className="flex min-w-0 flex-col rounded-xl border border-border">
+          <section className="flex min-w-0 flex-col rounded-2xl bg-block">
             <div className="flex gap-1 border-b border-border p-1.5">
               {docTypes.map(type => (
                 <button key={type} type="button" aria-pressed={docType === type} onClick={() => setDocType(type)}
-                  className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-sm ${docType === type ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'text-muted hover:bg-default'}`}>
+                  className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-sm ${docType === type ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'text-muted hover:bg-block-strong'}`}>
                   {DOC_TYPE_LABELS[type]}
                   {record.evidence[type]?.verifiedBy ? <Icon name="check" size={14} /> : !record.evidence[type] && <span className="size-1.5 rounded-full bg-danger" aria-label="누락" />}
                 </button>
@@ -112,7 +112,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
                   </div>
                   <SourceText text={document.text} highlights={fields.map(([, field]) => field.evidenceText).filter((value): value is string => Boolean(value))} />
                 </>
-              ) : <p className="rounded-lg bg-default p-6 text-center text-sm text-muted">연결된 {DOC_TYPE_LABELS[docType]} 없음</p>}
+              ) : <p className="rounded-lg bg-block-strong p-6 text-center text-sm text-muted">연결된 {DOC_TYPE_LABELS[docType]} 없음</p>}
               <div className="mt-auto flex flex-wrap gap-2">
                 {can('attach_document') && (!student || docType === 'AWARD_CERTIFICATE') && <>
                   <input ref={picker} type="file" hidden onChange={event => { void attach(event.target.files?.[0]); event.target.value = ''; }} />
@@ -125,8 +125,8 @@ function Workbench({ record }: { record: ScholarshipCase }) {
         )}
 
         {showDocs && !student && (
-          <section className="min-w-0 rounded-xl border border-border">
-            <h3 className="flex items-center justify-between border-b border-border px-3 py-2.5 text-sm font-semibold">추출값<Chip size="sm" variant="soft">AI 보조 · 초안</Chip></h3>
+          <section className="min-w-0 rounded-2xl bg-block">
+            <h3 className="flex items-center justify-between border-b border-border px-3 py-2.5 text-sm font-semibold">추출값<span className="text-xs font-normal text-muted">AI 보조 · 초안</span></h3>
             <ul>
               {fields.map(([key, field]) => <FieldRow key={key} fieldKey={key} field={field} record={record} editable={can('correct_field')} onCorrect={(value, why) => void run('correct_field', { fieldKey: key, value, reason: why })} />)}
               {!fields.length && <li className="p-6 text-center text-sm text-muted">추출한 항목이 없어요</li>}
@@ -137,7 +137,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
 
         {showReview && (
           <section className="flex min-w-0 flex-col gap-3">
-            <div className="rounded-xl border border-border">
+            <div className="rounded-2xl bg-block">
               <h3 className="flex items-center justify-between border-b border-border px-3 py-2.5 text-sm font-semibold">규칙 판정{record.evaluation && <span className={`text-sm ${OUTCOME_CLASS[record.evaluation.outcome]}`}>{OUTCOME_LABELS[record.evaluation.outcome]}</span>}</h3>
               {record.evaluation ? (
                 <>
@@ -155,7 +155,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
             </div>
 
             {record.issues.length > 0 && (
-              <div className="rounded-xl border border-border">
+              <div className="rounded-2xl bg-block">
                 <h3 className="border-b border-border px-3 py-2.5 text-sm font-semibold">이슈 <span className="tabular text-muted">{record.issues.filter(issue => !issue.resolvedBy).length}/{record.issues.length}</span></h3>
                 <ul>
                   {record.issues.map(issue => <IssueRow key={issue.id} issue={issue} editable={can('resolve_issue')} onResolve={why => void run('resolve_issue', { issueId: issue.id, reason: why })} />)}
@@ -166,12 +166,12 @@ function Workbench({ record }: { record: ScholarshipCase }) {
               </div>
             )}
             {!record.issues.length && can('confirm_enrollment') && record.snapshot.enrollment !== 'ENROLLED' && (
-              <div className="rounded-xl border border-border p-3"><ReasonAction label="재학 확인 기록" placeholder="확인 근거" onSubmit={why => void run('confirm_enrollment', { reason: why })} /></div>
+              <div className="rounded-2xl bg-block p-3"><ReasonAction label="재학 확인 기록" placeholder="확인 근거" onSubmit={why => void run('confirm_enrollment', { reason: why })} /></div>
             )}
 
             {(record.award || record.payment) && (
-              <div className="rounded-xl border border-border">
-                <h3 className="flex items-center justify-between border-b border-border px-3 py-2.5 text-sm font-semibold">지급<Chip size="sm" variant="soft">모의</Chip></h3>
+              <div className="rounded-2xl bg-block">
+                <h3 className="flex items-center justify-between border-b border-border px-3 py-2.5 text-sm font-semibold">지급<span className="text-xs font-normal text-muted">모의</span></h3>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 p-3 text-sm">
                   <dt className="text-muted">승인 금액</dt><dd className="tabular text-right">{record.award ? won(record.award.decidedAmount) : '-'}</dd>
                   <dt className="text-muted">결과 금액</dt><dd className="tabular text-right">{record.payment?.observedAmount != null ? won(record.payment.observedAmount) : '-'}</dd>
@@ -183,13 +183,13 @@ function Workbench({ record }: { record: ScholarshipCase }) {
             )}
 
             {record.evaluation && (
-              <details className="rounded-xl border border-border" open={role === 'FINAL_APPROVER' || role === 'COMMITTEE_MEMBER' ? true : undefined}>
+              <details className="rounded-2xl bg-block" open={role === 'FINAL_APPROVER' || role === 'COMMITTEE_MEMBER' ? true : undefined}>
                 <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">검토 요약 <span className="font-normal text-muted">초안</span></summary>
                 <ul className="list-disc border-t border-border py-2.5 pl-8 pr-3 text-sm leading-relaxed">{reviewSummary(record, program).map(line => <li key={line}>{line}</li>)}</ul>
               </details>
             )}
 
-            <details className="rounded-xl border border-border">
+            <details className="rounded-2xl bg-block">
               <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">처리 이력 <span className="tabular text-muted">{record.history.length}</span></summary>
               <ul className="border-t border-border">
                 {[...record.history].reverse().map(entry => (
@@ -205,11 +205,11 @@ function Workbench({ record }: { record: ScholarshipCase }) {
       </div>
 
       {student && (record.state === 'APPROVED' || record.state === 'REJECTED' || phase === 'payment' || record.state === 'RECONCILED') && (
-        <p className="rounded-xl bg-default p-4 text-sm">결과 · <strong>{record.state === 'REJECTED' ? '반려' : '선정 (모의)'}</strong></p>
+        <p className="rounded-xl bg-block-strong p-4 text-sm">결과 · <strong>{record.state === 'REJECTED' ? '반려' : '선정 (모의)'}</strong></p>
       )}
 
       {actions.length > 0 && (
-        <div className="sticky bottom-0 flex flex-col gap-2 rounded-xl border border-border bg-surface p-3">
+        <div className="sticky bottom-0 flex flex-col gap-2 rounded-2xl bg-block p-3">
           {actions.some(action => action.type === 'request_correction') && !reason && <button type="button" onClick={() => setReason(correctionDraft(record, program, addDays(today, 7)))} className="self-start text-xs font-medium text-accent hover:underline">보완 요청 초안 넣기</button>}
           {actions.some(action => action.needsReason) && <input aria-label="사유" placeholder="사유 (승인·반려·보완 요청 등에 필요)" maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} className={inputClass} />}
           {actions.some(action => action.type === 'confirm_result') && (
@@ -230,9 +230,9 @@ function Workbench({ record }: { record: ScholarshipCase }) {
 }
 
 function SourceText({ text, highlights }: { text: string; highlights: string[] }) {
-  if (!text) return <p className="rounded-lg bg-default p-4 text-sm text-muted">미리보기를 지원하지 않는 형식이에요. 원본을 내려받아 확인해 주세요.</p>;
+  if (!text) return <p className="rounded-lg bg-block-strong p-4 text-sm text-muted">미리보기를 지원하지 않는 형식이에요. 원본을 내려받아 확인해 주세요.</p>;
   return (
-    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-default p-3 font-sans text-sm leading-relaxed">
+    <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-block-strong p-3 font-sans text-sm leading-relaxed">
       {text.split('\n').map((line, index) => (
         <span key={index} className={`block ${highlights.some(mark => line.includes(mark)) ? 'rounded bg-accent-soft px-1 text-accent-soft-foreground' : ''}`}>{line || ' '}</span>
       ))}

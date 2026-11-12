@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from '@heroui/react';
 import { todayISO } from '@/lib/core/dates.ts';
+import { answer, type Answer } from '@/lib/core/assistant.ts';
 import { applyPlan, draftPlan, type ActionPlan } from '@/lib/core/planner.ts';
 import { roleInfo, type ViewId } from '@/lib/core/roles.ts';
 import type { AuditEvent, CalendarEvent, RoleCode, Settings, TaskCard, TaskStatus } from '@/lib/core/types.ts';
@@ -16,6 +17,7 @@ import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type Workspac
 
 type Result = { ok: true } | { ok: false; error: string };
 type UploadTarget = { folderId: string | null; workId: string | null };
+export interface ChatMessage { id: string; from: 'user' | 'assistant'; text: string; answer?: Answer; planId?: string }
 
 interface WorkspaceValue {
   data: WorkspaceData;
@@ -26,13 +28,16 @@ interface WorkspaceValue {
   openCaseId: string | null;
   planDraft: ActionPlan | null;
   commandOpen: boolean;
+  chat: ChatMessage[];
+  sendChat: (text: string) => void;
+  clearChat: () => void;
   setView: (view: ViewId) => void;
   setRole: (role: RoleCode) => void;
   openWork: (id: string | null) => void;
   openCase: (id: string | null) => void;
   setCommandOpen: (open: boolean) => void;
   setPlanDraft: (plan: ActionPlan | null) => void;
-  proposePlan: (input: string) => void;
+  proposePlan: (input: string) => ActionPlan | null;
   approvePlan: (plan: ActionPlan) => Promise<Result>;
   discardPlan: (plan: ActionPlan) => Promise<void>;
   addTask: (title: string, dueDate: string | null, workId: string | null) => Promise<Result>;
@@ -60,7 +65,7 @@ export function useWorkspace(): WorkspaceValue {
 /** One write at a time: a second action waits for the user to retry instead of racing. */
 let saving = false;
 
-const VIEW_IDS: ViewId[] = ['home', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'];
+const VIEW_IDS: ViewId[] = ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'approvals', 'audit', 'settings'];
 
 export function WorkspaceProvider({ children, fallback }: { children: ReactNode; fallback: (state: { error: string | null }) => ReactNode }) {
   const [data, setData] = useState<WorkspaceData | null>(null);
@@ -70,6 +75,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
   const [openCaseId, setOpenCaseId] = useState<string | null>(null);
   const [planDraft, setPlanDraft] = useState<ActionPlan | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
   const [today, setToday] = useState('');
 
   useEffect(() => {
@@ -94,6 +100,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
     };
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setCommandOpen(true); }
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); setViewState('settings'); setOpenWorkId(null); window.history.replaceState(null, '', '#/settings'); }
     };
     window.addEventListener('hashchange', onHash);
     window.addEventListener('keydown', onKey);
@@ -166,15 +173,28 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       return { ok: true };
     });
 
-    const proposePlan = (input: string) => {
+    const proposePlan = (input: string): ActionPlan | null => {
       const text = input.trim();
-      if (!text) return;
-      if (!roleInfo(role).canUseAssistant) { toast.danger('이 역할에서는 업무를 등록할 수 없어요.'); return; }
+      if (!text) return null;
+      if (!roleInfo(role).canUseAssistant) { toast.danger('이 역할에서는 업무를 등록할 수 없어요.'); return null; }
       const plan = draftPlan(text, today);
       setCommandOpen(false);
       void commitQuietly({ plans: [plan], audit: [audit({ action: 'plan.draft', targetType: 'plan', targetId: plan.id, summary: plan.blocked.length ? `계획 초안 · 거절 ${plan.blocked.length}건` : '계획 초안', result: plan.blocked.length ? 'blocked' : 'ok' }, plan.createdAt)] });
       if (data.settings.planMode === 'auto' && !plan.blocked.length && !plan.unresolved.length) void approvePlan(plan);
       else setPlanDraft(plan);
+      return plan;
+    };
+
+    const sendChat = (input: string) => {
+      const text = input.trim().slice(0, 500);
+      if (!text) return;
+      const at = Date.now();
+      const reply = answer(text, data, role, today);
+      const plan = reply.intent === 'plan' ? proposePlan(text) : null;
+      setChat(previous => [...previous,
+        { id: `chat-${at}-u`, from: 'user', text },
+        { id: `chat-${at}-a`, from: 'assistant', text: reply.text, answer: reply, planId: plan?.id },
+      ]);
     };
 
     const discardPlan = async (plan: ActionPlan) => {
@@ -325,7 +345,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
     const setRole = (next: RoleCode) => {
       const at = now();
       void commitQuietly({ audit: [{ id: `audit-${Date.parse(at)}-role`, at, role: next, action: 'role.preview', targetType: 'setting', targetId: 'role', summary: `역할 미리보기: ${roleInfo(next).label}`, result: 'ok' }] }, { role: next });
-      setOpenCaseId(null); setOpenWorkId(null); setPlanDraft(null);
+      setOpenCaseId(null); setOpenWorkId(null); setPlanDraft(null); setChat([]);
       const allowed = roleInfo(next).views;
       const target = allowed.includes(view) ? view : allowed[0];
       setViewState(target);
@@ -340,12 +360,12 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
     const reset = async () => { await resetWorkspace(); window.location.reload(); };
 
     return {
-      data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen,
+      data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, chat, sendChat, clearChat: () => setChat([]),
       setView, setRole, openWork: setOpenWorkId, openCase: setOpenCaseId, setCommandOpen, setPlanDraft,
       proposePlan, approvePlan, discardPlan, addTask, setTaskStatus, addEvent, uploadFiles, runCaseAction, attachCaseFile,
       addNomination, importNominations, logExport, updateSettings, reset, caseContext,
     };
-  }, [data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, audit, commit, commitQuietly, guarded]);
+  }, [data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, chat, audit, commit, commitQuietly, guarded]);
 
   if (!value) return <>{fallback({ error })}</>;
   return <Context.Provider value={value}>{children}</Context.Provider>;
