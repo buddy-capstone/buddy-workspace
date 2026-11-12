@@ -45,6 +45,11 @@ function visibleIssues(record: WorkflowCase, role: Role) {
 }
 
 export function WorkflowWorkspace() {
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/backend/agent?operation=status', { cache: 'no-store', signal: controller.signal }).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [accountPanel, setAccountPanel] = useState<AccountPanel | null>(null);
   const effectsActive = profile.effects;
