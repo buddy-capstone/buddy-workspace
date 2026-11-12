@@ -3,9 +3,8 @@
  * Role selection is a preview, not authentication or server authorization.
  */
 
-export type RoleCode =
-  | 'SCHOLARSHIP_OFFICER' | 'SCHOLARSHIP_MANAGER' | 'DEPT_NOMINATOR' | 'STUDENT' | 'COMMITTEE_MEMBER'
-  | 'FINAL_APPROVER' | 'FINANCE_OFFICER' | 'AUDITOR' | 'IT_ADMIN' | 'AI_SERVICE';
+/** Student support team seats plus the AI actor (docs/planning/10). The earlier ten roles are in docs/planning/11. */
+export type RoleCode = 'SCHOLARSHIP_OFFICER' | 'SCHOLARSHIP_MANAGER' | 'IT_ADMIN' | 'AI_SERVICE';
 
 export type WorkKind = 'scholarship' | 'meeting' | 'event' | 'report' | 'general';
 

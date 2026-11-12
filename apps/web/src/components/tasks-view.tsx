@@ -7,7 +7,7 @@ import { roleInfo } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
 import { DOC_KIND_LABELS } from '@/lib/documents.ts';
 import { needsAttention, nextStepLabel } from '@/lib/scholarship/model.ts';
-import { Dialog, Empty, Icon, inputBase, Meta, PageHeader, Panel, Segmented, TaskStatusIcon, ToggleSection } from './ui';
+import { cardClass, Dialog, Empty, Icon, inputBase, linkClass, Meta, PageHeader, Panel, rowClass, Segmented, TaskStatusIcon, ToggleSection } from './ui';
 import { useWorkspace } from './workspace-context';
 
 type Progress = 'before' | 'active' | 'done';
@@ -99,14 +99,14 @@ export function TasksView() {
           ))}
 
       {tabTasks.length > 0 && (
-        <Panel title="카드" count={tabTasks.length} className="mt-8">
-          <ul className="px-2 pb-2">
+        <Panel title="카드" count={tabTasks.length} className="mt-6">
+          <ul>
             {tabTasks.map(task => (
               <li key={task.id}>
-                <div className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-block">
-                  <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} /></button>
-                  <button type="button" onClick={() => task.workId && openWork(task.workId)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
+                <div className={rowClass}>
+                  <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} size={18} /></button>
+                  <button type="button" onClick={() => task.workId && openWork(task.workId)} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none">
+                    <span className={`min-w-0 flex-1 truncate font-medium ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
                     <span className="hidden max-w-[40%] truncate text-xs text-muted sm:inline">{data.works.find(item => item.id === task.workId)?.title}</span>
                     <span className="tabular w-14 shrink-0 text-right text-xs text-muted">{task.dueDate ? dueLabel(task.dueDate, today) : ''}</span>
                   </button>
@@ -122,21 +122,23 @@ export function TasksView() {
 
 function WorkGrid({ items, today, onOpen }: { items: { work: Work; tasks: TaskCard[] }[]; today: string; onOpen: (id: string) => void }) {
   return (
-    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(180px,200px))]">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(180px,200px))]">
       {items.map(({ work, tasks }) => {
         const done = tasks.filter(task => task.status === 'done').length;
         const next = tasks.filter(task => task.status !== 'done').sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
         return (
           <button key={work.id} type="button" onClick={() => onOpen(work.id)} aria-label={`${work.title} 열기`}
-            className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-accent sm:aspect-square">
-            <div className="flex min-h-24 flex-1 flex-col justify-end gap-3 bg-block p-3.5">
-              <strong className="line-clamp-2 text-[15px] font-semibold leading-snug">{next ? next.title : '모든 카드 완료'}</strong>
-              <div className="h-1 overflow-hidden rounded-full bg-block-strong" aria-label={`완료 ${done}/${tasks.length}`}><span className="block h-full bg-accent" style={{ width: `${tasks.length ? (done / tasks.length) * 100 : 0}%` }} /></div>
-            </div>
-            <div className="flex flex-col gap-0.5 border-t border-border px-3.5 pb-3 pt-2.5">
-              <span className="truncate text-sm font-semibold">{work.title}</span>
-              <span className="tabular text-xs text-muted">카드 {done}/{tasks.length}{work.dueDate ? ` · ${dueLabel(work.dueDate, today)}` : ''}</span>
-            </div>
+            className={`flex min-w-0 flex-col gap-4 p-6 text-left outline-none transition-shadow hover:shadow-nav focus-visible:ring-2 focus-visible:ring-accent ${cardClass}`}>
+            <strong className="line-clamp-2 text-base font-semibold leading-snug">{work.title}</strong>
+            <span className="flex flex-col gap-1" aria-label={`완료 ${done}/${tasks.length}`}>
+              <span className="h-1.5 overflow-hidden rounded-full bg-block-strong"><span className="block h-full rounded-full bg-accent" style={{ width: `${tasks.length ? (done / tasks.length) * 100 : 0}%` }} /></span>
+              <span className="tabular text-xs text-muted">{done}/{tasks.length}</span>
+            </span>
+            <span className="flex min-h-0 flex-1 flex-col gap-1">
+              <span className="text-[13px] font-medium text-foreground/80">{next ? '다음 할 일' : '완료'}</span>
+              <span className="line-clamp-2 text-[13px] text-muted">{next ? next.title : '모든 카드를 마쳤어요'}</span>
+            </span>
+            {work.dueDate && <span className="tabular w-fit rounded-full bg-foreground px-3 py-1.5 text-xs text-background">{dueLabel(work.dueDate, today)}</span>}
           </button>
         );
       })}
@@ -172,7 +174,7 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
 
   return (
     <>
-      <button type="button" onClick={onBack} className="mb-3 flex items-center gap-1.5 text-sm text-muted hover:text-foreground"><Icon name="back" size={15} />업무함</button>
+      <button type="button" onClick={onBack} className={`${linkClass} -ml-3 mb-2`}><Icon name="back" size={16} />업무함</button>
       <PageHeader title={work.title}
         meta={<Meta items={[<span key="kind" className="font-medium text-accent">{WORK_KIND_LABELS[work.kind]}</span>, work.dueDate ? `${formatDay(work.dueDate)} · ${dueLabel(work.dueDate, today)}` : null, `카드 ${tasks.filter(task => task.status === 'done').length}/${tasks.length}`]} />}
         actions={<>
@@ -181,32 +183,32 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
         </>} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel title="카드" count={tasks.length}>
-          <ul className="px-2">
+        <Panel title="카드" count={tasks.length} className="self-start">
+          <ul>
             {sorted.map(task => (
-              <li key={task.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-block">
+              <li key={task.id} className={rowClass}>
                 <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`}
-                  className="flex w-20 shrink-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} />{STATUS_LABELS[task.status]}</button>
-                <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
+                  className="flex w-20 shrink-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} size={18} />{STATUS_LABELS[task.status]}</button>
+                <span className={`min-w-0 flex-1 truncate font-medium ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
                 <span className="hidden shrink-0 text-xs text-muted sm:inline">{roleInfo(task.ownerRole).label}</span>
                 {task.dueDate && <span className={`tabular w-14 shrink-0 text-right text-xs font-medium ${task.status !== 'done' && diffDays(today, task.dueDate) <= 0 ? 'text-danger' : 'text-muted'}`}>{dueLabel(task.dueDate, today)}</span>}
               </li>
             ))}
             {!tasks.length && <li className="px-4 py-6 text-center text-sm text-muted">카드가 없어요</li>}
           </ul>
-          <form className="flex flex-wrap gap-2 p-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
-            <input aria-label="새 카드 이름" value={title} onChange={event => setTitle(event.target.value)} placeholder="카드 추가" maxLength={80} className={`${inputBase} h-10 min-w-40 flex-1`} />
-            <input aria-label="기한" type="date" value={due} onChange={event => setDue(event.target.value)} className={`${inputBase} h-10 w-40`} />
+          <form className="flex flex-wrap gap-2 p-2 pt-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
+            <input aria-label="새 카드 이름" value={title} onChange={event => setTitle(event.target.value)} placeholder="카드 추가" maxLength={80} className={`${inputBase} h-11 min-w-40 flex-1`} />
+            <input aria-label="기한" type="date" value={due} onChange={event => setDue(event.target.value)} className={`${inputBase} h-11 w-44`} />
             <Button type="submit" variant="secondary" isDisabled={!title.trim()}>추가</Button>
           </form>
         </Panel>
 
         <div className="flex flex-col gap-4">
           <Panel title="일정" count={events.length}>
-            <ul className="px-2 pb-2">
+            <ul>
               {events.map(event => (
-                <li key={event.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span className="min-w-0 truncate">{event.title.split(' · ').pop()}</span>
+                <li key={event.id} className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm">
+                  <span className="min-w-0 truncate font-medium">{event.title.split(' · ').pop()}</span>
                   <span className="tabular shrink-0 text-xs text-muted">{formatDay(event.date)}{event.time ? ` ${event.time}` : ''}</span>
                 </li>
               ))}
@@ -214,9 +216,9 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
             </ul>
           </Panel>
           <Panel title="문서" count={documents.length} action={<Button size="sm" variant="ghost" onPress={() => setView('documents')}>문서<Icon name="chevron" size={14} /></Button>}>
-            <ul className="px-2 pb-2">
+            <ul>
               {documents.slice(0, 5).map(document => (
-                <li key={document.id} className="flex items-center gap-2 px-3 py-2 text-sm"><Icon name="file" size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
+                <li key={document.id} className="flex min-h-11 items-center gap-3 px-4 text-sm"><Icon name="file" size={18} className="text-muted" /><span className="min-w-0 flex-1 truncate font-medium">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
               ))}
               {!documents.length && <li className="px-3 py-5 text-center text-sm text-muted">문서가 없어요</li>}
             </ul>
@@ -226,7 +228,7 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
 
       <Dialog title="인계 요약" open={handover} onClose={() => setHandover(false)} size="md"
         footer={<Button variant="primary" onPress={() => { void navigator.clipboard?.writeText(summary); setHandover(false); }}>복사</Button>}>
-        <pre className="whitespace-pre-wrap rounded-lg bg-block p-4 font-sans text-sm leading-relaxed">{summary}</pre>
+        <pre className="whitespace-pre-wrap rounded-2xl bg-block p-4 font-sans text-sm leading-relaxed">{summary}</pre>
       </Dialog>
     </>
   );

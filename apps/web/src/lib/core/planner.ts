@@ -42,7 +42,7 @@ const KIND_RULES: { kind: WorkKind; pattern: RegExp }[] = [
 ];
 
 const BLOCKED_RULES: { pattern: RegExp; message: string }[] = [
-  { pattern: /송금|이체|입금\s*해|지급\s*(해|처리|실행)/, message: '실제 지급·송금은 실행하지 않아요. 모의 지급명세까지만 준비해요.' },
+  { pattern: /송금|이체|입금\s*해|지급\s*(해|처리|실행)/, message: '지급·송금은 이 프로그램 밖에서 해요. 재무팀에 넘길 모의 지급명세까지만 준비해요.' },
   { pattern: /(전원|모두|전부|일괄)?\s*(승인|선발|반려|탈락)\s*(해|처리|시켜)/, message: '승인·선발·반려는 권한 있는 사람이 직접 결정해요.' },
   { pattern: /삭제|지워|폐기/, message: '문서 삭제는 실행하지 않아요.' },
   { pattern: /외부.{0,6}(전송|보내|공유)|메일.{0,6}보내|문자.{0,6}보내/, message: '외부 전송·발송은 실행하지 않아요.' },
@@ -61,20 +61,20 @@ type Template = {
 
 const TEMPLATES: Record<WorkKind, Template> = {
   scholarship: {
-    folders: ['추천 명단', '수상 증빙', '지급요청서', '검토·결재'],
+    folders: ['추천 명단', '수상 증빙', '지급요청서', '검토·명세'],
     tasks: [
       { title: '추천 명단 접수 확인', offset: 0, ownerRole: 'SCHOLARSHIP_OFFICER' },
       { title: '증빙 누락 점검·보완 요청', offset: 2, ownerRole: 'SCHOLARSHIP_OFFICER' },
       { title: '자격·중복수혜 검토', offset: 5, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '결재 상신', offset: 7, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '모의 지급명세 검증', offset: 10, ownerRole: 'FINANCE_OFFICER' },
-      { title: '지급 결과 대사', offset: 14, ownerRole: 'FINANCE_OFFICER' },
+      { title: '명단 확정', offset: 7, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '결재 결과 기록', offset: 10, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '모의 지급명세 전달', offset: 14, ownerRole: 'SCHOLARSHIP_OFFICER' },
     ],
     events: [
       { title: '접수 마감', offset: 0, kind: 'deadline' },
       { title: '검토 완료 목표', offset: 5, kind: 'milestone' },
-      { title: '결재 예정', offset: 7, kind: 'milestone' },
-      { title: '지급 예정 (모의)', offset: 10, kind: 'milestone' },
+      { title: '명단 확정 목표', offset: 7, kind: 'milestone' },
+      { title: '명세 전달 예정 (모의)', offset: 14, kind: 'milestone' },
     ],
     checklist: ['추천 명단', '수상 증빙', '지급요청서'],
   },

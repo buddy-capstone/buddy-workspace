@@ -8,7 +8,7 @@ import type { DocRecord } from './documents.ts';
 import type { Program, ScholarshipCase } from './scholarship/model.ts';
 import { createExtraWorks, createSeed, createSeedAudit } from './scholarship/seed.ts';
 
-const DB_NAME = 'buddy-workspace-v2';
+const DB_NAME = 'buddy-workspace-v3';
 const STORES = ['works', 'tasks', 'events', 'folders', 'documents', 'programs', 'cases', 'plans', 'audit', 'meta'] as const;
 export type StoreName = (typeof STORES)[number];
 

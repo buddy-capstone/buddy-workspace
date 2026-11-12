@@ -1,6 +1,6 @@
 /**
  * Synthetic seed data: one nomination-type program with 14 made-up students
- * covering normal, missing, mismatch, hold, rejection and resubmission paths.
+ * covering normal, missing, mismatch, hold, not-selected and resubmission paths.
  * No real students, awards, rules, budgets or payments.
  */
 import type { DocRecord } from '../documents.ts';
@@ -20,7 +20,7 @@ export const SEED_PROGRAM: Program = {
 
 type SeedCase = {
   state: AppState; department?: string; channel?: PayoutChannel; snapshot?: Partial<StudentSnapshot>; missing?: DocType[];
-  unverified?: boolean; note?: string; observed?: number; misreadNo?: boolean; embedded?: boolean; issuesResolved?: boolean;
+  unverified?: boolean; note?: string; misreadNo?: boolean; embedded?: boolean; issuesResolved?: boolean;
 };
 
 const SEEDS: SeedCase[] = [
@@ -32,17 +32,17 @@ const SEEDS: SeedCase[] = [
   { state: 'REVIEW_READY', snapshot: { tuitionRequired: 4_000_000, priorTuitionAid: 3_800_000 } },
   { state: 'HUMAN_REVIEW', snapshot: { duplicateSuspect: true }, department: '경영학과' },
   { state: 'HUMAN_REVIEW', snapshot: { enrollment: null } },
-  { state: 'APPROVAL_PENDING' },
+  { state: 'RECOMMENDED' },
   { state: 'APPROVED', channel: 'ACCOUNT' },
   { state: 'APPROVED', snapshot: { enrollment: 'LEAVE' }, department: '디자인학과' },
-  { state: 'PAYMENT_CONFIRMED', observed: 450_000, channel: 'ACCOUNT' },
+  { state: 'STATEMENT_READY', channel: 'ACCOUNT' },
   { state: 'REJECTED', department: '경영학과' },
-  { state: 'RECONCILED', observed: 500_000 },
+  { state: 'STATEMENT_EXPORTED' },
 ];
 
-const AFTER_DOC_CHECK: AppState[] = ['REVIEW_READY', 'EVALUATED', 'HUMAN_REVIEW', 'RECOMMENDED', 'APPROVAL_PENDING', 'APPROVED', 'REJECTED', 'PAYMENT_VALIDATING', 'PAYMENT_READY', 'PAYMENT_ON_HOLD', 'SIMULATED', 'PAYMENT_CONFIRMED', 'RECONCILED'];
+const AFTER_DOC_CHECK: AppState[] = ['REVIEW_READY', 'EVALUATED', 'HUMAN_REVIEW', 'RECOMMENDED', 'APPROVED', 'REJECTED', 'STATEMENT_READY', 'STATEMENT_ON_HOLD', 'STATEMENT_EXPORTED'];
 const AFTER_EVALUATION: AppState[] = AFTER_DOC_CHECK.filter(state => state !== 'REVIEW_READY');
-const AFTER_APPROVAL: AppState[] = ['APPROVED', 'PAYMENT_VALIDATING', 'PAYMENT_READY', 'PAYMENT_ON_HOLD', 'SIMULATED', 'PAYMENT_CONFIRMED', 'RECONCILED'];
+const AFTER_APPROVAL: AppState[] = ['APPROVED', 'STATEMENT_READY', 'STATEMENT_ON_HOLD', 'STATEMENT_EXPORTED'];
 
 function documentText(type: DocType, record: { studentNo: string; studentAlias: string; department: string; amount: number }, seed: SeedCase): string {
   const no = seed.misreadNo && type === 'AWARD_CERTIFICATE' ? record.studentNo.replace(/\d$/, '8') : record.studentNo;
@@ -72,8 +72,8 @@ export function createSeed(): SeedData {
       id, programId: SEED_PROGRAM.id, studentId: `S-${number}`, ...base, state: seed.state,
       payoutChannel: seed.channel ?? 'TUITION_WAIVER', departmentApproved: true,
       snapshot: { enrollment: 'ENROLLED', tuitionRequired: 4_000_000, priorTuitionAid: 1_000_000, duplicateSuspect: false, capturedAt: SEEDED_AT, source: 'MOCK', ...seed.snapshot },
-      evidence: {}, fields: {}, evaluation: null, issues: [], correctionNote: seed.note ?? null, award: null, holds: [], payment: null, postEvents: [],
-      history: [{ id: `${id}-h1`, at: SEEDED_AT, role: 'DEPT_NOMINATOR', action: 'seed', label: '합성 추천 등록', from: 'DRAFT', to: seed.state, reason: '화면 검토용 합성자료', ruleVersion: RULE_VERSION }],
+      evidence: {}, fields: {}, evaluation: null, issues: [], correctionNote: seed.note ?? null, award: null, holds: [], statement: null,
+      history: [{ id: `${id}-h1`, at: SEEDED_AT, role: 'SCHOLARSHIP_OFFICER', action: 'seed', label: '합성 추천 등록', from: 'SUBMITTED', to: seed.state, reason: '화면 검토용 합성자료', ruleVersion: RULE_VERSION }],
       rowVersion: 1,
     };
     for (const type of SEED_PROGRAM.requiredDocs) {
@@ -83,13 +83,13 @@ export function createSeed(): SeedData {
       documents.push({
         id: documentId, name: `${id}_${DOC_TYPE_LABELS[type]}.txt`, extension: 'txt', bytes: new TextEncoder().encode(text).length, blob: null, text,
         folderId: `${ROOT_FOLDER}-${type}`, workId: SEED_WORK_ID, caseId: id, kind: type, classification: { confidence: 0.95, reason: '합성 시드 문서' },
-        version: 1, isLatest: true, sha256: `seed-${number}-${type}`, uploadedBy: 'DEPT_NOMINATOR', createdAt: SEEDED_AT, synthetic: true,
+        version: 1, isLatest: true, sha256: `seed-${number}-${type}`, uploadedBy: 'SCHOLARSHIP_OFFICER', createdAt: SEEDED_AT, synthetic: true,
       });
       record.evidence[type] = { documentId, version: 1, verifiedBy: verified ? 'SCHOLARSHIP_OFFICER' : null };
       Object.assign(record.fields, extractDocument(`${DOC_TYPE_LABELS[type]}.txt`, text).fields);
     }
     if (AFTER_EVALUATION.includes(seed.state)) {
-      // A change after approval (e.g. leave of absence) is found at the payment re-check, not here.
+      // A change after selection (e.g. leave of absence) is found at the re-check before hand-over, not here.
       const atReview = AFTER_APPROVAL.includes(seed.state) ? { ...record, snapshot: { ...record.snapshot, enrollment: 'ENROLLED' as const } } : record;
       const evaluation = evaluateRules(atReview, SEEDED_AT);
       record.evaluation = evaluation;
@@ -99,9 +99,9 @@ export function createSeed(): SeedData {
         resolvedBy: settled ? 'SCHOLARSHIP_OFFICER' : null, resolution: settled ? '합성 예시: 담당자 확인 완료' : null,
       }));
     }
-    if (AFTER_APPROVAL.includes(seed.state)) record.award = { decidedAmount: record.amount, approvedBy: 'FINAL_APPROVER', approvedAt: SEEDED_AT };
-    if (['SIMULATED', 'PAYMENT_CONFIRMED', 'RECONCILED'].includes(seed.state)) {
-      record.payment = { batchId: `MOCK-BATCH-${SEED_PROGRAM.id}`, idempotencyKey: `MOCK-PAY-${id}-v1`, plannedAmount: record.amount, observedAmount: seed.observed ?? null };
+    if (AFTER_APPROVAL.includes(seed.state)) record.award = { documentNo: `모의-장학-2026-${number}`, decidedOn: '2026-11-10', decidedAmount: record.amount, ruleVersion: RULE_VERSION, recordedBy: 'SCHOLARSHIP_OFFICER', recordedAt: SEEDED_AT };
+    if (seed.state === 'STATEMENT_EXPORTED') {
+      record.statement = { batchId: `MOCK-BATCH-${SEED_PROGRAM.id}`, idempotencyKey: `MOCK-STMT-${id}-v1`, amount: record.amount, exportedAt: SEEDED_AT };
     }
     return record;
   });
@@ -114,11 +114,11 @@ export function createSeed(): SeedData {
     task('1', '추천 명단 접수 확인', '2026-11-06', 'SCHOLARSHIP_OFFICER', 'done'),
     task('2', '증빙 누락 점검·보완 요청', '2026-11-13', 'SCHOLARSHIP_OFFICER', 'doing'),
     task('3', '자격·중복수혜 검토', '2026-11-17', 'SCHOLARSHIP_OFFICER'),
-    task('4', '결재 상신', '2026-11-20', 'SCHOLARSHIP_OFFICER'),
-    task('5', '모의 지급명세 검증', '2026-11-24', 'FINANCE_OFFICER'),
+    task('4', '결재 결과 기록', '2026-11-20', 'SCHOLARSHIP_OFFICER'),
+    task('5', '모의 지급명세 전달', '2026-11-24', 'SCHOLARSHIP_OFFICER'),
   ];
   const event = (key: string, title: string, date: string, kind: CalendarEvent['kind']): CalendarEvent => ({ id: `event-seed-${key}`, workId: SEED_WORK_ID, title: `${SEED_PROGRAM.name} · ${title}`, date, time: null, kind, createdAt: SEEDED_AT });
-  const events = [event('1', '접수 마감', '2026-11-06', 'deadline'), event('2', '검토 완료 목표', '2026-11-17', 'milestone'), event('3', '결재 예정', '2026-11-20', 'milestone'), event('4', '지급 예정 (모의)', '2026-11-24', 'milestone')];
+  const events = [event('1', '접수 마감', '2026-11-06', 'deadline'), event('2', '검토 완료 목표', '2026-11-17', 'milestone'), event('3', '결재 예정', '2026-11-20', 'milestone'), event('4', '명세 전달 예정 (모의)', '2026-11-24', 'milestone')];
   const other = createExtraWorks();
   return { program: SEED_PROGRAM, cases, documents, works: [work, ...other.works], folders: [...folders, ...other.folders], tasks: [...tasks, ...other.tasks], events: [...events, ...other.events] };
 }
@@ -128,13 +128,13 @@ export function createSeed(): SeedData {
 export function createSeedAudit(cases: ScholarshipCase[]): AuditEvent[] {
   const idOf = (state: AppState) => cases.find(record => record.state === state)?.id ?? SEED_PROGRAM.id;
   const rows: [string, AuditEvent['role'], AuditEvent['targetType'], string, string, string][] = [
-    ['2026-11-04T09:00:00+09:00', 'DEPT_NOMINATOR', 'case', SEED_PROGRAM.id, 'case.import', `명단 반입: 신규 ${cases.length}`],
+    ['2026-11-04T09:00:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', SEED_PROGRAM.id, 'case.import', `명단 반입: 신규 ${cases.length}`],
     ['2026-11-05T10:20:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('DOC_CHECK'), 'case.start_doc_check', '서류 확인 시작: 접수 → 서류 확인'],
     ['2026-11-06T15:40:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('NEEDS_CORRECTION'), 'case.request_correction', '보완 요청: 서류 확인 → 보완 요청'],
     ['2026-11-09T10:00:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-committee', 'work.create', '업무 등록: 장학위원회 회의 준비'],
     ['2026-11-10T09:30:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-report', 'work.create', '업무 등록: 2학기 장학 집행 현황 보고'],
-    ['2026-11-10T16:10:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('APPROVAL_PENDING'), 'case.submit_approval', '결재 상신: 추천 → 결재 대기'],
-    ['2026-11-11T11:05:00+09:00', 'FINANCE_OFFICER', 'case', idOf('PAYMENT_ON_HOLD'), 'case.validate_payment', '지급 재검증: 보류'],
+    ['2026-11-10T16:10:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('RECOMMENDED'), 'case.recommend', '명단 확정: 담당자 검토 → 명단 확정'],
+    ['2026-11-11T11:05:00+09:00', 'SCHOLARSHIP_OFFICER', 'case', idOf('STATEMENT_READY'), 'case.validate_statement', '전달 직전 재검증: 선정 확정 → 명세 준비'],
     ['2026-11-11T14:00:00+09:00', 'SCHOLARSHIP_OFFICER', 'work', 'work-seed-notice', 'work.create', '업무 등록: 2027 신규 장학 공고 검토'],
   ];
   return rows.map(([at, role, targetType, targetId, action, summary], index) => ({ id: `audit-seed-${index + 1}`, at, role, action, targetType, targetId, summary, result: 'ok' }));
@@ -152,7 +152,7 @@ export function createExtraWorks() {
       tasks: [['공고문 초안 검토', '2026-11-20', 'todo'], ['예산 범위 확인', '2026-11-25', 'todo']],
       events: [['공고 검토 마감', '2026-11-27', null, 'deadline']] },
     { key: 'settle', title: '1학기 성적우수 장학금 정산', kind: 'report', created: '2026-10-20T09:00:00+09:00', due: '2026-10-31',
-      tasks: [['지급 결과 대사', '2026-10-27', 'done'], ['정산 보고', '2026-10-31', 'done']],
+      tasks: [['정산 자료 확인', '2026-10-27', 'done'], ['정산 보고', '2026-10-31', 'done']],
       events: [['정산 보고 제출', '2026-10-31', null, 'deadline']] },
   ];
   return {

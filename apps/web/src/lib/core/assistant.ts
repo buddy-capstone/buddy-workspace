@@ -39,7 +39,7 @@ export const STARTERS = [
   '오늘 할 일 알려줘',
   '이번 주 마감 뭐 있어?',
   '서류 보완이 필요한 건',
-  '결재 대기 중인 건',
+  '결재 결과 기록할 건',
   '장학 진행 현황',
   '다음 주 금요일 오후 2시 장학위원회 회의 준비',
 ];
@@ -67,8 +67,8 @@ export function answer(input: string, data: AssistantData, role: RoleCode, today
   if (REFUSE.some(pattern => pattern.test(text))) {
     return {
       intent: 'refuse',
-      text: '그 요청은 처리하지 않아요. 선발·승인·지급·삭제·외부 전송·권한 변경은 AI가 하지 않고, 권한 있는 사람이 직접 해요.',
-      items: [], lines: [], suggestions: ['결재 대기 중인 건', '서류 보완이 필요한 건'],
+      text: '그 요청은 처리하지 않아요. 선정·결재·지급·삭제·외부 전송·권한 변경은 AI가 하지 않아요. 결재와 지급은 이 프로그램 밖에서 진행해요.',
+      items: [], lines: [], suggestions: ['결재 결과 기록할 건', '서류 보완이 필요한 건'],
     };
   }
 
@@ -98,7 +98,7 @@ export function answer(input: string, data: AssistantData, role: RoleCode, today
         missing.length ? `빠진 서류 ${missing.length}건` : '필수 서류는 모두 있어요',
         open.length ? `미해결 이슈: ${open.map(issue => issue.label).join(', ')}` : '미해결 이슈 없음',
       ],
-      suggestions: ['서류 보완이 필요한 건', '결재 대기 중인 건'],
+      suggestions: ['서류 보완이 필요한 건', '결재 결과 기록할 건'],
     };
   }
 
@@ -113,18 +113,18 @@ export function answer(input: string, data: AssistantData, role: RoleCode, today
 
   // 3. Scholarship questions.
   if (cases.length && /결재|승인\s*대기|승인할/.test(text)) {
-    return list('결재를 기다리는 건이에요.', cases.filter(record => record.state === 'APPROVAL_PENDING').map(caseItem), '결재 대기 건이 없어요.', ['장학 진행 현황']);
+    return list('명단을 확정했고 결재 결과 기록을 기다리는 건이에요.', cases.filter(record => record.state === 'RECOMMENDED').map(caseItem), '결재 결과를 기록할 건이 없어요.', ['장학 진행 현황']);
   }
   if (cases.length && program && /보완|누락|빠진|서류/.test(text)) {
-    return list('서류 보완이 필요한 건이에요.', cases.filter(record => record.state === 'NEEDS_CORRECTION' || (phaseOf(record.state) === 'intake' && missingDocs(record, program).length > 0)).map(caseItem), '서류 보완이 필요한 건이 없어요.', ['확인이 필요한 건', '결재 대기 중인 건']);
+    return list('서류 보완이 필요한 건이에요.', cases.filter(record => record.state === 'NEEDS_CORRECTION' || (phaseOf(record.state) === 'intake' && missingDocs(record, program).length > 0)).map(caseItem), '서류 보완이 필요한 건이 없어요.', ['확인이 필요한 건', '결재 결과 기록할 건']);
   }
-  if (cases.length && /보류|지급|대사/.test(text)) {
-    const payment = cases.filter(record => phaseOf(record.state) === 'payment').sort((a, b) => Number(b.state === 'PAYMENT_ON_HOLD') - Number(a.state === 'PAYMENT_ON_HOLD'));
-    return list('지급 단계의 건이에요. 실제 지급이 아닌 모의 처리예요.', payment.map(caseItem), '지급 단계의 건이 없어요.', ['예산 얼마나 썼어?']);
+  if (cases.length && /보류|지급|명세/.test(text)) {
+    const payment = cases.filter(record => phaseOf(record.state) === 'statement').sort((a, b) => Number(b.state === 'STATEMENT_ON_HOLD') - Number(a.state === 'STATEMENT_ON_HOLD'));
+    return list('명세 단계의 건이에요. 재무팀에 넘길 모의 명세까지만 만들어요.', payment.map(caseItem), '명세 단계의 건이 없어요.', ['예산 얼마나 썼어?']);
   }
   if (cases.length && program && /예산|금액|얼마/.test(text)) {
     const approved = data.cases.filter(record => record.programId === program.id && record.award).reduce((sum, record) => sum + (record.award?.decidedAmount ?? 0), 0);
-    return { intent: 'summary', text: `${program.name} 모의 예산이에요.`, items: [], lines: [`승인 ${approved.toLocaleString('ko-KR')}원 / 예산 ${program.budget.toLocaleString('ko-KR')}원`, `남은 예산 ${(program.budget - approved).toLocaleString('ko-KR')}원`], suggestions: ['결재 대기 중인 건'] };
+    return { intent: 'summary', text: `${program.name} 모의 예산이에요.`, items: [], lines: [`선정 ${approved.toLocaleString('ko-KR')}원 / 예산 ${program.budget.toLocaleString('ko-KR')}원`, `남은 예산 ${(program.budget - approved).toLocaleString('ko-KR')}원`], suggestions: ['결재 결과 기록할 건'] };
   }
   if (cases.length && program && /확인.{0,2}필요|이슈|문제|주의/.test(text)) {
     return list('확인이 필요한 건이에요.', cases.filter(record => needsAttention(record, program)).map(caseItem), '확인이 필요한 건이 없어요.', ['서류 보완이 필요한 건']);
@@ -135,7 +135,7 @@ export function answer(input: string, data: AssistantData, role: RoleCode, today
       text: `${program?.name ?? '장학'} 신청 ${cases.length}건이에요.`,
       items: [],
       lines: [...PHASES.map(phase => `${phase.label} ${cases.filter(record => phaseOf(record.state) === phase.id).length}건`), ...(program ? [`확인 필요 ${cases.filter(record => needsAttention(record, program)).length}건`] : [])],
-      suggestions: ['확인이 필요한 건', '결재 대기 중인 건'],
+      suggestions: ['확인이 필요한 건', '결재 결과 기록할 건'],
     };
   }
 

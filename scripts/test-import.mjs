@@ -53,7 +53,7 @@ test('AT-08: importing the same list twice creates nothing the second time', () 
 
 test('drafts: review summary states facts without a verdict; correction draft lists what is missing', () => {
   const { cases } = createSeed();
-  const pending = cases.find(record => record.state === 'APPROVAL_PENDING');
+  const pending = cases.find(record => record.state === 'RECOMMENDED');
   const summary = reviewSummary(pending, SEED_PROGRAM).join('\n');
   assert.match(summary, /서류 3\/3건/);
   assert.match(summary, /DEMO_2026_2_v1/);
