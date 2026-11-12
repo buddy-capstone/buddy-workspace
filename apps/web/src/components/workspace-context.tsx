@@ -17,6 +17,7 @@ import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type Workspac
 
 type Result = { ok: true } | { ok: false; error: string };
 type UploadTarget = { folderId: string | null; workId: string | null };
+export interface ScholarshipPreset { phase?: 'all' | 'intake' | 'review' | 'approval' | 'payment' | 'done'; attention?: boolean }
 export interface ChatMessage { id: string; from: 'user' | 'assistant'; text: string; answer?: Answer; planId?: string }
 
 interface WorkspaceValue {
@@ -31,7 +32,8 @@ interface WorkspaceValue {
   chat: ChatMessage[];
   sendChat: (text: string) => void;
   clearChat: () => void;
-  setView: (view: ViewId) => void;
+  setView: (view: ViewId, preset?: ScholarshipPreset) => void;
+  scholarshipPreset: ScholarshipPreset | null;
   setRole: (role: RoleCode) => void;
   openWork: (id: string | null) => void;
   openCase: (id: string | null) => void;
@@ -71,6 +73,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setViewState] = useState<ViewId>('home');
+  const [scholarshipPreset, setScholarshipPreset] = useState<ScholarshipPreset | null>(null);
   const [openWorkId, setOpenWorkId] = useState<string | null>(null);
   const [openCaseId, setOpenCaseId] = useState<string | null>(null);
   const [planDraft, setPlanDraft] = useState<ActionPlan | null>(null);
@@ -154,8 +157,8 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       approvedTotal: data.cases.filter(item => item.programId === record.programId && item.id !== record.id && item.award).reduce((sum, item) => sum + (item.award?.decidedAmount ?? 0), 0),
     });
 
-    const setView = (next: ViewId) => {
-      setViewState(next); setOpenWorkId(null);
+    const setView = (next: ViewId, preset?: ScholarshipPreset) => {
+      setViewState(next); setOpenWorkId(null); setScholarshipPreset(preset ?? null);
       window.history.replaceState(null, '', `#/${next}`);
     };
 
@@ -360,12 +363,12 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
     const reset = async () => { await resetWorkspace(); window.location.reload(); };
 
     return {
-      data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, chat, sendChat, clearChat: () => setChat([]),
+      data, today, role, view, scholarshipPreset, openWorkId, openCaseId, planDraft, commandOpen, chat, sendChat, clearChat: () => setChat([]),
       setView, setRole, openWork: setOpenWorkId, openCase: setOpenCaseId, setCommandOpen, setPlanDraft,
       proposePlan, approvePlan, discardPlan, addTask, setTaskStatus, addEvent, uploadFiles, runCaseAction, attachCaseFile,
       addNomination, importNominations, logExport, updateSettings, reset, caseContext,
     };
-  }, [data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, chat, audit, commit, commitQuietly, guarded]);
+  }, [data, today, role, view, scholarshipPreset, openWorkId, openCaseId, planDraft, commandOpen, chat, audit, commit, commitQuietly, guarded]);
 
   if (!value) return <>{fallback({ error })}</>;
   return <Context.Provider value={value}>{children}</Context.Provider>;

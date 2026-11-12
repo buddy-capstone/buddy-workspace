@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/core/dates.ts';
 import type { ActionPlan } from '@/lib/core/planner.ts';
 import { WORK_KIND_LABELS } from '@/lib/core/types.ts';
 import { visibleCases } from '@/lib/scholarship/model.ts';
-import { Empty, Icon, PageHeader, Panel, StateLabel, StatCard, won } from './ui';
+import { Empty, Icon, PageHeader, Panel, StateLabel, won } from './ui';
 import { useWorkspace } from './workspace-context';
 
 const PLAN_STATUS: Record<ActionPlan['status'], string> = { draft: '승인 대기', approved: '승인', discarded: '버림' };
@@ -21,22 +21,16 @@ export function ApprovalsView() {
 
   return (
     <>
-      <PageHeader title="승인함" />
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="결재 대기" value={approvals.length} note={approvals.length ? won(approvals.reduce((sum, record) => sum + record.amount, 0)) : undefined} />
-        <StatCard tone="gray" label="결재 완료" value={decidedCases.length} />
-        {showPlans && <StatCard label="계획 승인 대기" value={waiting.length} />}
-        {showPlans && <StatCard tone="gray" label="처리한 계획" value={plans.length - waiting.length} />}
-      </div>
+      <PageHeader title="승인함" meta={`결재 대기 ${approvals.length}건${showPlans ? ` · 계획 승인 대기 ${waiting.length}건` : ''}`} />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-8">
         <Panel title="결재 대기" count={approvals.length}>
           {approvals.length ? (
-            <ul className="px-2 pb-2">
+            <ul>
               {approvals.map(record => (
                 <li key={record.id}>
-                  <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-surface">
+                  <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-block">
                     <span className="min-w-0 flex-1">
                       <strong className="tabular block text-sm">{record.id}</strong>
                       <span className="block truncate text-xs text-muted">{record.studentAlias} · {record.department}</span>
@@ -53,10 +47,10 @@ export function ApprovalsView() {
 
         <Panel title="결재 완료" count={decidedCases.length}>
           {decidedCases.length ? (
-            <ul className="px-2 pb-2">
+            <ul>
               {decidedCases.map(record => (
                 <li key={record.id}>
-                  <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-surface">
+                  <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-block">
                     <strong className="tabular w-28 shrink-0 text-sm">{record.id}</strong>
                     <span className="min-w-0 flex-1 truncate text-sm text-muted">{record.studentAlias}</span>
                     <StateLabel state={record.state} className="text-sm" />
@@ -71,10 +65,10 @@ export function ApprovalsView() {
         {showPlans && (
           <Panel title="AI 계획" count={plans.length}>
             {plans.length ? (
-              <ul className="px-2 pb-2">
+              <ul>
                 {[...waiting, ...decided].map(plan => (
                   <li key={plan.id}>
-                    <button type="button" disabled={plan.status !== 'draft'} onClick={() => setPlanDraft(plan)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left enabled:hover:bg-surface">
+                    <button type="button" disabled={plan.status !== 'draft'} onClick={() => setPlanDraft(plan)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left enabled:hover:bg-block">
                       <span className={`size-2 shrink-0 rounded-full ${plan.status === 'draft' ? 'bg-accent' : 'bg-border'}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{plan.title}</span>

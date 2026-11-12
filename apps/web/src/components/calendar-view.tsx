@@ -47,7 +47,7 @@ export function CalendarView() {
   };
 
   return (
-    <div data-view="calendar" className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-56px-48px)] lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div data-view="calendar" className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-72px)] lg:grid-cols-[minmax(0,1fr)_300px]">
       <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-block">
         <header className="flex flex-wrap items-center gap-2 px-5 py-3">
           <h1 className="tabular text-xl font-semibold tracking-tight">{month.slice(0, 4)}년 {Number(month.slice(5))}월</h1>
@@ -120,7 +120,7 @@ export function CalendarView() {
 function EntryRow({ entry, onOpen, compact = false }: { entry: Entry; onOpen: (entry: Entry) => void; compact?: boolean }) {
   return (
     <li>
-      <button type="button" disabled={!entry.workId} onClick={() => onOpen(entry)} className={`flex w-full items-center gap-2.5 rounded-lg text-left text-sm enabled:hover:bg-surface ${compact ? 'px-1 py-1' : 'px-3 py-2'}`}>
+      <button type="button" disabled={!entry.workId} onClick={() => onOpen(entry)} className={`flex w-full items-center gap-2.5 rounded-lg text-left text-sm enabled:hover:bg-block ${compact ? 'px-1 py-1' : 'px-3 py-2'}`}>
         <span className={`size-2 shrink-0 rounded-full ${DOT[entry.type]}`} />
         <span className="min-w-0 flex-1 truncate">{entry.title.split(' · ').pop()}</span>
         <span className="tabular shrink-0 text-xs text-muted">{entry.time ?? TYPE_LABELS[entry.type]}</span>

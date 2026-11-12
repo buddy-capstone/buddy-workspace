@@ -37,7 +37,7 @@ function groupKey(work: Work, tasks: TaskCard[], by: GroupBy): { key: string; la
 export function TasksView() {
   const { data, today, openWorkId, openWork, setCommandOpen, role, setTaskStatus } = useWorkspace();
   const [tab, setTab] = useState<Progress>('active');
-  const [groupBy, setGroupBy] = useState<GroupBy>('created');
+  const [groupBy, setGroupBy] = useState<GroupBy>('none');
   const [open, setOpen] = useState<Set<string>>(() => new Set());
 
   const byWork = useMemo(() => {
@@ -99,11 +99,11 @@ export function TasksView() {
           ))}
 
       {tabTasks.length > 0 && (
-        <Panel title="카드" count={tabTasks.length} className="mt-4">
+        <Panel title="카드" count={tabTasks.length} className="mt-8">
           <ul className="px-2 pb-2">
             {tabTasks.map(task => (
               <li key={task.id}>
-                <div className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-surface">
+                <div className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-block">
                   <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} /></button>
                   <button type="button" onClick={() => task.workId && openWork(task.workId)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                     <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
@@ -128,12 +128,12 @@ function WorkGrid({ items, today, onOpen }: { items: { work: Work; tasks: TaskCa
         const next = tasks.filter(task => task.status !== 'done').sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
         return (
           <button key={work.id} type="button" onClick={() => onOpen(work.id)} aria-label={`${work.title} 열기`}
-            className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-block text-left outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent sm:aspect-square">
-            <div className="m-1.5 mb-0 flex min-h-24 flex-1 flex-col justify-end gap-3 rounded-xl bg-surface p-3.5">
-              <strong className="line-clamp-2 text-base font-bold leading-snug">{next ? next.title : '모든 카드 완료'}</strong>
+            className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface text-left outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-accent sm:aspect-square">
+            <div className="flex min-h-24 flex-1 flex-col justify-end gap-3 bg-block p-3.5">
+              <strong className="line-clamp-2 text-[15px] font-semibold leading-snug">{next ? next.title : '모든 카드 완료'}</strong>
               <div className="h-1 overflow-hidden rounded-full bg-block-strong" aria-label={`완료 ${done}/${tasks.length}`}><span className="block h-full bg-accent" style={{ width: `${tasks.length ? (done / tasks.length) * 100 : 0}%` }} /></div>
             </div>
-            <div className="flex flex-col gap-0.5 px-3.5 pb-3 pt-2.5">
+            <div className="flex flex-col gap-0.5 border-t border-border px-3.5 pb-3 pt-2.5">
               <span className="truncate text-sm font-semibold">{work.title}</span>
               <span className="tabular text-xs text-muted">카드 {done}/{tasks.length}{work.dueDate ? ` · ${dueLabel(work.dueDate, today)}` : ''}</span>
             </div>
@@ -184,7 +184,7 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
         <Panel title="카드" count={tasks.length}>
           <ul className="px-2">
             {sorted.map(task => (
-              <li key={task.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface">
+              <li key={task.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-block">
                 <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`}
                   className="flex w-20 shrink-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} />{STATUS_LABELS[task.status]}</button>
                 <span className={`min-w-0 flex-1 truncate text-[15px] ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>

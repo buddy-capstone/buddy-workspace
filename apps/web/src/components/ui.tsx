@@ -137,13 +137,13 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
   );
 }
 
-/** Borderless light-gray block (SnowUI "Block") with an optional title row. */
+/** Section: a title over a hairline, then its rows. No box around it. */
 export function Panel({ title, count, action, children, className, bodyClassName }: { title?: ReactNode; count?: number; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-2xl bg-block ${className ?? ''}`}>
+    <section className={`flex min-w-0 flex-col ${className ?? ''}`}>
       {title && (
-        <header className="flex min-h-13 items-center gap-2 px-5 pt-1">
-          <h2 className="text-sm font-semibold">{title}</h2>
+        <header className="mb-1 flex h-10 items-center gap-2 border-b border-border">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
           {count != null && <span className="tabular text-sm text-muted">{count}</span>}
           {action && <div className="ml-auto flex items-center gap-1">{action}</div>}
         </header>
@@ -153,28 +153,11 @@ export function Panel({ title, count, action, children, className, bodyClassName
   );
 }
 
-/** Stat card: label, big number, one short note. Alternates purple tint and gray. */
-export function StatCard({ label, value, note, tone = 'accent', onClick }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'accent' | 'gray'; onClick?: () => void }) {
-  const body = (
-    <>
-      <span className="text-sm font-medium">{label}</span>
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="tabular text-[28px] font-semibold leading-none tracking-tight">{value}</span>
-        {note && <span className="tabular truncate text-xs text-muted">{note}</span>}
-      </span>
-    </>
-  );
-  const className = `flex min-w-0 flex-col gap-3 rounded-2xl p-5 text-left ${tone === 'accent' ? 'bg-stat' : 'bg-block-strong'}`;
-  return onClick
-    ? <button type="button" onClick={onClick} className={`${className} outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent`}>{body}</button>
-    : <div className={className}>{body}</div>;
-}
-
 export function PageHeader({ title, meta, actions }: { title: string; meta?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-[24px] font-bold leading-tight tracking-tight md:text-[26px]">{title}</h1>
+        <h1 className="text-[22px] font-bold leading-tight tracking-tight">{title}</h1>
         {meta && <div className="mt-1 text-sm text-muted">{meta}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

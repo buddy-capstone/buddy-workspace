@@ -116,7 +116,7 @@ export function DocumentsView() {
   const SORT_LABELS: Record<SortKey, string> = { name: '이름', date: '수정한 날짜', type: '유형', size: '크기' };
 
   return (
-    <div data-view="documents" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface md:h-[calc(100dvh-56px-48px)]">
+    <div data-view="documents" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface md:h-[calc(100dvh-72px)]">
       {/* Address bar */}
       <div className="flex items-center gap-1 border-b border-border px-2 py-2">
         <NavButton label="뒤로" disabled={!back.length} onPress={goBack}><Icon name="back" size={16} /></NavButton>

@@ -26,7 +26,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
     <>
       <PageHeader title="설정" />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav aria-label="설정 항목" className="flex gap-1 lg:sticky lg:top-20 lg:flex-col lg:self-start">
+        <nav aria-label="설정 항목" className="flex gap-1 lg:sticky lg:top-8 lg:flex-col lg:self-start">
           {TABS.map(item => (
             <a key={item.id} href={`#settings-${item.id}`} onClick={event => { event.preventDefault(); document.getElementById(`settings-${item.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
               className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm text-foreground/80 outline-none hover:bg-block focus-visible:ring-2 focus-visible:ring-accent">
