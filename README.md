@@ -8,6 +8,8 @@
 - 기획 기준(기능명세·상태·보안): `docs/planning/`
 - 웹 코드 안내: [apps/web/README.md](apps/web/README.md)
 
+**선택 기능 · 로컬 Ollama 에이전트(기본 꺼짐):** AI 채팅에서 "Ollama"를 고르면 이 PC의 Ollama 모델이 도구 호출로 서버에 고정된 합성 신청 5건(SCH-001~005)을 조회·검토하고 보완 업무 초안을 만듭니다. 초안은 확인 후 저장할 때만 로컬 API(SQLite)에 남고, 결재·지급·발송은 하지 않습니다. 설치·실행·한계는 [docs/ollama-agent.md](docs/ollama-agent.md)를 봅니다.
+
 ## 상세 설명서 · 여기부터 읽기
 
 팀원 모두 VS Code Codex로 개발합니다. [전체 설명서 목차](docs/guides/README.md)에서 현재 상태와 읽는 순서를 확인합니다.

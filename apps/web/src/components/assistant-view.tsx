@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import { STARTERS, type AnswerItem } from '@/lib/core/assistant.ts';
-import { Icon, type IconName } from './ui';
+import { OllamaChat } from './ollama-chat';
+import { Icon, Segmented, type IconName } from './ui';
 import { useWorkspace, type ChatMessage } from './workspace-context';
 
 const ITEM_ICONS: Record<AnswerItem['kind'], IconName> = { case: 'award', work: 'tasks', task: 'check', event: 'calendar', document: 'file' };
@@ -12,6 +13,7 @@ const PLAN_STATUS = { draft: '승인 대기', approved: '승인됨', discarded: 
 
 export function AssistantView() {
   const { chat, sendChat, clearChat } = useWorkspace();
+  const [engine, setEngine] = useState<'rules' | 'ollama'>('rules');
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat.length]);
@@ -23,9 +25,12 @@ export function AssistantView() {
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:px-6">
         <Icon name="chat" size={18} className="text-accent" />
         <h1 className="text-[15px] font-semibold">AI 채팅</h1>
-        <span className="ml-2 hidden text-xs text-muted sm:inline">로컬 규칙 · 외부 전송 없음</span>
-        {chat.length > 0 && <Button size="sm" variant="ghost" className="ml-auto" onPress={clearChat}><Icon name="plus" size={15} />새 대화</Button>}
+        <div className="ml-3"><Segmented label="AI 방식" value={engine} onChange={setEngine} options={[{ id: 'rules', label: '기본' }, { id: 'ollama', label: 'Ollama' }]} /></div>
+        <span className="ml-1 hidden text-xs text-muted lg:inline">{engine === 'rules' ? '로컬 규칙 · 이 화면의 자료' : '이 PC의 Ollama 모델 · 합성 신청 5건'}</span>
+        {engine === 'rules' && chat.length > 0 && <Button size="sm" variant="ghost" className="ml-auto" onPress={clearChat}><Icon name="plus" size={15} />새 대화</Button>}
       </header>
+
+      {engine === 'ollama' ? <OllamaChat /> : <>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {chat.length === 0 ? (
@@ -63,6 +68,7 @@ export function AssistantView() {
           <Button type="submit" isIconOnly variant="primary" aria-label="보내기" isDisabled={!text.trim()} className="size-9 shrink-0 rounded-xl"><Icon name="send" size={17} /></Button>
         </form>
       </div>
+      </>}
     </div>
   );
 }
