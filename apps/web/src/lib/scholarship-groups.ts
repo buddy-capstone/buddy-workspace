@@ -6,13 +6,20 @@ export function progressOf(record: WorkflowCase): Progress {
   return record.stage === 'received' ? 'before' : ['closed', 'cancelled'].includes(record.stage) ? 'done' : 'active';
 }
 export function scholarshipKey(record: WorkflowCase) { return JSON.stringify([record.scholarshipId ?? record.scholarshipName, record.scholarshipRound ?? '']); }
-export type ScholarshipGroup = { id: string; name: string; round: string; records: WorkflowCase[]; counts: Record<Progress, number>; totalAmount: number; progress: Progress };
+export type ScholarshipGroup = { id: string; name: string; round: string; createdAt: string; records: WorkflowCase[]; counts: Record<Progress, number>; totalAmount: number; progress: Progress };
+/** Calendar date (Asia/Seoul) as YYYY-MM-DD; empty string when the timestamp is invalid. */
+export function seoulDate(at: string) {
+  const time = Date.parse(at);
+  return Number.isFinite(time) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(time) : '';
+}
 export function groupScholarships(records: WorkflowCase[]): ScholarshipGroup[] {
   const groups = new Map<string, ScholarshipGroup>();
   for (const record of records) {
     const id = scholarshipKey(record);
     let group = groups.get(id);
-    if (!group) { group = { id, name: record.scholarshipName, round: record.scholarshipRound ?? '', records: [], counts: { before: 0, active: 0, done: 0 }, totalAmount: 0, progress: 'before' }; groups.set(id, group); }
+    const createdAt = record.history[0]?.at ?? '';
+    if (!group) { group = { id, name: record.scholarshipName, round: record.scholarshipRound ?? '', createdAt, records: [], counts: { before: 0, active: 0, done: 0 }, totalAmount: 0, progress: 'before' }; groups.set(id, group); }
+    if (createdAt && (!group.createdAt || Date.parse(createdAt) < Date.parse(group.createdAt))) group.createdAt = createdAt;
     group.records.push(record); group.counts[progressOf(record)]++; group.totalAmount += record.amount;
   }
   for (const group of groups.values()) group.progress = group.counts.done === group.records.length ? 'done' : group.counts.before === group.records.length ? 'before' : 'active';

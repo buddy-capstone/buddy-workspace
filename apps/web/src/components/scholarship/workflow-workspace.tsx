@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ROLES, RULE_VERSION, PAYMENT_METHOD_LABELS, createWorkflowCases, getRoleCases, getExceptions, getMissingDocuments, getNextActions, applyAction, type Role, type WorkflowCase, type WorkflowAction, type PaymentMethod } from '@/lib/scholarship-workflow';
+import { ROLES, RULE_VERSION, PAYMENT_METHOD_LABELS, createWorkflowCases, getRoleCases, getNextActions, applyAction, type Role, type WorkflowCase, type WorkflowAction, type PaymentMethod } from '@/lib/scholarship-workflow';
 import { loadDocuments, saveDocuments, prepareUpload, MAX_TOTAL_BYTES, type DocumentRecord, type Category } from '@/lib/scholarship-documents';
 import { initialWorkflowEvidence, loadLocalWorkflow, persistLocalWorkflow } from '@/lib/workflow-local';
 import { DocumentExplorer } from './document-explorer';
 import { AccountMenu, AccountDialog, defaultProfile, PROFILE_KEY, type Profile, type AccountPanel } from './account-menu';
 import { AiWorkspace, type AiContext } from './ai-workspace';
 import { StudentList } from './student-list';
-import { groupScholarships, projectEvidenceBatch } from '@/lib/scholarship-groups';
-import { WorkflowBoard } from './workflow-board';
+import { groupScholarships, projectEvidenceBatch, type Progress } from '@/lib/scholarship-groups';
+import { PROGRESS_TABS, ViewMenu, WorkflowBoard } from './workflow-board';
+import { isBoardView, viewsFor, type BoardView } from '@/lib/board-views';
 import { WorkflowCaseDetail } from './workflow-case-detail';
 import { WorkflowStatus } from './workflow-status';
 import { DocumentPreview, downloadDocument } from './document-detail';
@@ -19,7 +20,6 @@ import styles from './workflow-workspace.module.css';
 import listStyles from './student-list.module.css';
 
 type Page = 'overview' | 'cases' | 'documents' | 'payments' | 'history' | 'assumptions' | 'ai';
-type Filter = 'all' | 'attention' | 'intake' | 'review' | 'approval' | 'payment' | 'result';
 const roleTitles: Record<Role, string> = { scholarship: '장학행정 업무함', student: '내 장학 현황', department: '학과 추천 업무함', approver: '장학 결재함', payment: '지급 인계 업무함', auditor: '업무 이력 살펴보기' };
 const navItems: { id: Page; label: string; icon: GlyphName; roles?: Role[] }[] = [
   { id: 'overview', label: '업무함', icon: 'grid' },
@@ -28,22 +28,8 @@ const navItems: { id: Page; label: string; icon: GlyphName; roles?: Role[] }[] =
   { id: 'payments', label: '지급 연계', icon: 'restore', roles: ['scholarship', 'payment', 'approver', 'auditor'] },
   { id: 'history', label: '처리 이력', icon: 'clock', roles: ['scholarship', 'department', 'approver', 'payment', 'auditor'] },
 ];
+const BOARD_VIEW_KEY = 'buddy-board-view';
 const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value) + '원';
-function inPhase(record: WorkflowCase, filter: Filter) {
-  if (filter === 'intake') return ['received', 'supplement'].includes(record.stage);
-  if (filter === 'review') return ['reviewing', 'held', 'rejected'].includes(record.stage);
-  if (filter === 'approval') return record.stage === 'approval_requested';
-  if (filter === 'payment') return ['approved', 'payment_requested'].includes(record.stage);
-  if (filter === 'result') return ['result_received', 'closed', 'recovery'].includes(record.stage);
-  return true;
-}
-function visibleIssues(record: WorkflowCase, role: Role) {
-  if (role === 'student') return getMissingDocuments(record).filter(name => name === '수상 증빙').map(detail => ({ code: 'missing_docs', label: '내 증빙 보완', detail }));
-  if (role === 'department') return getMissingDocuments(record).map(detail => ({ code: 'missing_docs', label: '서류 보완', detail }));
-  if (role === 'payment') return getExceptions(record).filter(issue => ['amount', 'result'].includes(issue.code));
-  return getExceptions(record);
-}
-
 export function WorkflowWorkspace() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [accountPanel, setAccountPanel] = useState<AccountPanel | null>(null);
@@ -54,7 +40,8 @@ export function WorkflowWorkspace() {
   const [loadError, setLoadError] = useState('');
   const [role, setRole] = useState<Role>('scholarship');
   const [page, setPage] = useState<Page>('overview');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [progressTab, setProgressTab] = useState<Progress>('active');
+  const [boardView, setBoardView] = useState<BoardView>('date');
   const [query, setQuery] = useState('');
   const [listPage, setListPage] = useState(1);
   const [scholarshipId, setScholarshipId] = useState<string | null>(null);
@@ -80,6 +67,7 @@ export function WorkflowWorkspace() {
           try { const value = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null');
             if (value && typeof value.name === 'string' && value.name.trim()) setProfile({ name: value.name.slice(0, 32), email: typeof value.email === 'string' ? value.email.slice(0, 120) : '', effects: value.effects !== false, compact: value.compact === true });
           } catch { /* Use defaults if optional profile storage is unavailable. */ }
+          try { const saved = localStorage.getItem(BOARD_VIEW_KEY); if (isBoardView(saved)) setBoardView(saved); } catch { /* View preference is optional. */ }
           setCases(savedCases); setDocuments([...storedDocs, ...evidence]); setReady(true);
         }
       } catch { if (live) setLoadError('로컬 업무 상태를 읽지 못했어요. 사이트 저장소 설정을 확인한 뒤 다시 불러와 주세요.'); }
@@ -97,17 +85,19 @@ export function WorkflowWorkspace() {
   const detail = scoped.find(record => record.id === detailId);
   const source = documents.find(document => document.id === sourceId && !document.deletedAt
     && scoped.some(record => record.id === document.applicant) && (role !== 'student' || document.category === '수상 증빙'));
-  const visibleGroups = groups.filter(group => (!query.trim() || `${group.name} ${group.round}`.toLowerCase().includes(query.trim().toLowerCase())) && (filter === 'all' || group.records.some(record => filter === 'attention' ? visibleIssues(record, role).length > 0 : inPhase(record, filter))));
+  const visibleGroups = groups.filter(group => !query.trim() || `${group.name} ${group.round}`.toLowerCase().includes(query.trim().toLowerCase()));
   const paymentCases = useMemo(() => scoped.filter(record => record.approvedAmount !== null && ['approved', 'payment_requested', 'result_received', 'closed', 'recovery'].includes(record.stage)), [scoped]);
   const historyEntries = useMemo(() => page === 'history' ? scoped.flatMap(record => record.history.map(entry => ({ ...entry, caseId: record.id, student: record.studentAlias }))).sort((a, b) => b.at.localeCompare(a.at)) : [], [scoped, page]);
   const listTotal = page === 'payments' ? paymentCases.length : historyEntries.length;
   const listPages = Math.max(1, Math.ceil(listTotal / 100));
   const currentListPage = Math.min(listPage, listPages);
   const listOffset = (currentListPage - 1) * 100;
+  const effectiveView: BoardView = viewsFor(role).some(view => view.id === boardView) ? boardView : 'date';
   const activeNav = navItems.filter(item => !item.roles || item.roles.includes(role));
 
-  function navigate(next: Page) { setPage(next); setListPage(1); setScholarshipId(null); setFilter('all'); setQuery(''); setMobileNav(false); }
-  function changeRole(next: Role) { setRole(next); setListPage(1); setPage('overview'); setFilter('all'); setQuery(''); setScholarshipId(null); setAiContext(null); setAiSourceId(null); setDetailId(null); setSourceId(null); setMobileNav(false); }
+  function navigate(next: Page) { setPage(next); setListPage(1); setScholarshipId(null); setQuery(''); setMobileNav(false); }
+  function changeRole(next: Role) { setRole(next); setListPage(1); setPage('overview'); setQuery(''); setScholarshipId(null); setAiContext(null); setAiSourceId(null); setDetailId(null); setSourceId(null); setMobileNav(false); }
+  function changeBoardView(next: BoardView) { setBoardView(next); try { localStorage.setItem(BOARD_VIEW_KEY, next); } catch { /* Keep the in-memory choice. */ } }
   function showCase(id: string) { setAiContext({ kind: 'case', id }); setDetailId(id); }
   function saveProfile(next: Profile) {
     if (!next.name.trim()) return false;
@@ -185,7 +175,7 @@ export function WorkflowWorkspace() {
           {page === 'documents' ? ready && <DocumentExplorer compact={profile.compact} onDocumentsChange={setDocuments} onOpenAi={id => { setAiContext({ kind: 'document', id }); navigate('ai'); }} /> : page !== 'ai' && <>
             {page === 'overview' && scholarship && <button className={styles.backToBoard} onClick={() => setScholarshipId(null)}><Glyph name="back" size={16} />장학금 목록</button>}<div className={styles.cleanHeading}><div><h1>{title}</h1>{['overview', 'cases'].includes(page) && <span>{scholarship ? `대상 학생 ${scholarship.records.length.toLocaleString('ko-KR')}명` : `${groups.length.toLocaleString('ko-KR')}개 장학금 · ${scoped.length.toLocaleString('ko-KR')}명`}</span>}</div>{role === 'department' && ['overview', 'cases'].includes(page) && <button className={base.primary} disabled={!ready} onClick={() => setNewRecommendation(true)}><Glyph name="plus" size={17} />추천 등록</button>}</div>
             {!ready && !loadError ? <div className={base.loading} role="status">업무를 불러오는 중…</div> : <>
-            {page === 'overview' && !scholarship && <><div className={styles.boardToolbar}><div className={styles.boardFilters}>{([{ id: 'all', label: '전체 업무' }, { id: 'attention', label: '확인 필요' }, { id: 'approval', label: '결재 대기' }] as const).map(item => <button key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div><label className={styles.boardSearch}><Glyph name="search" size={17} /><input aria-label="장학금 검색" type="search" placeholder="장학금 검색" value={query} onChange={event => setQuery(event.target.value)} /></label></div><WorkflowBoard groups={visibleGroups} onOpen={setScholarshipId} /></>}
+            {page === 'overview' && !scholarship && <><div className={styles.boardToolbar}><div className={styles.boardFilters} role="group" aria-label="진행 상태">{PROGRESS_TABS.map(tab => <button key={tab.id} aria-pressed={progressTab === tab.id} onClick={() => setProgressTab(tab.id)}>{tab.label}<span>{visibleGroups.filter(group => group.progress === tab.id).length.toLocaleString('ko-KR')}</span></button>)}</div><div className={styles.boardTools}><ViewMenu views={viewsFor(role)} value={effectiveView} onChange={changeBoardView} /><label className={styles.boardSearch}><Glyph name="search" size={17} /><input aria-label="장학금 검색" type="search" placeholder="장학금 검색" value={query} onChange={event => setQuery(event.target.value)} /></label></div></div><WorkflowBoard groups={visibleGroups} progress={progressTab} view={effectiveView} onOpen={setScholarshipId} expandAll={Boolean(query.trim())} /></>}
             {(page === 'cases' || page === 'overview' && scholarship) && <StudentList key={scholarship?.id ?? 'all'} records={scholarship?.records ?? scoped} showScholarship={!scholarship} role={role} onOpen={showCase} />}
             {page === 'payments' && <section className={styles.casePanel}><div className={styles.sectionHeading}><h2>지급 인계 명세<span>{paymentCases.length}</span></h2></div>{paymentCases.slice(listOffset, listOffset + 100).map(record => <button key={record.id} className={styles.paymentRow} onClick={() => showCase(record.id)}><div><strong>{record.requestId ?? '요청번호 발급 전'}</strong><p>{record.id} · {record.studentAlias}</p><small>{record.fund}</small></div><div><span>모의 승인액</span><strong>{won(record.approvedAmount ?? 0)}</strong></div><div data-mismatch={record.approvedAmount !== record.paymentAmount}><span>지급 명세</span><strong>{won(record.paymentAmount)}</strong></div><div><span>{PAYMENT_METHOD_LABELS[record.paymentMethod]}</span><WorkflowStatus stage={record.stage} />{record.externalResult && <small data-result={record.externalResult.status}>결과: {record.externalResult.status === 'success' ? '성공' : record.externalResult.status === 'failed' ? '실패' : '보류'}</small>}</div><Glyph name="chevron" size={16} /></button>)}{!paymentCases.length && <div className={styles.empty}><Glyph name="shield" size={30} /><h3>승인된 지급 인계 건이 없어요</h3><p>담당자 검토와 결재를 거친 뒤 인계할 수 있어요.</p></div>}</section>}
             {page === 'history' && <section className={styles.casePanel}><div className={styles.sectionHeading}><h2>처리 이력</h2></div><div className={styles.historyList}>{historyEntries.slice(listOffset, listOffset + 100).map(entry => <button key={`${entry.caseId}-${entry.id}`} onClick={() => showCase(entry.caseId)}><span className={styles.historyDot} /><div><strong>{entry.label}<small>{entry.caseId} · {entry.student}</small></strong><p className={styles.historyReason}>{entry.reason}</p><span>{ROLES.find(item => item.id === entry.role)?.label}</span></div><time>{new Date(entry.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></button>)}</div></section>}

@@ -2,7 +2,7 @@
 
 ## 2026-11-08 가독성 개선·시그니처 보라색 유지
 
-Linear·Jira·Asana·Trello·monday.com·GitHub Projects와 Fluent/Windows·Drive·Carbon·Polaris·Salesforce·Notion의 공식 자료를 비교했다. [조사와 적용 기준](../reports/BUDDY%20가독성%20개선%20기준.md)에 근거와 제안을 구분했다. 로고·주요 버튼·선택 메뉴·진행 중 보드는 기존 `#603CFF`를 유지한다. 중립적인 표면과 진한 본문, 카드 테두리·얕은 그림자, 표 행 구분과 고정 머리글/학생 열로 계층을 정리했다. 상태 배지는 공통 `WorkflowStatus`에서 색·아이콘·이름을 함께 제공한다.
+Linear·Jira·Asana·Trello·monday.com·GitHub Projects와 Fluent/Windows·Drive·Carbon·Polaris·Salesforce·Notion의 공식 자료를 비교했다. [조사와 적용 기준](research/BUDDY%20가독성%20개선%20기준.md)에 근거와 제안을 구분했다. 로고·주요 버튼·선택 메뉴·진행 중 보드는 기존 `#603CFF`를 유지한다. 중립적인 표면과 진한 본문, 카드 테두리·얕은 그림자, 표 행 구분과 고정 머리글/학생 열로 계층을 정리했다. 상태 배지는 공통 `WorkflowStatus`에서 색·아이콘·이름을 함께 제공한다.
 
 장학금 안에서는 반복되는 장학금 열을 숨기고 전체 접수·검토에서는 표시한다. 업무 상세의 진행 단계·처리 안내·변경 이력, 문서의 분류 근거·검토 안내를 펼침으로 옮겼다. 누락 서류와 처리 차단 항목은 보존한다. 업무 화면의 장식 원형·유리 효과·반짝임은 제거했으며 화면 효과 설정은 버튼·메뉴 전환에 적용한다. 개발 표시 배지도 숨겼다.
 
