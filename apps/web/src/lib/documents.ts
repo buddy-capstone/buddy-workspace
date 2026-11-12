@@ -1,0 +1,103 @@
+/**
+ * Document records: originals are kept, a re-upload becomes a new version,
+ * and the latest version is flagged. Classification is local and rule-based.
+ */
+import type { RoleCode } from './core/types.ts';
+import { classifyDocument } from './scholarship/extract.ts';
+import type { DocType } from './scholarship/model.ts';
+
+export type DocKind = DocType | 'UNCLASSIFIED' | 'GENERAL';
+export const DOC_KIND_LABELS: Record<DocKind, string> = {
+  NOMINATION_LIST: '추천 명단', AWARD_CERTIFICATE: '수상 증빙', PAYMENT_REQUEST: '지급요청서', UNCLASSIFIED: '미분류', GENERAL: '일반 문서',
+};
+
+export interface DocRecord {
+  id: string;
+  name: string;
+  extension: string;
+  bytes: number;
+  /** Original file. Absent for seeded text documents, whose text is the original. */
+  blob: Blob | null;
+  text: string;
+  folderId: string | null;
+  workId: string | null;
+  caseId: string | null;
+  kind: DocKind;
+  classification: { confidence: number; reason: string };
+  version: number;
+  /** False once a newer version with the same name exists in the same place. */
+  isLatest: boolean;
+  sha256: string;
+  uploadedBy: RoleCode;
+  createdAt: string;
+  synthetic: boolean;
+}
+
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const ACCEPTED_EXTENSIONS = ['pdf', 'txt', 'csv', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'xlsx', 'hwp', 'hwpx'];
+const TEXT_EXTENSIONS = ['txt', 'csv'];
+
+export function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+export function formatBytes(value: number): string {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function validateFile(name: string, bytes: number): string | null {
+  if (!ACCEPTED_EXTENSIONS.includes(extensionOf(name))) return `지원하지 않는 형식이에요: ${name}`;
+  if (bytes === 0) return `빈 파일이에요: ${name}`;
+  if (bytes > MAX_FILE_BYTES) return `20 MB를 넘어요: ${name}`;
+  return null;
+}
+
+/** Next version number for a file name within one folder/case scope. */
+export function nextVersion(name: string, scope: { folderId: string | null; caseId: string | null }, documents: DocRecord[]): { version: number; previous: DocRecord[] } {
+  const previous = documents.filter(document => document.name === name && document.folderId === scope.folderId && document.caseId === scope.caseId);
+  return { version: previous.reduce((max, document) => Math.max(max, document.version), 0) + 1, previous };
+}
+
+export function classifyUpload(name: string, text: string, scholarship: boolean): { kind: DocKind; classification: { confidence: number; reason: string } } {
+  const result = classifyDocument(name, text);
+  if (result.type === 'UNCLASSIFIED' && !scholarship) return { kind: 'GENERAL', classification: { confidence: 1, reason: '일반 업무 문서' } };
+  return { kind: result.type, classification: { confidence: result.confidence, reason: result.reason } };
+}
+
+async function sha256(buffer: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Reads a browser File into a document record. Runs only in the browser. */
+export async function readUpload(file: File, target: { folderId: string | null; workId: string | null; caseId: string | null; scholarship: boolean }, role: RoleCode, documents: DocRecord[]): Promise<{ record: DocRecord; superseded: DocRecord[] }> {
+  const problem = validateFile(file.name, file.size);
+  if (problem) throw new Error(problem);
+  const buffer = await file.arrayBuffer();
+  const hash = await sha256(buffer);
+  const extension = extensionOf(file.name);
+  const text = TEXT_EXTENSIONS.includes(extension) ? new TextDecoder('utf-8').decode(buffer).slice(0, 20_000) : '';
+  const { version, previous } = nextVersion(file.name, target, documents);
+  if (previous.some(document => document.sha256 === hash)) throw new Error(`같은 내용의 파일이 이미 있어요: ${file.name}`);
+  const { kind, classification } = classifyUpload(file.name, text, target.scholarship);
+  const now = new Date().toISOString();
+  const record: DocRecord = {
+    id: `doc-${hash.slice(0, 12)}-${version}`, name: file.name, extension, bytes: file.size, blob: new Blob([buffer], { type: file.type }), text,
+    folderId: target.folderId, workId: target.workId, caseId: target.caseId, kind, classification, version, isLatest: true,
+    sha256: hash, uploadedBy: role, createdAt: now, synthetic: false,
+  };
+  return { record, superseded: previous.filter(document => document.isLatest).map(document => ({ ...document, isLatest: false })) };
+}
+
+export function downloadDocument(document: DocRecord) {
+  const blob = document.blob ?? new Blob([document.text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = window.document.createElement('a');
+  link.href = url;
+  link.download = document.name;
+  link.click();
+  URL.revokeObjectURL(url);
+}

@@ -1,100 +1,240 @@
 "use client";
 
-import { useState } from "react";
-import { Icon, type IconName } from "./workspace-icon";
-import { DocumentLibrary } from "./document-library";
-import { WorkProfilePreview } from "./work-profile-preview";
-import { ScholarshipExample } from "./scholarship-example";
-import { AssistantPanel } from "./assistant-panel";
-import { CalendarWorkspace, OrganizeWorkspace, WritingWorkspace } from "./workspace-tools";
-import { initialEvents, libraryFiles, libraryFolders, scenarios, type DemoEvent, type DemoPlan } from "@/lib/assistant-demo";
-import type { DemoFile } from "@/lib/demo-workspace";
+import { useState } from 'react';
+import { Alert, Button, Chip, Kbd, Spinner, Toast } from '@heroui/react';
+import { formatDay } from '@/lib/core/dates.ts';
+import type { ActionPlan } from '@/lib/core/planner.ts';
+import { HUMAN_ROLES, roleInfo, type ViewId } from '@/lib/core/roles.ts';
+import { WORK_KIND_LABELS, type RoleCode } from '@/lib/core/types.ts';
+import { ApprovalsView } from './approvals-view';
+import { AuditView } from './audit-view';
+import { CalendarView } from './calendar-view';
+import { CaseWorkbench } from './case-workbench';
+import { DocumentsView } from './documents-view';
+import { HomeView } from './home-view';
+import { ScholarshipView } from './scholarship-view';
+import { SettingsView } from './settings-view';
+import { TasksView } from './tasks-view';
+import { Dialog, Icon, inputClass, type IconName } from './ui';
+import { useWorkspace, WorkspaceProvider } from './workspace-context';
 
-const pages = {
-  home: { label: "홈", icon: "home", title: "나의 업무 공간", description: "문서와 요청에서 시작해, 다음에 할 일까지 함께 정리하세요." },
-  projects: { label: "업무 모음", icon: "grid", title: "업무 모음", description: "회의부터 행사, 장학까지. 업무마다 필요한 문서와 일정을 연결합니다." },
-  documents: { label: "내 문서함", icon: "folder", title: "내 문서함", description: "원본과 작성한 초안을 함께 모으고, 필요한 문서를 다음 업무에 연결하세요." },
-  schedule: { label: "캘린더와 조율", icon: "calendar", title: "캘린더와 일정 조율", description: "문서에서 찾은 날짜를 검토하고, 함께 가능한 시간을 비교하세요." },
-  writing: { label: "문서 작성", icon: "file", title: "문서 작성", description: "요약, 안내문, 보고서. 업무에 맞는 구조에서 시작하고 직접 다듬으세요." },
-  organize: { label: "정리 제안", icon: "list", title: "문서와 폴더 정리", description: "업무를 이어가기 좋은 문서 구조와 찾기 쉬운 폴더 이름을 준비합니다." },
-  examples: { label: "장학 업무 예시", icon: "book", title: "장학 업무 예시", description: "장학금은 BUDDY에서 다룰 수 있는 업무의 한 예시입니다. 기존 합성 신청 검토 흐름을 살펴보세요." },
-  settings: { label: "업무 설정", icon: "settings", title: "업무 설정 미리보기", description: "기존 장학 예시의 API 연결과 업무 설정 초안을 확인하는 공간입니다." },
-} satisfies Record<string, { label: string; icon: IconName; title: string; description: string }>;
-type Page = keyof typeof pages;
+const NAV: { id: ViewId; label: string; icon: IconName }[] = [
+  { id: 'home', label: '홈', icon: 'home' },
+  { id: 'tasks', label: '업무함', icon: 'tasks' },
+  { id: 'calendar', label: '캘린더', icon: 'calendar' },
+  { id: 'documents', label: '문서', icon: 'folder' },
+  { id: 'scholarship', label: '장학', icon: 'award' },
+  { id: 'approvals', label: '승인함', icon: 'inbox' },
+  { id: 'audit', label: '이력', icon: 'history' },
+  { id: 'settings', label: '설정', icon: 'settings' },
+];
+
+const EXAMPLES = [
+  '공모전 입상 학과추천 장학금 접수 시작, 11월 28일 마감, 대상 10명',
+  '다음 주 금요일 오후 2시 장학위원회 회의 준비',
+  '12월 5일까지 2학기 장학 집행 현황 보고서 제출',
+];
 
 export function Workspace() {
-  const [page, setPage] = useState<Page>("documents");
+  return (
+    <WorkspaceProvider fallback={({ error }) => (
+      <div className="grid min-h-dvh place-items-center p-6">
+        {error
+          ? <Alert status="danger" className="max-w-md"><Alert.Indicator /><Alert.Content><Alert.Title>불러오지 못했어요</Alert.Title><Alert.Description>{error}</Alert.Description></Alert.Content></Alert>
+          : <div className="flex items-center gap-3 text-sm text-muted"><Spinner size="sm" />업무 공간을 불러오는 중</div>}
+        {/* Server-rendered text for the connected smoke test. */}
+        <span className="sr-only">BUDDY 문서·업무 워크스페이스</span>
+      </div>
+    )}>
+      <Shell />
+      <Toast.Provider placement="bottom end" />
+    </WorkspaceProvider>
+  );
+}
+
+function Shell() {
+  const { view, setView, role, data, setCommandOpen, openCaseId, openCase } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<DemoFile | null>(null);
-  const [favorite, setFavorite] = useState(false);
-  const [files, setFiles] = useState<DemoFile[]>(libraryFiles);
-  const [folders, setFolders] = useState<string[]>(libraryFolders);
-  const [events, setEvents] = useState<DemoEvent[]>(initialEvents);
-  const [plan, setPlan] = useState<DemoPlan | null>(null);
-  const [launch, setLaunch] = useState<{ prompt: string; file: string }>();
-  const [launchVersion, setLaunchVersion] = useState(0);
-  const current = pages[page];
+  const info = roleInfo(role);
+  const items = NAV.filter(item => info.views.includes(item.id));
+  const pendingPlans = data.plans.filter(plan => plan.status === 'draft').length;
+  const pendingApprovals = role === 'FINAL_APPROVER' ? data.cases.filter(record => record.state === 'APPROVAL_PENDING').length : 0;
+  const badge = (id: ViewId) => (id === 'approvals' ? pendingPlans + pendingApprovals : 0);
 
-  function navigate(next: Page) { setPage(next); setMenuOpen(false); }
-  function openDocumentSearch() {
-    navigate("documents");
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".library-search input")?.focus());
-  }
-  function openRequest(file: string, prompt: string) {
-    setLaunch({ file, prompt }); setLaunchVersion(value => value + 1); setPlan(null); setAiOpen(true);
-  }
-  function addEvents(candidates: DemoEvent[]) {
-    setEvents(current => candidates.reduce((result, candidate) => {
-      if (result.some(event => event.id === candidate.id)) return result.map(event => event.id === candidate.id ? candidate : event);
-      return result.some(event => event.date === candidate.date && event.time === candidate.time && event.title === candidate.title) ? result : [...result, candidate];
-    }, current));
-  }
-  function saveDraft(name: string, content: string) {
-    setFiles(current => [...current, { id: `draft-${crypto.randomUUID()}`, name, extension: "txt", folder: "작성한 문서", size: `${new Blob([content]).size} B`, modified: "2026.10.06", description: "이 화면에서 작성한 합성 초안의 사본입니다. 새로고침하면 초기화됩니다.", content }]);
-  }
-  function applyFolders(root: string, names: string[], sourceIds: string[]) {
-    const paths = names.map(name => `${root} / ${name}`);
-    setFolders(current => [...new Set([...current, ...paths])]);
-    setFiles(current => current.map(file => sourceIds.includes(file.id) ? { ...file, folder: paths[0] } : file));
-  }
+  return (
+    <div className="min-h-dvh md:pl-60">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">본문으로 이동</a>
 
-  return <div className="workspace general-workspace drive-workspace">
-    <a className="skip-link" href="#workspace-content">본문으로 이동</a>
-    <aside className={`sidebar ${menuOpen ? "is-open" : ""}`} aria-label="업무 공간 메뉴">
-      <div className="brand"><span className="brand-mark">b.</span><strong>BUDDY<span>문서 · 일정 · 업무</span></strong><button className="icon-button mobile-only" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)}><Icon name="close" /></button></div>
-      <div className="workspace-identity"><span className="institution-icon"><Icon name="folder" size={20} /></span><div><strong>나의 워크스페이스</strong><span>합성자료 · 개인 업무 공간</span></div><span className="demo-dot" /></div>
-      <button className="sidebar-search" onClick={openDocumentSearch}><Icon name="search" />문서 찾기<span>검색</span></button>
-      <nav><p className="nav-label">워크스페이스</p>{(["home", "projects", "documents", "schedule", "writing", "organize"] as Page[]).map(key => <button key={key} className={`nav-item ${page === key ? "active" : ""}`} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon name={pages[key].icon} />{pages[key].label}{key === "documents" && <span className="nav-count">{files.length}</span>}</button>)}<p className="nav-label second">예시와 설정</p>{(["examples", "settings"] as Page[]).map(key => <button key={key} className={`nav-item ${page === key ? "active" : ""}`} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon name={pages[key].icon} />{pages[key].label}</button>)}{favorite && <><p className="nav-label second">즐겨찾기</p><button className="nav-item" onClick={() => navigate("home")}><Icon name="home" />나의 업무 공간</button></>}</nav>
-      <div className="sidebar-bottom"><div className="demo-note"><div><strong>합성자료 환경</strong><p>문서 → 업무 정리 → 일정과 초안<br />새로고침하면 변경이 초기화됩니다.</p></div></div><div className="user-row"><span className="avatar">D</span><div><strong>데모 사용자</strong><span>로그인 없는 미리보기</span></div></div></div>
-    </aside>
-    {menuOpen && <button className="sidebar-backdrop" aria-label="메뉴 닫기" onClick={() => setMenuOpen(false)} />}
-    <div className="workspace-main"><header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-only" aria-label="메뉴 열기" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button><Icon name="folder" size={15} /><span>나의 워크스페이스</span><Icon name="chevron" size={12} /><strong>{current.label}</strong></div><div className="topbar-actions"><span className="demo-label"><span />합성자료 미리보기</span><button className="button ai-mobile-toggle" aria-expanded={aiOpen} aria-controls="buddy-ai-panel" onClick={() => setAiOpen(!aiOpen)}>AI 열기</button></div></header>
-      <div className="drive-body">
-      <main id="workspace-content" className="page-content">
-        <div className="page-heading"><div className="heading-kicker">{page === "home" ? "WORKSPACE" : "BUDDY WORKSPACE"}</div><div className="title-row"><h1>{current.title}</h1>{page === "home" && <button className={`icon-button favorite ${favorite ? "is-favorite" : ""}`} aria-label={favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"} aria-pressed={favorite} onClick={() => setFavorite(!favorite)}>☆</button>}</div><p>{current.description}</p></div>
-        <div hidden={page !== "home"}>
-          <div className="callout"><div><strong>문서 작업</strong><p>왼쪽에서 문서를 고르고 오른쪽 AI에 요청하세요. 문서함, 일정, 작성 공간을 이동해도 요청은 유지됩니다.</p></div></div>
-          <div className="home-overview"><section><div className="section-heading"><h2><Icon name="folder" />최근 문서</h2><button className="text-button" onClick={() => navigate("documents")}>문서함 열기<Icon name="arrow" size={14} /></button></div>{files.slice(-3).reverse().map(file => <button className="recent-document" key={file.id} onClick={() => openRequest(file.id, "이 문서의 핵심 내용과 후속 업무를 정리해줘.")}><span className="quick-icon neutral"><Icon name="file" size={18} /></span><div><strong>{file.name}</strong><small>{file.folder}</small></div><Icon name="arrow" size={15} /></button>)}</section><section><div className="section-heading"><h2><Icon name="calendar" />다가오는 예시 일정</h2><button className="text-button" onClick={() => navigate("schedule")}>캘린더 열기<Icon name="arrow" size={14} /></button></div>{[...events].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 3).map(event => <button className="schedule-row" key={event.id} onClick={() => navigate("schedule")}><span className="date-tile"><small>{Number(event.date.slice(5, 7))}월</small>{event.date.slice(-2)}</span><div><strong>{event.title}</strong><span>{event.time} · 화면 내 일정</span></div><Icon name="chevron" size={15} /></button>)}</section></div>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface md:flex">
+        <div className="flex h-16 items-center gap-2.5 px-5">
+          <span className="grid size-8 place-items-center rounded-lg bg-accent text-base font-bold text-accent-foreground">b.</span>
+          <strong className="text-lg tracking-tight">BUDDY</strong>
+          <Chip size="sm" variant="soft" className="ml-auto">합성 데모</Chip>
         </div>
-        {page === "projects" && <><div className="project-grid">{scenarios.map(scenario => <article key={scenario.id} className="panel project-card"><span className="quick-icon blue"><Icon name={scenario.icon} size={24} /></span><span className="badge neutral">합성 업무 예시</span><h2>{scenario.title}</h2><p>{scenario.description}</p><div className="project-capabilities"><span>문서</span><span>일정</span><span>초안</span></div><button className="button" onClick={() => openRequest(scenario.file, scenario.prompt)}>업무 흐름 열기<Icon name="arrow" size={16} /></button></article>)}</div><div className="starting-note"><div><strong>새 업무 요청</strong><p>오른쪽 AI에 합성 요청을 입력하면 공통 템플릿으로 정리할 수 있습니다.</p><button className="text-button" onClick={() => { setLaunch(undefined); setLaunchVersion(version => version + 1); setPlan(null); setAiOpen(true); }}>새 요청 시작<Icon name="arrow" size={14} /></button></div></div></>}
-        {page === "documents" && <DocumentLibrary library={files} folderNames={folders} onSelect={setSelectedFile} onAttach={file => openRequest(file.id, "첨부 문서를 요약하고 필요한 업무와 일정을 정리해줘.")} onWrite={() => navigate("writing")} />}
-        <div hidden={page !== "schedule"}><CalendarWorkspace events={events} plan={plan} onAdd={addEvents} /></div>
-        <div hidden={page !== "writing"}><WritingWorkspace plan={plan} onSave={saveDraft} /></div>
-        <div hidden={page !== "organize"}><OrganizeWorkspace plan={plan} files={files} onApply={applyFolders} /></div>
-        {page === "examples" && <ScholarshipExample />}
-        {page === "settings" && <><div className="callout"><Icon name="settings" /><div><strong>장학 업무 예시의 기존 API 미리보기</strong><p>범용 업무 홈의 정리 제안은 화면 내 템플릿입니다. 아래 연결 검사는 기존 합성 API를 사용합니다.</p></div></div><WorkProfilePreview /></>}
-        <footer className="page-footnote"><span className="footer-brand">BUDDY</span>합성자료 데모 · 문서·폴더·일정 변경은 현재 화면에서만 유지되며 새로고침하면 초기화됩니다.</footer>
-      </main>
-      {aiOpen && <button className="ai-backdrop" aria-label="AI 패널 닫기" onClick={() => setAiOpen(false)} />}
-      <aside id="buddy-ai-panel" className={`ai-sidebar ${aiOpen ? "is-open" : ""}`} aria-label="BUDDY AI 업무 도우미">
-        <header className="ai-panel-header"><span className="ai-mark"></span><div><h2>BUDDY AI</h2><span>문서 기반 업무 요청</span></div><button className="icon-button ai-mobile-toggle" aria-label="AI 패널 닫기" onClick={() => setAiOpen(false)}><Icon name="close" /></button></header>
-        <div className="ai-connection-status"><span className="badge neutral">템플릿 미리보기</span><small>API 미연결 · 현재 과금 없음</small></div>
-        {selectedFile && <div className="ai-selected-document"><div><Icon name="file" size={16} /><span><small>선택한 문서</small><strong>{selectedFile.name}</strong></span></div><button className="text-button" onClick={() => openRequest(selectedFile.id, "이 문서를 정리하고 다음 업무를 제안해줘.")}>요청에 첨부<Icon name="arrow" size={14} /></button></div>}
-        <div className="ai-panel-content"><AssistantPanel requestVersion={launchVersion} initial={launch} files={files} plan={plan} onPlan={setPlan} onOpen={next => { navigate(next); setAiOpen(false); }} /></div>
-        <footer className="ai-panel-footer">API 연결 후 요청별 이용 요금 표시 예정</footer>
+        {info.canUseAssistant && (
+          <div className="px-3 pb-3">
+            <Button fullWidth variant="primary" onPress={() => setCommandOpen(true)}><Icon name="spark" size={16} />업무 등록<Kbd className="ml-auto opacity-80">Ctrl K</Kbd></Button>
+          </div>
+        )}
+        <nav aria-label="주 메뉴" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
+          {items.map(item => (
+            <button key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => setView(item.id)}
+              className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-accent ${view === item.id ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'text-foreground/80 hover:bg-default'}`}>
+              <Icon name={item.icon} />{item.label}
+              {badge(item.id) > 0 && <span className="tabular ml-auto rounded-full bg-accent px-1.5 text-xs font-semibold leading-5 text-accent-foreground">{badge(item.id)}</span>}
+            </button>
+          ))}
+        </nav>
+        <RoleSwitch />
       </aside>
+
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-surface/90 px-4 backdrop-blur md:hidden">
+        <span className="grid size-7 place-items-center rounded-md bg-accent text-sm font-bold text-accent-foreground">b.</span>
+        <strong className="tracking-tight">BUDDY</strong>
+        <span className="ml-1 truncate text-xs text-muted">{info.label}</span>
+        <Button isIconOnly variant="ghost" size="sm" className="ml-auto" aria-label="메뉴" onPress={() => setMenuOpen(true)}><Icon name="more" /></Button>
+      </header>
+
+      <main id="main" className="mx-auto w-full max-w-[1200px] px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+        {view === 'home' && <HomeView examples={EXAMPLES} />}
+        {view === 'tasks' && <TasksView />}
+        {view === 'calendar' && <CalendarView />}
+        {view === 'documents' && <DocumentsView />}
+        {view === 'scholarship' && <ScholarshipView />}
+        {view === 'approvals' && <ApprovalsView />}
+        {view === 'audit' && <AuditView />}
+        {view === 'settings' && <SettingsView />}
+      </main>
+
+      {info.canUseAssistant && (
+        <Button isIconOnly variant="primary" aria-label="업무 등록" onPress={() => setCommandOpen(true)} className="fixed bottom-20 right-4 z-30 size-13 rounded-full shadow-lg md:hidden"><Icon name="spark" size={22} /></Button>
+      )}
+      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-surface/95 backdrop-blur md:hidden">
+        {items.slice(0, 5).map(item => (
+          <button key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => setView(item.id)}
+            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] outline-none ${view === item.id ? 'font-semibold text-accent' : 'text-muted'}`}>
+            <Icon name={item.icon} size={22} />{item.label}
+            {badge(item.id) > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 size-2 rounded-full bg-accent" />}
+          </button>
+        ))}
+      </nav>
+
+      <Dialog title="메뉴" open={menuOpen} onClose={() => setMenuOpen(false)} size="sm">
+        <div className="flex flex-col gap-1">
+          {items.map(item => (
+            <button key={item.id} type="button" onClick={() => { setView(item.id); setMenuOpen(false); }} className={`flex h-11 items-center gap-3 rounded-lg px-3 text-left ${view === item.id ? 'bg-accent-soft font-semibold text-accent-soft-foreground' : 'hover:bg-default'}`}>
+              <Icon name={item.icon} />{item.label}
+            </button>
+          ))}
+          <div className="mt-2 border-t border-border pt-3"><RoleSwitch compact /></div>
+        </div>
+      </Dialog>
+
+      <CommandPalette />
+      <PlanDialog />
+      <CaseWorkbench caseId={openCaseId} onClose={() => openCase(null)} />
+    </div>
+  );
+}
+
+function RoleSwitch({ compact = false }: { compact?: boolean }) {
+  const { role, setRole } = useWorkspace();
+  return (
+    <label className={compact ? 'block' : 'block border-t border-border p-3'}>
+      <span className="mb-1 flex items-center gap-1.5 px-1 text-xs text-muted"><Icon name="user" size={13} />역할 미리보기</span>
+      <select aria-label="역할 미리보기" value={role} onChange={event => setRole(event.target.value as RoleCode)} className={`${inputClass} cursor-pointer font-medium`}>
+        {HUMAN_ROLES.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function CommandPalette() {
+  const { commandOpen, setCommandOpen, proposePlan } = useWorkspace();
+  const [text, setText] = useState('');
+  const submit = () => { if (text.trim()) { proposePlan(text); setText(''); } };
+  return (
+    <Dialog title="업무 등록" open={commandOpen} onClose={() => setCommandOpen(false)} size="md"
+      footer={<><Button variant="tertiary" onPress={() => setCommandOpen(false)}>닫기</Button><Button variant="primary" isDisabled={!text.trim()} onPress={submit}>계획 만들기</Button></>}>
+      <Composer value={text} onChange={setText} onSubmit={submit} examples={EXAMPLES} autoFocus />
+    </Dialog>
+  );
+}
+
+export function Composer({ value, onChange, onSubmit, examples, autoFocus = false }: { value: string; onChange: (value: string) => void; onSubmit: () => void; examples: string[]; autoFocus?: boolean }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <textarea aria-label="업무 설명" autoFocus={autoFocus} rows={3} maxLength={500} value={value} placeholder="어떤 업무가 들어왔나요? 기한과 함께 적어 주세요."
+        onChange={event => onChange(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onSubmit(); } }}
+        className="w-full resize-none rounded-xl border border-border bg-surface p-3.5 text-[15px] outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
+      <div className="flex flex-wrap gap-1.5">
+        {examples.map(example => (
+          <button key={example} type="button" onClick={() => onChange(example)} className="max-w-full truncate rounded-full border border-border bg-surface px-3 py-1 text-[13px] text-muted hover:border-accent/40 hover:text-foreground">{example}</button>
+        ))}
       </div>
     </div>
-  </div>;
+  );
+}
+
+function PlanDialog() {
+  const { planDraft, setPlanDraft, approvePlan, discardPlan } = useWorkspace();
+  return (
+    <Dialog title="실행 계획" open={planDraft !== null} onClose={() => setPlanDraft(null)} size="lg"
+      footer={planDraft && <>
+        <Button variant="tertiary" onPress={() => void discardPlan(planDraft)}>버리기</Button>
+        <Button variant="primary" onPress={() => void approvePlan(planDraft)}><Icon name="check" size={16} />승인하고 만들기</Button>
+      </>}>
+      {planDraft && <PlanPreview plan={planDraft} onChange={setPlanDraft} />}
+    </Dialog>
+  );
+}
+
+export function PlanPreview({ plan, onChange }: { plan: ActionPlan; onChange?: (plan: ActionPlan) => void }) {
+  const editable = Boolean(onChange) && plan.status === 'draft';
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip size="sm" variant="soft" color="accent">{WORK_KIND_LABELS[plan.kind]}</Chip>
+        {plan.dueDate && <Chip size="sm" variant="soft">{formatDay(plan.dueDate)}{plan.time ? ` ${plan.time}` : ''}</Chip>}
+        {plan.headcount != null && <Chip size="sm" variant="soft">{plan.headcount}명</Chip>}
+      </div>
+      {editable
+        ? <input aria-label="업무 이름" value={plan.title} maxLength={60} onChange={event => onChange?.({ ...plan, title: event.target.value })} className={`${inputClass} text-base font-semibold`} />
+        : <p className="text-base font-semibold">{plan.title}</p>}
+
+      {plan.blocked.map(message => (
+        <Alert key={message} status="danger"><Alert.Indicator /><Alert.Content><Alert.Description>{message}</Alert.Description></Alert.Content></Alert>
+      ))}
+      {plan.unresolved.map(message => (
+        <Alert key={message} status="warning"><Alert.Indicator /><Alert.Content><Alert.Description>{message}</Alert.Description></Alert.Content></Alert>
+      ))}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <PlanList icon="folder" title="폴더" items={plan.folders.map(folder => ({ key: folder.key, title: folder.name }))} />
+        <PlanList icon="tasks" title="카드" items={plan.tasks.map(task => ({ key: task.key, title: task.title, meta: task.dueDate ? formatDay(task.dueDate) : '기한 없음' }))}
+          onRemove={editable ? key => onChange?.({ ...plan, tasks: plan.tasks.filter(task => task.key !== key) }) : undefined} />
+        <PlanList icon="calendar" title="일정" items={plan.events.map(event => ({ key: event.key, title: event.title.split(' · ').pop() || event.title, meta: `${formatDay(event.date)}${event.time ? ` ${event.time}` : ''}` }))}
+          onRemove={editable ? key => onChange?.({ ...plan, events: plan.events.filter(event => event.key !== key) }) : undefined} />
+      </div>
+      {plan.checklist.length > 0 && <p className="text-sm text-muted">필수 서류 · {plan.checklist.join(' · ')}</p>}
+    </div>
+  );
+}
+
+function PlanList({ icon, title, items, onRemove }: { icon: IconName; title: string; items: { key: string; title: string; meta?: string }[]; onRemove?: (key: string) => void }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-sm font-semibold"><Icon name={icon} size={15} />{title}<span className="tabular ml-auto text-muted">{items.length}</span></div>
+      <ul className="flex flex-col">
+        {items.map(item => (
+          <li key={item.key} className="flex items-center gap-2 border-b border-border/60 px-3 py-2 last:border-0">
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm">{item.title}</span>{item.meta && <span className="tabular block text-xs text-muted">{item.meta}</span>}</span>
+            {onRemove && <button type="button" aria-label={`${item.title} 빼기`} onClick={() => onRemove(item.key)} className="rounded p-1 text-muted hover:bg-default hover:text-foreground"><Icon name="close" size={14} /></button>}
+          </li>
+        ))}
+        {!items.length && <li className="px-3 py-3 text-sm text-muted">없음</li>}
+      </ul>
+    </div>
+  );
 }
