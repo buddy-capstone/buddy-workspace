@@ -152,5 +152,5 @@ HeroUI 3.2.7(React Aria + Tailwind 4) 컴포넌트를 쓴다. 한 화면에 시�
 
 ## 관련 문서
 
-- 기획 기준: `docs/planning/` (현재 Git 미추적)
+- 기획 기준: `docs/planning/` (00~07, 원본 PDF는 `originals/`)
 - 명세 이전의 업무 가설 기록: [interview-workflow-hypotheses.md](interview-workflow-hypotheses.md)
