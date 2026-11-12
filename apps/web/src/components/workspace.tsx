@@ -6,6 +6,7 @@ import { formatDay } from '@/lib/core/dates.ts';
 import type { ActionPlan } from '@/lib/core/planner.ts';
 import { HUMAN_ROLES, roleInfo, type ViewId } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type RoleCode } from '@/lib/core/types.ts';
+import { visibleCases } from '@/lib/scholarship/model.ts';
 import { ApprovalsView } from './approvals-view';
 import { AuditView } from './audit-view';
 import { CalendarView } from './calendar-view';
@@ -150,13 +151,32 @@ function RoleSwitch({ compact = false }: { compact?: boolean }) {
 }
 
 function CommandPalette() {
-  const { commandOpen, setCommandOpen, proposePlan } = useWorkspace();
+  const { commandOpen, setCommandOpen, proposePlan, data, role, setView, openWork, openCase } = useWorkspace();
   const [text, setText] = useState('');
+  const query = text.trim().toLowerCase();
+  const allowed = roleInfo(role).views;
+  // Search only what this role's screens already show.
+  const hits = query.length < 2 ? [] : [
+    ...(allowed.includes('tasks') ? data.works.filter(work => work.title.toLowerCase().includes(query)).map(work => ({ key: work.id, icon: 'tasks' as IconName, label: work.title, meta: '업무', go: () => { setView('tasks'); openWork(work.id); } })) : []),
+    ...(allowed.includes('scholarship') ? visibleCases(data.cases, role).filter(record => `${record.id} ${record.studentAlias}`.toLowerCase().includes(query)).map(record => ({ key: record.id, icon: 'award' as IconName, label: `${record.id} · ${record.studentAlias}`, meta: '신청 건', go: () => openCase(record.id) })) : []),
+    ...(allowed.includes('documents') ? data.documents.filter(document => document.isLatest && document.name.toLowerCase().includes(query)).map(document => ({ key: document.id, icon: 'file' as IconName, label: document.name, meta: '문서', go: () => setView('documents') })) : []),
+  ].slice(0, 6);
   const submit = () => { if (text.trim()) { proposePlan(text); setText(''); } };
   return (
-    <Dialog title="업무 등록" open={commandOpen} onClose={() => setCommandOpen(false)} size="md"
+    <Dialog title="업무 등록 · 검색" open={commandOpen} onClose={() => setCommandOpen(false)} size="md"
       footer={<><Button variant="tertiary" onPress={() => setCommandOpen(false)}>닫기</Button><Button variant="primary" isDisabled={!text.trim()} onPress={submit}>계획 만들기</Button></>}>
       <Composer value={text} onChange={setText} onSubmit={submit} examples={EXAMPLES} autoFocus />
+      {hits.length > 0 && (
+        <ul className="mt-3 overflow-hidden rounded-xl border border-border">
+          {hits.map(hit => (
+            <li key={hit.key} className="border-b border-border/60 last:border-0">
+              <button type="button" onClick={() => { setCommandOpen(false); setText(''); hit.go(); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-default/60">
+                <Icon name={hit.icon} size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate">{hit.label}</span><span className="shrink-0 text-xs text-muted">{hit.meta}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Dialog>
   );
 }

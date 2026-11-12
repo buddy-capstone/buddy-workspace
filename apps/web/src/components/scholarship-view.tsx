@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { Button, Chip } from '@heroui/react';
 import type { RoleCode } from '@/lib/core/types.ts';
-import { missingDocs, needsAttention, nextStepLabel, PAYOUT_LABELS, PHASES, phaseOf, STATE_LABELS, visibleCases, type PayoutChannel, type Phase, type Program, type ScholarshipCase } from '@/lib/scholarship/model.ts';
+import { IMPORT_TEMPLATE, previewNominations } from '@/lib/scholarship/import.ts';
+import { RULE_SET } from '@/lib/scholarship/rules.ts';
+import { DOC_TYPE_LABELS, missingDocs, needsAttention, nextStepLabel, PAYOUT_LABELS, PHASES, phaseOf, STATE_LABELS, visibleCases, type PayoutChannel, type Phase, type Program, type ScholarshipCase } from '@/lib/scholarship/model.ts';
 import { Dialog, Empty, Icon, inputClass, PageHeader, Segmented, StateChip, won } from './ui';
 import { useWorkspace } from './workspace-context';
 
@@ -31,6 +33,8 @@ export function ScholarshipView() {
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [rules, setRules] = useState(false);
   const program = data.programs[0];
   const cases = visibleCases(data.cases.filter(record => record.programId === program.id), role);
   const approved = data.cases.filter(record => record.programId === program.id && record.award).reduce((sum, record) => sum + (record.award?.decidedAmount ?? 0), 0);
@@ -46,6 +50,8 @@ export function ScholarshipView() {
       <PageHeader title={role === 'STUDENT' ? '내 장학 신청' : program.name}
         meta={<span className="flex flex-wrap items-center gap-2"><span>{program.round}</span><Chip size="sm" variant="soft">규칙 {program.ruleVersion}</Chip><Chip size="sm" variant="soft">모의 결재·지급</Chip></span>}
         actions={<>
+          {['SCHOLARSHIP_OFFICER', 'SCHOLARSHIP_MANAGER', 'FINAL_APPROVER', 'COMMITTEE_MEMBER'].includes(role) && <Button variant="outline" onPress={() => setRules(true)}>규정</Button>}
+          {['SCHOLARSHIP_OFFICER', 'DEPT_NOMINATOR'].includes(role) && <Button variant="outline" onPress={() => setImporting(true)}><Icon name="upload" size={16} />명단 반입</Button>}
           {role === 'DEPT_NOMINATOR' && <Button variant="primary" onPress={() => setAdding(true)}><Icon name="plus" size={16} />추천 등록</Button>}
           {role === 'FINANCE_OFFICER' && <Button variant="outline" isDisabled={!payable.length} onPress={() => { exportMockStatement(program, payable, today); void logExport(program.id, payable.length); }}><Icon name="download" size={16} />모의 지급명세</Button>}
         </>} />
@@ -110,6 +116,30 @@ export function ScholarshipView() {
       )}
 
       <NominationDialog open={adding} onClose={() => setAdding(false)} />
+      <ImportDialog open={importing} onClose={() => setImporting(false)} />
+      <Dialog title="규정 · 서류 요건" open={rules} onClose={() => setRules(false)} size="md">
+        <div className="flex flex-col gap-4 text-sm">
+          <div className="flex flex-wrap items-center gap-2"><Chip size="sm" variant="soft" color="accent">{RULE_SET.rule_version}</Chip><Chip size="sm" variant="soft">승인된 규칙</Chip><Chip size="sm" variant="soft">가상 예시 · 실제 규정 아님</Chip></div>
+          <div>
+            <h3 className="mb-1.5 font-semibold">자격 조건</h3>
+            <ul className="rounded-lg border border-border">
+              <li className="border-b border-border/60 px-3 py-2">재학 상태 = 재학</li>
+              <li className="border-b border-border/60 px-3 py-2">수상 증빙 = 담당자 확인</li>
+              <li className="border-b border-border/60 px-3 py-2">학과 추천 = 승인</li>
+              <li className="border-b border-border/60 px-3 py-2">등록금성 지급: 기수혜 + 신규 ≤ 등록금</li>
+              <li className="px-3 py-2">자료가 없으면 확인 필요 (자동 탈락 없음)</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-1.5 font-semibold">필수 서류</h3>
+            <p>{program.requiredDocs.map(type => DOC_TYPE_LABELS[type]).join(' · ')}</p>
+          </div>
+          <div>
+            <h3 className="mb-1.5 font-semibold">결재</h3>
+            <p>모의 결재선 · 최종 승인은 사람이 직접 · 예산 {won(program.budget)}</p>
+          </div>
+        </div>
+      </Dialog>
     </>
   );
 }
@@ -131,6 +161,59 @@ function NominationDialog({ open, onClose }: { open: boolean; onClose: () => voi
         <label className="text-sm">가상 학번<input value={form.studentNo} maxLength={20} onChange={event => setForm({ ...form, studentNo: event.target.value.toUpperCase() })} className={`${inputClass} tabular mt-1`} /></label>
         <label className="text-sm">추천 금액 (원)<input type="number" min={1} step={1} value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} className={`${inputClass} tabular mt-1`} /></label>
         <label className="text-sm">지급 경로<select value={form.channel} onChange={event => setForm({ ...form, channel: event.target.value as PayoutChannel })} className={`${inputClass} mt-1`}>{Object.entries(PAYOUT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      </div>
+    </Dialog>
+  );
+}
+
+const IMPORT_STATUS = { new: '신규', duplicate: '중복', error: '오류' } as const;
+
+function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data, role, importNominations } = useWorkspace();
+  const [csv, setCsv] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [error, setError] = useState('');
+  const program = data.programs[0];
+  const preview = csv.trim() ? previewNominations(csv, data.cases, program, role === 'DEPT_NOMINATOR' ? '컴퓨터공학과' : null) : null;
+  const close = () => { setCsv(''); setFileName(''); setError(''); onClose(); };
+  const commit = async () => {
+    const result = await importNominations(csv, fileName);
+    if (result.ok) close(); else setError(result.error);
+  };
+  return (
+    <Dialog title="명단 반입" open={open} onClose={close} size="lg"
+      footer={<><Button variant="tertiary" onPress={close}>취소</Button><Button variant="primary" isDisabled={!preview?.counts.new} onPress={() => void commit()}>{preview?.counts.new ?? 0}건 반입</Button></>}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-default">
+            <Icon name="upload" size={15} />CSV 선택
+            <input type="file" accept=".csv,.txt" hidden onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) { const text = await file.text(); setFileName(file.name); setCsv(text.slice(0, 200_000)); setError(''); } }} />
+          </label>
+          <button type="button" onClick={() => { setCsv(IMPORT_TEMPLATE); setFileName('추천 명단 예시.csv'); setError(''); }} className="text-sm font-medium text-accent hover:underline">예시 넣기</button>
+          {fileName && <span className="truncate text-sm text-muted">{fileName}</span>}
+        </div>
+        <textarea aria-label="CSV 내용" rows={4} value={csv} placeholder="학번,이름,학과,금액" onChange={event => { setCsv(event.target.value); setError(''); }} className="tabular w-full resize-y rounded-lg border border-border bg-surface p-3 font-mono text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20" />
+        {preview?.error && <p role="alert" className="text-sm text-danger">{preview.error}</p>}
+        {preview && !preview.error && (
+          <>
+            <p className="tabular text-sm">신규 <strong className="text-accent">{preview.counts.new}</strong> · 중복 {preview.counts.duplicate} · 오류 <span className={preview.counts.error ? 'font-semibold text-danger' : ''}>{preview.counts.error}</span></p>
+            <div className="max-h-64 overflow-auto rounded-lg border border-border">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="px-3 py-2 font-medium">행</th><th className="px-2 py-2 font-medium">학번</th><th className="px-2 py-2 font-medium">이름</th><th className="px-2 py-2 font-medium">학과</th><th className="px-2 py-2 text-right font-medium">금액</th><th className="px-3 py-2 font-medium">결과</th></tr></thead>
+                <tbody>
+                  {preview.rows.map(row => (
+                    <tr key={row.line} className="border-b border-border/60 last:border-0">
+                      <td className="tabular px-3 py-2 text-muted">{row.line}</td><td className="tabular px-2 py-2">{row.studentNo}</td><td className="px-2 py-2">{row.alias}</td><td className="px-2 py-2 text-muted">{row.department}</td>
+                      <td className="tabular px-2 py-2 text-right">{row.amount != null ? won(row.amount) : '-'}</td>
+                      <td className={`px-3 py-2 text-xs font-semibold ${row.status === 'error' ? 'text-danger' : row.status === 'new' ? 'text-accent' : 'text-muted'}`}>{IMPORT_STATUS[row.status]}{row.message ? ` · ${row.message}` : ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     </Dialog>

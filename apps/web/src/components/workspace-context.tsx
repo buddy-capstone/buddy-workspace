@@ -9,6 +9,7 @@ import type { AuditEvent, CalendarEvent, RoleCode, Settings, TaskCard, TaskStatu
 import { readUpload, type DocRecord } from '@/lib/documents.ts';
 import { extractDocument } from '@/lib/scholarship/extract.ts';
 import { followUps } from '@/lib/scholarship/followups.ts';
+import { buildImportedCases, previewNominations } from '@/lib/scholarship/import.ts';
 import { ACTIONS, applyAction, DOC_TYPE_LABELS, STATE_LABELS, type ActionContext, type CaseAction, type DocType, type PayoutChannel, type Program, type ScholarshipCase } from '@/lib/scholarship/model.ts';
 import { RULE_VERSION } from '@/lib/scholarship/rules.ts';
 import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type WorkspaceData } from '@/lib/store.ts';
@@ -41,6 +42,7 @@ interface WorkspaceValue {
   runCaseAction: (caseId: string, action: CaseAction) => Promise<Result>;
   attachCaseFile: (caseId: string, docType: DocType, file: File) => Promise<Result>;
   addNomination: (input: { alias: string; studentNo: string; amount: number; channel: PayoutChannel }) => Promise<Result>;
+  importNominations: (csv: string, fileName: string) => Promise<Result>;
   logExport: (programId: string, count: number) => Promise<void>;
   updateSettings: (settings: Settings) => Promise<void>;
   reset: () => Promise<void>;
@@ -289,6 +291,32 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       return { ok: true };
     });
 
+    const importNominations = (csv: string, fileName: string) => guarded(async () => {
+      if (!['SCHOLARSHIP_OFFICER', 'DEPT_NOMINATOR'].includes(role)) return { ok: false, error: '이 역할에서는 명단을 반입할 수 없어요.' };
+      const program = data.programs[0];
+      // Checked again at commit time: the preview on screen is never trusted as-is.
+      const preview = previewNominations(csv, data.cases, program, role === 'DEPT_NOMINATOR' ? '컴퓨터공학과' : null);
+      if (preview.error) return { ok: false, error: preview.error };
+      if (!preview.counts.new) return { ok: false, error: '새로 반입할 행이 없어요.' };
+      const at = now();
+      const folderId = data.folders.find(item => item.workId === program.workId && item.id.endsWith('NOMINATION_LIST'))?.id ?? null;
+      const name = fileName.trim() || '추천 명단 반입.csv';
+      const same = data.documents.filter(item => item.name === name && item.folderId === folderId && item.caseId === null);
+      const document: DocRecord = {
+        id: `doc-import-${Date.parse(at)}`, name, extension: 'csv', bytes: new TextEncoder().encode(csv).length, blob: null, text: csv.slice(0, 20_000),
+        folderId, workId: program.workId, caseId: null, kind: 'NOMINATION_LIST', classification: { confidence: 1, reason: '명단 반입으로 등록' },
+        version: same.reduce((max, item) => Math.max(max, item.version), 0) + 1, isLatest: true, sha256: `import-${Date.parse(at)}`, uploadedBy: role, createdAt: at, synthetic: true,
+      };
+      const lastNumber = data.cases.reduce((max, item) => Math.max(max, Number(item.id.split('-').pop()) || 0), 0);
+      const created = buildImportedCases(preview, program, lastNumber, document, at).map(record => ({ ...record, history: record.history.map(entry => ({ ...entry, role })) }));
+      await commit({
+        documents: [...same.filter(item => item.isLatest).map(item => ({ ...item, isLatest: false })), document], cases: created,
+        audit: [audit({ action: 'case.import', targetType: 'case', targetId: program.id, summary: `명단 반입: 신규 ${preview.counts.new} · 중복 ${preview.counts.duplicate} · 오류 ${preview.counts.error}`, result: 'ok' }, at)],
+      });
+      toast.success(`${created.length}건을 반입했어요.`);
+      return { ok: true };
+    });
+
     const logExport = async (programId: string, count: number) => {
       const at = now();
       await commitQuietly({ audit: [audit({ action: 'payment.export_mock', targetType: 'case', targetId: programId, summary: `모의 지급명세 내보내기 ${count}건`, result: 'ok' }, at)] });
@@ -315,7 +343,7 @@ export function WorkspaceProvider({ children, fallback }: { children: ReactNode;
       data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen,
       setView, setRole, openWork: setOpenWorkId, openCase: setOpenCaseId, setCommandOpen, setPlanDraft,
       proposePlan, approvePlan, discardPlan, addTask, setTaskStatus, addEvent, uploadFiles, runCaseAction, attachCaseFile,
-      addNomination, logExport, updateSettings, reset, caseContext,
+      addNomination, importNominations, logExport, updateSettings, reset, caseContext,
     };
   }, [data, today, role, view, openWorkId, openCaseId, planDraft, commandOpen, audit, commit, commitQuietly, guarded]);
 

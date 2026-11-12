@@ -2,11 +2,12 @@
 
 import { useRef, useState } from 'react';
 import { Alert, Button, Chip, toast } from '@heroui/react';
-import { formatDateTime } from '@/lib/core/dates.ts';
+import { addDays, formatDateTime } from '@/lib/core/dates.ts';
 import { roleInfo } from '@/lib/core/roles.ts';
 import type { RoleCode } from '@/lib/core/types.ts';
 import { downloadDocument } from '@/lib/documents.ts';
 import { effectiveValue, EXTRACTOR_VERSION } from '@/lib/scholarship/extract.ts';
+import { correctionDraft, reviewSummary } from '@/lib/scholarship/import.ts';
 import { ACTIONS, availableActions, DOC_TYPE_LABELS, PAYOUT_LABELS, PHASES, phaseOf, STATE_LABELS, type ActionType, type DocType, type ExtractedField, type ScholarshipCase } from '@/lib/scholarship/model.ts';
 import { OUTCOME_LABELS, type Outcome } from '@/lib/scholarship/rules.ts';
 import { maskStudentNo } from './scholarship-view';
@@ -28,7 +29,7 @@ export function CaseWorkbench({ caseId, onClose }: { caseId: string | null; onCl
 }
 
 function Workbench({ record }: { record: ScholarshipCase }) {
-  const { data, role, runCaseAction, attachCaseFile, caseContext } = useWorkspace();
+  const { data, role, today, runCaseAction, attachCaseFile, caseContext } = useWorkspace();
   const context = caseContext(record);
   const { program } = context;
   const student = role === 'STUDENT';
@@ -181,6 +182,13 @@ function Workbench({ record }: { record: ScholarshipCase }) {
               </div>
             )}
 
+            {record.evaluation && (
+              <details className="rounded-xl border border-border" open={role === 'FINAL_APPROVER' || role === 'COMMITTEE_MEMBER' ? true : undefined}>
+                <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">검토 요약 <span className="font-normal text-muted">초안</span></summary>
+                <ul className="list-disc border-t border-border py-2.5 pl-8 pr-3 text-sm leading-relaxed">{reviewSummary(record, program).map(line => <li key={line}>{line}</li>)}</ul>
+              </details>
+            )}
+
             <details className="rounded-xl border border-border">
               <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">처리 이력 <span className="tabular text-muted">{record.history.length}</span></summary>
               <ul className="border-t border-border">
@@ -202,6 +210,7 @@ function Workbench({ record }: { record: ScholarshipCase }) {
 
       {actions.length > 0 && (
         <div className="sticky bottom-0 flex flex-col gap-2 rounded-xl border border-border bg-surface p-3">
+          {actions.some(action => action.type === 'request_correction') && !reason && <button type="button" onClick={() => setReason(correctionDraft(record, program, addDays(today, 7)))} className="self-start text-xs font-medium text-accent hover:underline">보완 요청 초안 넣기</button>}
           {actions.some(action => action.needsReason) && <input aria-label="사유" placeholder="사유 (승인·반려·보완 요청 등에 필요)" maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} className={inputClass} />}
           {actions.some(action => action.type === 'confirm_result') && (
             <label className="flex items-center gap-2 text-sm">결과 금액 (원)<input aria-label="결과 금액" type="number" min={0} step={1} value={observed} onChange={event => setObserved(event.target.value)} className={`${inputBase} tabular h-10 w-40`} /></label>

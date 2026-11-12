@@ -86,16 +86,12 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
 
 ## 6. 현재 저장소 상태와 명세의 차이
 
-현재 웹은 **프런트 데모**다. 역할 전환은 인증이 아니며, 상태·문서는 브라우저 IndexedDB에 있다. 분류·채팅은 로컬 규칙이고 AI 호출은 없다. API는 health와 work_profiles 미리보기뿐이다. 명세와의 주요 차이는 다음과 같다.
+2026-11-12에 웹을 전면 개편했다(브랜치 `feat/aksen1351-workspace-redesign`). 문서·업무 워크스페이스가 바탕이고 장학 모듈이 그 위에 있다. 상세는 `docs/workspace.md`를 본다.
 
-| 항목 | 현재 데모 | 명세 |
-|---|---|---|
-| 역할 | 6종(학생·추천부서·장학담당·결재권자·지급담당·감사) | 10종 코드 |
-| 상태 | `received/supplement/reviewing/approval_requested/approved/payment_requested/result_received/closed` + `held/rejected/cancelled/recovery` | 영문 enum(위 §4). recovery는 별도 엔티티, cancelled는 명세에 없음 |
-| 합성 건수 | 공모전 추천형 5건 + 업무함 예시 장학금 4종(12건, `lib/scholarship-samples.ts`) | 추천형 1사업에 합성 학생 10명 이상 |
-| 보안 | 클라이언트 표시 제한뿐 | 인증·RBAC+ABAC·RLS·403/409·멱등·append-only 감사·암호화 |
-
-데모 화면이 서버 인가·감사·암호화가 동작하는 것처럼 표현하면 안 된다. 상태와 역할을 명세 enum으로 옮기는 일은 웹·API·계약(`packages/contracts`)을 함께 바꾸는 작업이므로 담당자와 범위를 먼저 정한다.
+- **명세에 맞춘 것:** 신청 상태 enum, 역할 10종 코드, 결정적 규칙 판정, AI 출력 계약(`decision = null`), 추천형 1사업·합성 14명, 모의 결재·모의 지급·대사, "모의" 표기, 명단 반입(중복 방지).
+- **여전히 없는 것:** 로그인, 서버 인가(RBAC+ABAC·RLS·403/409), 서버 DB, 암호화, 변조 방지 감사, 실제 AI·OCR, 사업·규정 편집, 온보딩·WorkProfile 화면, 권한 회수.
+- 모든 상태는 브라우저 IndexedDB에 있고 역할 전환은 미리보기다. 화면이 서버 인가·감사·암호화가 동작하는 것처럼 표현하면 안 된다.
+- API(`apps/api`)와 계약(`packages/contracts`)은 건드리지 않았다. 서버로 옮길 때는 `lib/scholarship/model.ts`의 전이·가드가 서버 쪽 기준이 된다.
 
 ## 7. 미확정 사항 (학교·팀 확인 전에는 이렇게 동작)
 
@@ -113,15 +109,18 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
 - 명령은 AGENTS.md와 README를 따른다. Windows PowerShell에서는 `pnpm.cmd`를 쓴다.
   - 웹 실행: `pnpm.cmd dev:web`
   - 웹 검사: `pnpm.cmd typecheck:web` · `pnpm.cmd lint:web` (build는 필요 시)
-  - 장학 로직 테스트: `node scripts/test-scholarship*.mjs` (Node 타입 스트리핑으로 `.ts`를 직접 import한다. 그래서 값 import에는 `.ts` 확장자가 필요하다)
-- 웹 기본 진입점은 `apps/web/src/components/scholarship/workflow-workspace.tsx`다.
-  - 업무함 보드: `workflow-board.tsx`, `lib/board-views.ts`(보기 기준: 날짜·처리 단계·확인 필요·진행률·재원·전체)
-  - 업무 모델: `lib/scholarship-workflow.ts`
-  - 로컬 저장: `lib/workflow-local.ts`(IndexedDB, 예시 데이터는 마커로 한 번만 추가)
+  - 로직 테스트: `pnpm.cmd test:web` (Node 타입 스트리핑으로 `.ts`를 직접 import한다. 그래서 `lib/` 안의 import에는 `.ts` 확장자가 필요하다)
+- 웹 기본 진입점은 `apps/web/src/components/workspace.tsx`다.
+  - 상태·저장·동작: `components/workspace-context.tsx`, `lib/store.ts`
+  - 계획 만들기: `lib/core/planner.ts` · 날짜 해석: `lib/core/dates.ts`
+  - 장학: `lib/scholarship/{model,rules,extract,import,followups,seed}.ts`, 화면은 `scholarship-view.tsx`와 `case-workbench.tsx`
+  - 로직 테스트: `pnpm.cmd test:web` (`scripts/test-{planner,scholarship,documents,import}.mjs`)
+- HeroUI는 v3(3.2.7)이다. v2와 API가 다르다: `Card.Header`, `Modal.Backdrop > Modal.Container > Modal.Dialog`, `Button variant="primary|secondary|tertiary|outline|ghost|danger|danger-soft"`, `Chip color/variant`, `toast.success()`. 모르면 `node_modules/@heroui/react/dist/components/*/*.d.ts`를 본다.
 - **UI 원칙(사용자 지시):**
   - 카드와 화면에는 **핵심만** 넣고 부연 설명 문구는 넣지 않는다.
   - 색은 흰색·회색 중립 + BUDDY 보라 `#603CFF`만 쓴다. 장식용 다색 배지나 파스텔 배경은 쓰지 않는다.
-  - 업무함은 진행 전/진행 중/완료 탭 → ▶ 토글 묶음 → 200px 정사각 카드(위: 다음 할 일 + 진행 막대, 아래: 장학금 이름 + 인원·금액) 구조다.
+  - 업무함은 진행 전/진행 중/완료 탭 → ▶ 토글 묶음(칩 안에 개수) → 200px 정사각 카드(위: 다음 할 일 + 진행 막대, 아래: 업무 이름 + 카드 수·기한) 구조다.
 - **라인 엔딩:** Windows에서 Python으로 파일을 쓰면 CRLF가 된다. `newline=''`을 쓰거나, 쓴 뒤 LF로 되돌리고 `git diff --check`로 확인한다.
+- **푸시 금지:** 사용자가 말하기 전에는 `git push`와 PR을 하지 않는다. 로컬 커밋만 한다.
 - 화면 확인은 실행 중인 dev 서버에서 headless Chrome(CDP)으로 데스크톱 1440과 모바일 390을 캡처해서 한다.
 - 기획 문서(`docs/planning/`)는 아직 Git 미추적이다. 원본 PDF에는 개인 이름·연락처가 들어 있으므로, 커밋 여부와 범위는 팀이 정한다.
