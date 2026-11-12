@@ -48,8 +48,8 @@ try {
   const webProcess = start('pnpm', ['--dir', 'apps/web', 'start', '--hostname', '127.0.0.1', '--port', '3107'], { API_INTERNAL_BASE_URL: api });
   await ready(web, webProcess);
   const page = await (await fetch(web)).text();
-  assert.ok(page.includes('장학행정 업무함'));
-  assert.ok(page.includes('BUDDY AI'));
+  assert.ok(page.includes('BUDDY 문서·업무 워크스페이스'));
+  assert.ok(page.includes('업무 공간을 불러오는 중'));
   const health = await fetch(`${web}/api/backend/health`);
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { status: 'ok' });

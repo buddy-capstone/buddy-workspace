@@ -1,6 +1,6 @@
 # 개발 화면 공유와 Preview 준비안
 
-현재 로컬 화면은 문서함·오른쪽 AI 패널의 범용 합성 워크스페이스입니다. [화면 구현·검증](web-workspace-validation.md)을 확인합니다. Git push만으로 아래 공유 Codespace의 코드나 실행 화면이 갱신되지는 않습니다.
+현재 로컬 화면은 문서함·오른쪽 AI 패널의 범용 합성 워크스페이스입니다. [화면 구현·검증](workspace.md)을 확인합니다. Git push만으로 아래 공유 Codespace의 코드나 실행 화면이 갱신되지는 않습니다.
 
 > 자세한 무료 운영·재시작·Vercel 조건부 연결·검증·롤백 절차는 [상세 Preview 설명서](guides/preview-and-vercel.md)를 따릅니다.
 

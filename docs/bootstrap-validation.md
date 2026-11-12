@@ -1,6 +1,6 @@
 # Bootstrap 검증 기록 · 2026-10-05
 
-> 아래는 bootstrap 당시의 기록입니다. Google Fonts 네트워크 제한 등의 과거 결과는 그대로 보존합니다. 현재 로컬 폰트·문서함·AI 패널과 검증 범위는 [워크스페이스 기록](web-workspace-validation.md)을 확인합니다.
+> 아래는 bootstrap 당시의 기록입니다. Google Fonts 네트워크 제한 등의 과거 결과는 그대로 보존합니다. 현재 로컬 폰트·문서함·AI 패널과 검증 범위는 [워크스페이스 기록](workspace.md)을 확인합니다.
 
 작업 브랜치: `chore/bootstrap`. 아래는 commit/push 전 로컬 검증 기록입니다.
 사용자 승인에 따라 이 브랜치를 commit/push하고 `main` 대상 PR을 생성합니다.

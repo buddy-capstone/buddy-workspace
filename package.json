@@ -14,6 +14,7 @@
     "lint:web": "pnpm --dir apps/web lint",
     "typecheck:web": "pnpm --dir apps/web exec next typegen && pnpm --dir apps/web exec tsc --noEmit",
     "build:web": "pnpm --dir apps/web build",
+    "test:web": "node --test scripts/test-planner.mjs scripts/test-scholarship.mjs scripts/test-documents.mjs scripts/test-import.mjs scripts/test-assistant.mjs",
     "test:connected": "node scripts/test-connected.mjs",
     "lint:api": "uv run --project apps/api ruff check apps/api",
     "test:api": "uv run --project apps/api pytest apps/api/tests -q",

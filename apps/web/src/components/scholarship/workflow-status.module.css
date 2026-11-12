@@ -1,8 +1,0 @@
-.badge { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid #d5dce5; border-radius:5px; color:#475569; background:#f1f5f9; font-size:13px; line-height:20px; font-weight:600; white-space:nowrap; vertical-align:middle; }
-.badge svg { flex-shrink:0; }
-.badge[data-tone="blue"] { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
-.badge[data-tone="purple"] { color:#6d28d9; background:#f5f3ff; border-color:#ddd6fe; }
-.badge[data-tone="teal"] { color:#0f766e; background:#f0fdfa; border-color:#99e0d6; }
-.badge[data-tone="green"] { color:#166534; background:#f0fdf4; border-color:#bbdfc7; }
-.badge[data-tone="amber"] { color:#92400e; background:#fffbeb; border-color:#f1d58c; }
-.badge[data-tone="red"] { color:#b42318; background:#fff1f0; border-color:#f8c8c4; }
