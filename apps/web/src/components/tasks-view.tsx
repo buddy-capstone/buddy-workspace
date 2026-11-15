@@ -7,7 +7,7 @@ import { roleInfo } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
 import { DOC_KIND_LABELS } from '@/lib/documents.ts';
 import { needsAttention, nextStepLabel } from '@/lib/scholarship/model.ts';
-import { cardClass, Dialog, Empty, Icon, inputBase, linkClass, Meta, PageHeader, Panel, rowClass, Segmented, TaskStatusIcon, ToggleSection } from './ui';
+import { cardClass, Dialog, Empty, Icon, inputBase, linkClass, listClass, Meta, PageHeader, Panel, RowNumber, rowClass, Segmented, TaskStatusIcon, ToggleSection } from './ui';
 import { useWorkspace } from './workspace-context';
 
 type Progress = 'before' | 'active' | 'done';
@@ -100,10 +100,11 @@ export function TasksView() {
 
       {tabTasks.length > 0 && (
         <Panel title="카드" count={tabTasks.length} className="mt-6">
-          <ul>
-            {tabTasks.map(task => (
+          <ul className={listClass}>
+            {tabTasks.map((task, index) => (
               <li key={task.id}>
                 <div className={rowClass}>
+                  <RowNumber n={index + 1} />
                   <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} size={18} /></button>
                   <button type="button" onClick={() => task.workId && openWork(task.workId)} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none">
                     <span className={`min-w-0 flex-1 truncate font-medium ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
@@ -184,9 +185,10 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Panel title="카드" count={tasks.length} className="self-start">
-          <ul>
-            {sorted.map(task => (
+          <ul className={listClass}>
+            {sorted.map((task, index) => (
               <li key={task.id} className={rowClass}>
+                <RowNumber n={index + 1} />
                 <button type="button" onClick={() => void setTaskStatus(task.id, NEXT_STATUS[task.status])} aria-label={`${task.title}: ${STATUS_LABELS[task.status]}. 눌러서 변경`}
                   className="flex w-20 shrink-0 items-center gap-2 rounded-md py-1 text-left text-xs text-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} size={18} />{STATUS_LABELS[task.status]}</button>
                 <span className={`min-w-0 flex-1 truncate font-medium ${task.status === 'done' ? 'text-muted line-through' : ''}`}>{task.title}</span>
@@ -205,10 +207,11 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
 
         <div className="flex flex-col gap-4">
           <Panel title="일정" count={events.length}>
-            <ul>
-              {events.map(event => (
-                <li key={event.id} className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm">
-                  <span className="min-w-0 truncate font-medium">{event.title.split(' · ').pop()}</span>
+            <ul className={listClass}>
+              {events.map((event, index) => (
+                <li key={event.id} className="flex min-h-11 items-center gap-3 px-4 text-sm">
+                  <RowNumber n={index + 1} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{event.title.split(' · ').pop()}</span>
                   <span className="tabular shrink-0 text-xs text-muted">{formatDay(event.date)}{event.time ? ` ${event.time}` : ''}</span>
                 </li>
               ))}
@@ -216,9 +219,9 @@ function WorkDetail({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; on
             </ul>
           </Panel>
           <Panel title="문서" count={documents.length} action={<Button size="sm" variant="ghost" onPress={() => setView('documents')}>문서<Icon name="chevron" size={14} /></Button>}>
-            <ul>
-              {documents.slice(0, 5).map(document => (
-                <li key={document.id} className="flex min-h-11 items-center gap-3 px-4 text-sm"><Icon name="file" size={18} className="text-muted" /><span className="min-w-0 flex-1 truncate font-medium">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
+            <ul className={listClass}>
+              {documents.slice(0, 5).map((document, index) => (
+                <li key={document.id} className="flex min-h-11 items-center gap-3 px-4 text-sm"><RowNumber n={index + 1} /><Icon name="file" size={18} className="text-muted" /><span className="min-w-0 flex-1 truncate font-medium">{document.name}</span><span className="shrink-0 text-xs text-muted">{DOC_KIND_LABELS[document.kind]}</span></li>
               ))}
               {!documents.length && <li className="px-3 py-5 text-center text-sm text-muted">문서가 없어요</li>}
             </ul>

@@ -117,7 +117,15 @@ export function TaskStatusIcon({ status, size = 16 }: { status: TaskStatus; size
 /** White rounded panel with the soft shadow; the base surface of every screen. */
 export const cardClass = 'rounded-3xl bg-surface shadow-soft';
 /** List row in the nav-item shape: 44px pill that tints purple on hover. */
-export const rowClass = 'flex min-h-11 w-full items-center gap-3 rounded-[22px] px-4 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent';
+export const rowClass = 'flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent';
+/** Bordered list box: rows split by divider lines so each one reads as its own cell. */
+export const listClass = 'divide-y divide-border overflow-hidden rounded-2xl border border-border';
+
+/** Row order number at the start of a list row. */
+export function RowNumber({ n }: { n: number }) {
+  return <span className="tabular w-5 shrink-0 text-right text-[13px] text-muted">{n}</span>;
+}
+
 /** Small link in a panel header. */
 export const linkClass = 'flex h-9 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent';
 

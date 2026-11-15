@@ -3,7 +3,7 @@
 import { addDays, diffDays, dueLabel, formatDay } from '@/lib/core/dates.ts';
 import { roleInfo } from '@/lib/core/roles.ts';
 import { availableActions, missingDocs, nextStepLabel, PHASES, phaseOf, visibleCases } from '@/lib/scholarship/model.ts';
-import { cardClass, Icon, linkClass, PageHeader, Panel, rowClass, StateIcon, TaskStatusIcon } from './ui';
+import { cardClass, Icon, linkClass, listClass, RowNumber, PageHeader, Panel, rowClass, StateIcon, TaskStatusIcon } from './ui';
 import { useWorkspace, type ScholarshipPreset } from './workspace-context';
 import type { ViewId } from '@/lib/core/roles.ts';
 
@@ -68,10 +68,11 @@ export function HomeView() {
         {showCases && (
           <Panel title="처리할 신청 건" count={waiting.length}
             action={<button type="button" onClick={() => setView('scholarship')} className={linkClass}>전체<Icon name="chevron" size={14} /></button>}>
-            <ul>
-              {waiting.slice(0, LIMIT).map(record => (
+            <ul className={listClass}>
+              {waiting.slice(0, LIMIT).map((record, index) => (
                 <li key={record.id}>
                   <button type="button" onClick={() => openCase(record.id)} className={rowClass}>
+                    <RowNumber n={index + 1} />
                     <StateIcon state={record.state} size={18} />
                     <span className="tabular w-[104px] shrink-0 font-semibold">{record.id}</span>
                     <span className="min-w-0 flex-1 truncate font-medium">{nextStepLabel(record)}</span>
@@ -81,18 +82,19 @@ export function HomeView() {
               ))}
               {!waiting.length && <li className="px-4 py-6 text-sm text-muted">지금 처리할 신청 건이 없어요</li>}
             </ul>
-            {waiting.length > LIMIT && <button type="button" onClick={() => setView('scholarship')} className={`${linkClass} ml-1 mt-1`}>{waiting.length - LIMIT}건 더 보기</button>}
+            {waiting.length > LIMIT && <button type="button" onClick={() => setView('scholarship')} className={`${linkClass} ml-1 mt-2`}>{waiting.length - LIMIT}건 더 보기</button>}
           </Panel>
         )}
 
         {info.views.includes('tasks') && (
           <Panel title="내 카드" count={mine.length}
             action={<button type="button" onClick={() => setView('tasks')} className={linkClass}>업무함<Icon name="chevron" size={14} /></button>}>
-            <ul>
-              {mine.slice(0, LIMIT).map(task => {
+            <ul className={listClass}>
+              {mine.slice(0, LIMIT).map((task, index) => {
                 const late = task.dueDate !== null && diffDays(today, task.dueDate) <= 0;
                 return (
                   <li key={task.id} className={`${rowClass} py-1.5`}>
+                    <RowNumber n={index + 1} />
                     <button type="button" aria-label={`${task.title} 완료`} onClick={() => void setTaskStatus(task.id, 'done')} className="rounded-full outline-none hover:opacity-60 focus-visible:ring-2 focus-visible:ring-accent"><TaskStatusIcon status={task.status} size={18} /></button>
                     <button type="button" onClick={() => { if (task.workId) { setView('tasks'); openWork(task.workId); } }} className="min-w-0 flex-1 text-left outline-none">
                       <span className="block truncate font-medium">{task.title}</span>
@@ -104,7 +106,7 @@ export function HomeView() {
               })}
               {!mine.length && <li className="px-4 py-6 text-sm text-muted">남은 카드가 없어요</li>}
             </ul>
-            {mine.length > LIMIT && <button type="button" onClick={() => setView('tasks')} className={`${linkClass} ml-1 mt-1`}>{mine.length - LIMIT}개 더 보기</button>}
+            {mine.length > LIMIT && <button type="button" onClick={() => setView('tasks')} className={`${linkClass} ml-1 mt-2`}>{mine.length - LIMIT}개 더 보기</button>}
           </Panel>
         )}
       </div>

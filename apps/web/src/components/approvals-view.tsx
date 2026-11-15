@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/core/dates.ts';
 import type { ActionPlan } from '@/lib/core/planner.ts';
 import { WORK_KIND_LABELS } from '@/lib/core/types.ts';
 import { visibleCases } from '@/lib/scholarship/model.ts';
-import { cardClass, CountPill, Empty, Icon, PageHeader, Panel, rowClass, StateLabel, won } from './ui';
+import { cardClass, CountPill, Empty, Icon, listClass, PageHeader, Panel, RowNumber, rowClass, StateLabel, won } from './ui';
 import { useWorkspace } from './workspace-context';
 
 const PLAN_STATUS: Record<ActionPlan['status'], string> = { draft: '승인 대기', approved: '승인', discarded: '버림' };
@@ -52,10 +52,11 @@ export function ApprovalsView() {
 
           <Panel title="결과 기록 완료" count={decidedCases.length}>
             {decidedCases.length ? (
-              <ul>
-                {decidedCases.map(record => (
+              <ul className={listClass}>
+                {decidedCases.map((record, index) => (
                   <li key={record.id}>
                     <button type="button" onClick={() => openCase(record.id)} className={rowClass}>
+                      <RowNumber n={index + 1} />
                       <strong className="tabular w-28 shrink-0 font-semibold">{record.id}</strong>
                       <span className="min-w-0 flex-1 truncate text-muted">{record.studentAlias}</span>
                       <StateLabel state={record.state} className="font-medium" />
@@ -70,10 +71,11 @@ export function ApprovalsView() {
         {showPlans && (
           <Panel title="AI 계획" count={plans.length} className="self-start">
             {plans.length ? (
-              <ul>
-                {[...waiting, ...decided].map(plan => (
+              <ul className={listClass}>
+                {[...waiting, ...decided].map((plan, index) => (
                   <li key={plan.id}>
                     <button type="button" disabled={plan.status !== 'draft'} onClick={() => setPlanDraft(plan)} className={`${rowClass} py-2 disabled:hover:bg-transparent`}>
+                      <RowNumber n={index + 1} />
                       <span className={`grid size-9 shrink-0 place-items-center rounded-full ${plan.status === 'draft' ? 'bg-stat text-accent' : 'bg-block text-muted'}`}><Icon name="tasks" size={16} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{plan.title}</span>
