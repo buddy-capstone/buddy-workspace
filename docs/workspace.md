@@ -102,7 +102,7 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 
 ## 화면별 모양
 
-화면마다 그 기능에 맞는 구조를 쓴다. 색과 모양은 Wireframes Kit(Figma `qdYr1UN0qOpFoU7yHWqcIP`)를 따른다: 흑백과 회색만 쓰고, 그림자 없이 얇은 선으로 면을 나누며, 주 버튼은 검정 알약이다. 빨강은 지난 기한과 차단 표시에만 쓴다. 글꼴은 키트의 Work Sans에 한글이 없어서 시스템 글꼴을 그대로 쓴다.
+화면마다 그 기능에 맞는 구조를 쓴다. 색은 흰색·회색에 BUDDY 보라 하나만 쓴다(파일 종류 아이콘과 폴더만 예외).
 
 | 화면 | 구조 | 참고한 것 |
 |---|---|---|
@@ -181,7 +181,7 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 
 ```
 apps/web/src/
-├─ app/                    layout, page, globals.css(HeroUI 테마 + 와이어프레임 키트 색)
+├─ app/                    layout, page, globals.css(HeroUI 테마 + BUDDY 보라)
 ├─ components/
 │  ├─ workspace.tsx        앱 틀, 메뉴, 새로 만들기, 부서 전환, 검색, 카드 창, 초대 창
 │  ├─ workspace-context.tsx 상태·저장·모든 동작

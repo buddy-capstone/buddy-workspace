@@ -67,7 +67,7 @@ function Thumbnail({ document }: { document: DocRecord }) {
     return <img src={objectUrl(document.blob)} alt="" className="size-full object-cover" />;
   }
   if ((kind === 'text' || kind === 'table') && document.text) {
-    return <pre aria-hidden="true" className="size-full overflow-hidden whitespace-pre-wrap p-3 font-sans text-[9px] leading-[1.5] text-foreground/60">{document.text.slice(0, 320)}</pre>;
+    return <pre aria-hidden="true" className="size-full overflow-hidden whitespace-pre-wrap bg-surface p-3 font-sans text-[9px] leading-[1.5] text-foreground/60">{document.text.slice(0, 320)}</pre>;
   }
   return <span className="grid size-full place-items-center"><FileGlyph extension={document.extension} size={48} /></span>;
 }
@@ -297,7 +297,7 @@ export function DocumentsView() {
                           <ItemMenu label={`${document.name} 메뉴`} items={fileMenu(document)} />
                         </div>
                         <button type="button" aria-label={`${document.name} 선택`} aria-pressed={selected === document.id} onClick={() => clickFile(document)} onDoubleClick={() => setPreviewId(document.id)} onKeyDown={event => { if (event.key === 'Enter') setPreviewId(document.id); }}
-                          className="placeholder-box h-32 overflow-hidden text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"><Thumbnail document={document} /></button>
+                          className="h-32 overflow-hidden rounded-lg bg-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"><Thumbnail document={document} /></button>
                         <span className="tabular flex items-center gap-1 px-1 pb-0.5 text-xs text-muted">
                           <span className="min-w-0 flex-1 truncate">{search || place.kind === 'recent' ? pathOf(document.folderId).at(-1)?.name ?? '내 드라이브' : formatDateTime(document.createdAt)}</span>
                           {(document.version > 1 || !document.isLatest) && <span className="shrink-0">v{document.version}{document.isLatest ? '' : ' 이전'}</span>}
@@ -407,7 +407,7 @@ function FileDetails({ document, versions, path, onOpen, onSelect, onOpenCase, o
   ];
   return (
     <div className="flex flex-col gap-4">
-      <div className="placeholder-box h-36 overflow-hidden"><Thumbnail document={document} /></div>
+      <div className="h-36 overflow-hidden rounded-xl bg-block"><Thumbnail document={document} /></div>
       <strong className="break-all text-sm">{document.name}</strong>
       <div className="flex gap-2">
         <Button size="sm" variant="primary" className="flex-1" onPress={onOpen}>열기</Button>

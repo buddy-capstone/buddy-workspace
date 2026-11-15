@@ -140,7 +140,7 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
 - HeroUI는 v3(3.2.7)이다. v2와 API가 다르다: `Card.Header`, `Modal.Backdrop > Modal.Container > Modal.Dialog`, `Button variant="primary|secondary|tertiary|outline|ghost|danger|danger-soft"`, `Chip color/variant`, `toast.success()`. 모르면 `node_modules/@heroui/react/dist/components/*/*.d.ts`를 본다.
 - **UI 원칙(사용자 지시):**
   - 카드와 화면에는 **핵심만** 넣고 부연 설명 문구는 넣지 않는다.
-  - **색과 모양은 Wireframes Kit(Figma `qdYr1UN0qOpFoU7yHWqcIP`) 그대로(2026-11-15 사용자 지시):** 흑백과 회색만 쓴다. 글자·주 버튼 `#19191B`, 보조 글자 `#61646B`, 진한 선 `#AFB1B6`, 회색 면 `#EFEFF0`, 바탕 `#FAFAFA`. 그림자 없이 1px 선으로 면을 나누고, 카드 모서리는 12px, 안쪽은 8px다. 주 버튼은 검정 알약, 보조 버튼은 2px 검정 테두리 알약, 미리보기 자리는 회색 면 + 2px 진한 선(`placeholder-box`)이다. 값은 전부 `app/globals.css`의 변수에 있고 `--accent` 하나로 강조색이 바뀐다. 예전 BUDDY 보라 `#603CFF`는 쓰지 않는다. 빨강은 지난 기한과 차단 표시에만 쓴다.
+  - 색은 흰색·회색 중립 + BUDDY 보라 `#603CFF`만 쓴다. 장식용 다색 배지나 파스텔 배경은 쓰지 않는다.
   - 상태는 상자형 칩 대신 진행 고리 아이콘 + 글자(`StateLabel`, `TaskStatusIcon`)로 보인다. HeroUI `Chip`은 쓰지 않는다.
   - **시선 분산 금지(사용자 지시):** 화면마다 목적 하나. 색 들어간 지표 카드와 중복 입구를 두지 않는다.
   - **화면마다 그 기능에 맞는 모양(2026-11-15 사용자 지시):** 모든 화면을 같은 흰 패널로 만들지 않는다. 지금 정한 모양은 아래와 같고, 새 화면도 그 기능에서 사람들이 익숙한 구조를 먼저 찾는다.
@@ -151,8 +151,8 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
     - 문서: 구글 드라이브(위치·폴더 트리, 폴더와 파일 카드, 세부 정보, 끌어서 이동)
     - 장학·결재 기록: 학사행정 시스템의 표(사업 정보, 단계 흐름, 번호 달린 원장과 합계, 대장)
     - 이력: 날짜별 타임라인 · 설정: 묶음별 항목 표
-  - **공통으로 유지하는 것:** 280px ↔ 76px로 접히는 사이드바, 44px 알약 버튼, 호버·선택의 회색 면(`bg-stat`). 목록과 표는 테두리와 구분선으로 칸을 나눈다(2026-11-15 사용자 지시: 경계가 없으면 보기 힘들다).
-  - 파일 아이콘은 Brainly File Icons(Figma `Eymp5PrLZHve10bpQhocyK`)의 시트 모양이고 원본 SVG는 `apps/web/public/file-icons/`에 있다. 와이어프레임 느낌에 맞춰 회색으로 보이게 했고(`grayscale`), 폴더도 회색이다.
+  - **공통으로 유지하는 것:** 280px ↔ 76px로 접히는 사이드바, 44px 알약 버튼, 호버·선택의 연보라(`bg-stat`) + 보라 글자. 목록과 표는 테두리와 구분선으로 칸을 나눈다(2026-11-15 사용자 지시: 경계가 없으면 보기 힘들다).
+  - 파일 아이콘은 Brainly File Icons(Figma `Eymp5PrLZHve10bpQhocyK`)의 색 시트 + 흰 글자이고 원본 SVG는 `apps/web/public/file-icons/`에 있다. 노란 폴더와 함께 색 규칙의 예외다.
   - **선택 부품(2026-11-12, 사용자 지시):** Toggles UI Kit(Figma `8tz7c9PHB91ILkwtlIxyUe`) 모양을 `components/ui.tsx`에 둔다. `Segmented`는 회색 트랙 위 흰 알약, 켜기/끄기는 `Switch`(36×20), 여러 개 고르기는 `Checkbox`(20px, 체크 SVG는 `public/controls/`), 하나 고르기는 `RadioGroup`. 네이티브 체크박스·`<select>`로 2~4개 중 고르기를 새로 만들지 않는다.
   - 새로 만들기(AI와 업무 만들기·직접 만들기·파일 올리기)와 검색(`Ctrl+K`)은 사이드바 맨 위에, 부서 전환은 공통 메뉴 아래에, 설정·역할 미리보기·초기화는 왼쪽 아래 프로필 메뉴에 있다. 글꼴은 시스템 글꼴 스택(Segoe UI·맑은 고딕)이다.
 - **라인 엔딩:** Windows에서 Python으로 파일을 쓰면 CRLF가 된다. `newline=''`을 쓰거나, 쓴 뒤 LF로 되돌리고 `git diff --check`로 확인한다.

@@ -23,7 +23,7 @@ API와 DB 없이 동작합니다. `/api/backend/*` 프록시 경로만 FastAPI�
 - `src/lib/core/`: 업무 카드 초안·수정·생성(`planner.ts`), 폴더 고르기(`filing.ts`), AI 채팅 응답(`assistant.ts`), 역할·부서·합성 계정(`roles.ts`), 날짜, 타입
 - `src/lib/scholarship/`: 상태 전이, 규칙 판정, 추출, 명단 반입, 시드 · `src/lib/documents.ts`, `zip.ts`: 문서 기록·미리보기 종류, 폴더 zip
 - `src/lib/store.ts`: IndexedDB (`buddy-workspace-v4`)
-- `src/app/globals.css`: HeroUI 테마. Wireframes Kit(Figma `qdYr1UN0qOpFoU7yHWqcIP`)의 흑백 값
+- `src/app/globals.css`: HeroUI 테마와 BUDDY 보라 `#603CFF`
 - 글꼴: 시스템 글꼴 (Segoe UI·맑은 고딕 / SF·Apple SD Gothic Neo). 따로 내려받지 않음
 
 ## 한계
