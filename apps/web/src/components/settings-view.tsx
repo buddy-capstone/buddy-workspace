@@ -26,7 +26,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">설정</h1>
+      <h1 className="mb-6 ios-title">설정</h1>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="설정 항목" className="flex gap-1 overflow-x-auto lg:sticky lg:top-8 lg:flex-col lg:self-start">
           {TABS.map(item => (
@@ -111,7 +111,7 @@ function Group({ id, title, children }: { id?: string; title: string; children: 
   return (
     <section id={id} className="scroll-mt-20">
       <h2 className="mb-2 text-[15px] font-semibold">{title}</h2>
-      <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface">{children}</div>
+      <div className="flex flex-col overflow-hidden ios-card">{children}</div>
     </section>
   );
 }

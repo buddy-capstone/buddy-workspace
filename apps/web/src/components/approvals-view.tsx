@@ -27,13 +27,13 @@ export function ApprovalsView() {
     <>
       <div className="mb-5">
         <p className="text-xs font-medium text-muted">학생지원팀 · 장학</p>
-        <h1 className="mt-0.5 text-2xl font-semibold">결재 결과 기록 대장</h1>
+        <h1 className="mt-0.5 ios-title">결재 결과 기록 대장</h1>
         <p className="mt-1.5 text-sm text-muted">결재는 학교 전자결재에서 진행 · 여기에는 결과만 기록</p>
       </div>
 
       <section aria-label="기록 대기" className="mb-6">
         <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold">기록 대기<span className="tabular font-normal text-muted">{waiting.length}</span></h2>
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+        <div className="overflow-x-auto ios-card">
           {waiting.length ? (
             <table className="w-full min-w-[640px] text-[13px]">
               <thead><tr className="border-b border-border bg-block text-left text-xs text-muted">
@@ -58,7 +58,7 @@ export function ApprovalsView() {
 
       <section aria-label="기록 완료">
         <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold">기록 완료<span className="tabular font-normal text-muted">{recorded.length}</span></h2>
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+        <div className="overflow-x-auto ios-card">
           {recorded.length ? (
             <table className="w-full min-w-[820px] text-[13px]">
               <thead><tr className="border-b border-border bg-block text-left text-xs text-muted">

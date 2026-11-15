@@ -291,7 +291,7 @@ export function WorkCardEditor({ plan, ownerId, today, onChange, onAttach, onFie
   );
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-border bg-surface text-left">
+    <article className="overflow-hidden ios-card text-left shadow-soft">
       <header className="flex h-11 items-center gap-2 border-b border-border pl-4 pr-1.5">
         <span aria-hidden="true" className="grid size-5 place-items-center rounded-md bg-accent text-[10px] font-semibold text-accent-foreground">b</span>
         <span className="text-[13px] font-medium">업무 카드</span>
@@ -339,7 +339,7 @@ export function WorkCardEditor({ plan, ownerId, today, onChange, onAttach, onFie
 /** A card that is no longer a draft: what it was and what became of it. */
 export function WorkCardSummary({ plan, action }: { plan: ActionPlan; action?: { label: string; run: () => void } }) {
   return (
-    <article className="flex items-center gap-3 rounded-2xl border border-border bg-surface py-3 pl-4 pr-3 text-left">
+    <article className="flex items-center gap-3 rounded-2xl bg-surface py-3 pl-4 pr-3 text-left shadow-soft">
       <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-md bg-accent text-[10px] font-semibold text-accent-foreground">b</span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-sm font-semibold ${plan.status === 'discarded' ? 'text-muted line-through' : ''}`}>{plan.title || '이름 없는 업무'}</span>

@@ -85,7 +85,7 @@ function Shell() {
     return (
       <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => setView(id)}
         aria-label={collapsed ? `${item.label}${count > 0 ? ` ${count}건` : ''}` : undefined} title={collapsed ? item.label : undefined}
-        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'bg-stat text-accent' : 'text-muted hover:bg-stat hover:text-foreground'}`}>
+        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'bg-stat text-accent' : 'text-foreground hover:bg-block'}`}>
         <Icon name={item.icon} size={18} />
         {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {count > 0 && (collapsed
@@ -97,10 +97,10 @@ function Shell() {
   const pad = collapsed ? 'items-center px-4' : 'px-5';
 
   return (
-    <div className={`min-h-dvh transition-[padding] duration-300 ${collapsed ? 'md:pl-19' : 'md:pl-70'}`}>
+    <div className={`min-h-dvh transition-[padding] duration-300 ${collapsed ? 'md:pl-23' : 'md:pl-74'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">본문으로 이동</a>
 
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-surface shadow-nav transition-[width] duration-300 md:flex ${collapsed ? 'w-19' : 'w-70'}`}>
+      <aside className={`fixed inset-y-2 left-2 z-30 hidden flex-col rounded-3xl bg-surface shadow-nav transition-[width] duration-300 md:flex ${collapsed ? 'w-19' : 'w-70'}`}>
         <div className={`relative flex items-center gap-2 pb-5 pt-6 ${collapsed ? 'justify-center px-4' : 'px-6'}`}>
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
           {!collapsed && <strong className="whitespace-nowrap text-xl font-semibold">BUDDY</strong>}
@@ -113,7 +113,7 @@ function Shell() {
         <div className={`flex flex-col gap-2 pb-5 ${pad}`}>
           {canWork && <NewMenu collapsed={collapsed} />}
           <button type="button" onClick={() => setCommandOpen(true)} aria-label={collapsed ? '검색' : undefined} title={collapsed ? '검색 (Ctrl K)' : undefined}
-            className={`flex h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full bg-block text-sm text-muted outline-none transition-colors hover:bg-block-strong focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'}`}>
+            className={`flex h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full bg-block-strong text-sm text-muted outline-none transition-colors hover:bg-[var(--ios-fill-2)] focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'}`}>
             <Icon name="search" size={18} />
             {!collapsed && <><span>검색</span><Kbd className="ml-auto text-xs">Ctrl K</Kbd></>}
           </button>
@@ -139,7 +139,7 @@ function Shell() {
         <div className={`border-t border-border ${collapsed ? 'flex justify-center px-4 py-5' : 'px-5 py-4'}`}><ProfileMenu collapsed={collapsed} onReset={() => setResetOpen(true)} /></div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-surface/90 px-4 shadow-soft backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-background/80 px-4 backdrop-blur-xl md:hidden">
         <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <strong>BUDDY</strong>
         <div className="ml-auto flex items-center gap-1">
@@ -160,17 +160,17 @@ function Shell() {
         {view === 'settings' && <SettingsView onReset={() => setResetOpen(true)} />}
       </main>
 
-      {canWork && view !== 'assistant' && <div className="fixed bottom-20 right-4 z-30 md:hidden"><NewMenu floating /></div>}
-      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col bg-surface/95 shadow-[0_-8px_24px_rgb(0_0_0/0.05)] backdrop-blur md:hidden">
+      {canWork && view !== 'assistant' && <div className="fixed bottom-24 right-4 z-30 md:hidden"><NewMenu floating /></div>}
+      <nav aria-label="주 메뉴" className="fixed inset-x-3 bottom-3 z-30 grid auto-cols-fr grid-flow-col rounded-full bg-surface/85 p-1 shadow-nav backdrop-blur-xl md:hidden">
         {tabItems.map(id => (
           <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}
-            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs outline-none ${view === id ? 'font-semibold text-accent' : 'text-muted'}`}>
+            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none ${view === id ? 'bg-stat text-accent' : 'text-foreground'}`}>
             <Icon name={NAV[id].icon} size={18} />{NAV[id].label}
             {(badges[id] ?? 0) > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 size-2 rounded-full bg-accent" />}
           </button>
         ))}
         {all.length > 5 && (
-          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs outline-none ${tabItems.includes(view) ? 'text-muted' : 'font-semibold text-accent'}`}>
+          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none ${tabItems.includes(view) ? 'text-foreground' : 'bg-stat text-accent'}`}>
             <Icon name="grid" size={18} />전체
           </button>
         )}

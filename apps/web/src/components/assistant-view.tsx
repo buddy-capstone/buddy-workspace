@@ -40,7 +40,7 @@ export function AssistantView() {
 
   return (
     <div data-view="assistant" className="flex h-[calc(100dvh-112px)] flex-col md:h-dvh">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 md:px-8">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-xl md:px-8">
         <span aria-hidden="true" className="grid size-9 place-items-center rounded-2xl bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <div className="min-w-0 leading-5">
           <h1 className="text-[15px] font-semibold">BUDDY AI</h1>
@@ -53,9 +53,9 @@ export function AssistantView() {
       </header>
 
       {engine === 'ollama' ? <OllamaChat /> : <>
-        <div className="min-h-0 flex-1 overflow-y-auto bg-block-strong/50">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
           <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 py-5">
-            <p className="tabular mx-auto rounded-full bg-foreground/8 px-3 py-1 text-xs text-foreground/60">{today.slice(0, 4)}년 {formatDay(today)}</p>
+            <p className="tabular mx-auto px-3 py-1 text-xs font-medium text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
             {chat.length === 0 && (
               <div className="flex gap-2.5">
                 <Avatar name="b" size={36} accent className="rounded-2xl" />
@@ -105,7 +105,7 @@ export function AssistantView() {
 
 function Starters({ label, items, onPick }: { label: string; items: string[]; onPick: (value: string) => void }) {
   return (
-    <div className="max-w-[520px] overflow-hidden rounded-2xl rounded-tl-md bg-surface">
+    <div className="max-w-[520px] overflow-hidden rounded-[20px] bg-bubble">
       <p className="px-4 pb-1 pt-3 text-xs font-medium text-muted">{label}</p>
       <ul className="pb-1.5">
         {items.map(item => (
@@ -126,9 +126,9 @@ function Mine({ message }: { message: ChatMessage }) {
       <time className="tabular shrink-0 pb-0.5 text-[11px] text-foreground/50">{timeOf(message.at)}</time>
       <div className="flex max-w-[78%] flex-col items-end gap-1">
         {message.files?.map(name => (
-          <span key={name} className="flex items-center gap-2 rounded-2xl rounded-tr-md bg-surface px-3 py-2 text-[13px]"><FileGlyph extension={name.slice(name.lastIndexOf('.') + 1)} size={22} /><span className="max-w-56 truncate font-medium">{name}</span></span>
+          <span key={name} className="flex items-center gap-2 rounded-[20px] rounded-br-md bg-bubble px-3 py-2 text-[13px]"><FileGlyph extension={name.slice(name.lastIndexOf('.') + 1)} size={22} /><span className="max-w-56 truncate font-medium">{name}</span></span>
         ))}
-        {message.text && <p className="whitespace-pre-wrap rounded-2xl rounded-tr-md bg-accent px-3.5 py-2 text-[15px] leading-relaxed text-accent-foreground">{message.text}</p>}
+        {message.text && <p className="whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-3.5 py-2 text-[15px] leading-relaxed text-accent-foreground">{message.text}</p>}
       </div>
     </div>
   );
@@ -154,7 +154,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         {showName && <span className="text-xs font-medium text-foreground/70">BUDDY AI</span>}
         <div className="flex max-w-full items-end gap-1.5">
-          <div className="min-w-0 max-w-[520px] rounded-2xl rounded-tl-md bg-surface px-3.5 py-2 text-[15px] leading-relaxed">
+          <div className="min-w-0 max-w-[520px] rounded-[20px] rounded-bl-md bg-bubble px-3.5 py-2 text-[15px] leading-relaxed">
             <p className={reply?.intent === 'refuse' ? 'font-medium' : ''}>{message.text}</p>
             {reply && reply.lines.length > 0 && (
               <ul className="mt-1 flex flex-col gap-0.5">
@@ -166,7 +166,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
         </div>
 
         {reply && reply.items.length > 0 && (
-          <ul className="w-full max-w-[520px] overflow-hidden rounded-2xl bg-surface py-1">
+          <ul className="w-full max-w-[520px] overflow-hidden rounded-[20px] bg-bubble py-1">
             {reply.items.map(item => (
               <li key={`${item.kind}-${item.id}`}>
                 <button type="button" onClick={() => go(item)} className="flex min-h-11 w-full items-center gap-3 px-3.5 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat">

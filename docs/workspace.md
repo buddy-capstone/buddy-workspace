@@ -102,7 +102,7 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 
 ## 화면별 모양
 
-화면마다 그 기능에 맞는 구조를 쓴다. 색은 흰색·회색에 BUDDY 보라 하나만 쓴다(파일 종류 아이콘과 폴더만 예외).
+화면마다 그 기능에 맞는 구조를 쓴다. 색과 부품 모양은 Apple iOS and iPadOS 26 키트(Figma 파일 `yXO3G7WordsZZ6TnoJgB7i`에 연결된 라이브러리)를 따른다: 회색 바탕 위 흰 카드, 파란 강조색, 녹색 토글, iOS 세그먼트, 떠 있는 사이드바와 모바일 탭바, 메시지 앱 말풍선. 파일 종류 아이콘과 노란 폴더는 예외로 색을 쓴다.
 
 | 화면 | 구조 | 참고한 것 |
 |---|---|---|
@@ -181,7 +181,7 @@ pnpm.cmd test:connected # build 후. 웹 프록시 → FastAPI 연결 검사
 
 ```
 apps/web/src/
-├─ app/                    layout, page, globals.css(HeroUI 테마 + BUDDY 보라)
+├─ app/                    layout, page, globals.css(HeroUI 테마 + iOS 26 키트 색)
 ├─ components/
 │  ├─ workspace.tsx        앱 틀, 메뉴, 새로 만들기, 부서 전환, 검색, 카드 창, 초대 창
 │  ├─ workspace-context.tsx 상태·저장·모든 동작

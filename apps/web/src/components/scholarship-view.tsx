@@ -61,7 +61,7 @@ export function ScholarshipView() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted">학생지원팀 · 장학 · 추천형</p>
-          <h1 className="mt-0.5 text-2xl font-semibold leading-tight">{program.name}</h1>
+          <h1 className="mt-0.5 ios-title leading-tight">{program.name}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onPress={() => setRules(true)}>규정</Button>
@@ -71,7 +71,7 @@ export function ScholarshipView() {
         </div>
       </div>
 
-      <dl className="mb-4 grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface text-sm lg:grid-cols-4">
+      <dl className="mb-4 grid grid-cols-2 overflow-hidden ios-card text-sm lg:grid-cols-4">
         {([
           ['회차', program.round],
           ['규칙 버전', program.ruleVersion],
@@ -89,7 +89,7 @@ export function ScholarshipView() {
       </dl>
 
       {/* Process steps: where every application stands, and a filter at the same time */}
-      <ol aria-label="단계" className="mb-4 flex overflow-x-auto rounded-xl border border-border bg-surface [scrollbar-width:none]">
+      <ol aria-label="단계" className="mb-4 flex overflow-x-auto ios-card [scrollbar-width:none]">
         {[{ id: 'all' as const, label: '전체' }, ...PHASES].map((item, index) => {
           const count = item.id === 'all' ? cases.length : cases.filter(record => phaseOf(record.state) === item.id).length;
           const active = phase === item.id;
@@ -113,9 +113,9 @@ export function ScholarshipView() {
         <SearchField label="신청 건 검색" placeholder="접수번호·이름 검색" value={query} onChange={setQuery} className="ml-auto w-full sm:w-64" />
       </div>
 
-      {!rows.length ? <Empty icon="award" className="rounded-xl border border-border bg-surface">{cases.length ? '조건에 맞는 신청 건이 없어요' : '이 역할에서 볼 수 있는 신청 건이 없어요'}</Empty> : (
+      {!rows.length ? <Empty icon="award" className="ios-card">{cases.length ? '조건에 맞는 신청 건이 없어요' : '이 역할에서 볼 수 있는 신청 건이 없어요'}</Empty> : (
         <>
-          <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
+          <div className="hidden overflow-x-auto ios-card md:block">
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="border-b border-border bg-block text-left text-xs text-muted">
@@ -147,7 +147,7 @@ export function ScholarshipView() {
               </tfoot>
             </table>
           </div>
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface md:hidden">
+          <ul className="flex flex-col divide-y divide-border overflow-hidden ios-card md:hidden">
             {rows.map(record => (
               <li key={record.id}>
                 <button type="button" onClick={() => openCase(record.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none active:bg-stat">

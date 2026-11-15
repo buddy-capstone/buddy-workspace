@@ -167,20 +167,21 @@ export function Meta({ items }: { items: ReactNode[] }) {
 }
 
 /**
- * Toggle group from the Toggles UI kit: "pill" puts the chosen option on a white pill over a gray track,
- * "underline" marks it with an accent line (tabs inside a dialog). Idle options are gray, disabled lighter.
+ * iOS 26 Segmented control: a 32px capsule track (Fills/Tertiary) with the chosen
+ * segment on a white capsule, labels 13pt (semibold when chosen). "underline"
+ * marks the choice with an accent line for tabs inside a dialog.
  */
 export function Segmented<T extends string>({ value, options, onChange, label, variant = 'pill' }: { value: T; options: { id: T; label: string; count?: number; disabled?: boolean }[]; onChange: (id: T) => void; label: string; variant?: 'pill' | 'underline' }) {
   const pill = variant === 'pill';
   return (
-    <div role="group" aria-label={label} className={`inline-flex w-fit max-w-full self-start overflow-x-auto [scrollbar-width:none] ${pill ? 'gap-1 rounded-full bg-block-strong p-1' : 'gap-2'}`}>
+    <div role="group" aria-label={label} className={`inline-flex w-fit max-w-full self-start overflow-x-auto [scrollbar-width:none] ${pill ? 'gap-1 rounded-full bg-block-strong p-0.5' : 'gap-2'}`}>
       {options.map(option => {
         const active = value === option.id;
-        const tone = option.disabled ? 'text-control-hover' : active ? 'text-foreground' : 'text-muted hover:text-foreground';
-        const shape = pill ? `h-9 rounded-full px-4 ${active ? 'bg-surface' : ''}` : `h-10 rounded-[4px] border-b-2 px-3 ${active ? 'border-accent' : 'border-transparent'}`;
+        const tone = option.disabled ? 'text-control-hover' : 'text-foreground';
+        const shape = pill ? `h-7 rounded-full px-3.5 text-[13px] ${active ? 'bg-surface font-semibold shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]' : 'font-medium'}` : `h-10 rounded-[4px] border-b-2 px-3 text-sm font-medium ${active ? 'border-accent' : 'border-transparent text-muted'}`;
         return (
           <button key={option.id} type="button" aria-pressed={active} disabled={option.disabled} onClick={() => onChange(option.id)}
-            className={`flex items-center gap-1.5 whitespace-nowrap text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed ${shape} ${tone}`}>
+            className={`flex items-center gap-1.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed ${shape} ${tone}`}>
             {option.label}
             {option.count != null && <span className="tabular text-xs">{option.count}</span>}
           </button>
@@ -200,25 +201,25 @@ function ControlText({ label, description }: { label: ReactNode; description?: R
   );
 }
 
-/** On/off switch (Toggles UI kit, small 36x20): gray track when off, accent track when on, white knob with a light shadow. */
+/** iOS 26 Toggle - Switch: 64x28 capsule, green when on, gray when off, 39x24 white capsule knob. */
 export function Switch({ checked, onChange, label, description, disabled, hideLabel }: { checked: boolean; onChange: (checked: boolean) => void; label: string; description?: ReactNode; disabled?: boolean; hideLabel?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={hideLabel ? label : undefined} disabled={disabled} onClick={() => onChange(!checked)}
       className={`group inline-flex min-h-9 shrink-0 gap-3 rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${description ? 'items-start' : 'items-center'}`}>
-      <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${description ? 'mt-0.5' : ''} ${checked ? 'bg-accent' : 'bg-control-off'}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-[var(--shadow-knob)] transition-[left] ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+      <span className={`relative h-7 w-16 shrink-0 rounded-full transition-colors ${description ? 'mt-0.5' : ''} ${checked ? 'bg-success' : 'bg-control-off'}`}>
+        <span className={`absolute top-0.5 h-6 w-[39px] rounded-full bg-white shadow-[var(--shadow-knob)] transition-[left] ${checked ? 'left-[23px]' : 'left-0.5'}`} />
       </span>
       {!hideLabel && <ControlText label={label} description={description} />}
     </button>
   );
 }
 
-/** Checkbox (Toggles UI kit, small 20px): white box with a gray line, a gray check preview on hover, accent fill with a white check when on. */
+/** Checkbox drawn as the iOS circular checkmark: gray ring when off, blue filled circle with a white check when on. */
 export function Checkbox({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; description?: ReactNode; disabled?: boolean }) {
   return (
     <label className={`group inline-flex min-h-9 shrink-0 gap-3 ${description ? 'items-start' : 'items-center'} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} className="peer sr-only" />
-      <span className={`relative grid size-5 shrink-0 place-items-center rounded-[4px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${description ? 'mt-0.5' : ''} ${checked ? 'border-accent bg-accent' : 'border-control-off bg-white group-hover:border-control-hover'}`}>
+      <span className={`relative grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${description ? 'mt-0.5' : ''} ${checked ? 'border-accent bg-accent' : 'border-control-off bg-white group-hover:border-control-hover'}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={checked ? '/controls/check-on.svg' : '/controls/check-hover.svg'} width={16} height={16} alt="" className={checked ? '' : 'opacity-0 transition-opacity group-hover:opacity-100'} />
       </span>
@@ -247,18 +248,18 @@ export function RadioGroup<T extends string>({ value, options, onChange, label, 
   );
 }
 
-/** Field look without size, for inputs that set their own width or height. */
-export const inputBase = 'rounded-full border border-border bg-surface px-4 text-sm outline-none transition-colors placeholder:text-muted hover:border-foreground/20 focus:border-accent focus:ring-2 focus:ring-accent/20';
+/** iOS text field look without size: gray fill (Fills/Tertiary), no outline until focused. */
+export const inputBase = 'rounded-xl border border-transparent bg-block-strong px-4 text-[15px] outline-none transition-colors placeholder:text-[var(--ios-label-3)] focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20';
 export const inputClass = `${inputBase} h-11 w-full`;
-/** Multi-line field: same look with 16px corners. */
-export const textareaClass = 'w-full rounded-2xl border border-border bg-surface p-4 text-sm outline-none transition-colors placeholder:text-muted hover:border-foreground/20 focus:border-accent focus:ring-2 focus:ring-accent/20';
+/** Multi-line field: same look. */
+export const textareaClass = 'w-full rounded-xl border border-transparent bg-block-strong p-4 text-[15px] outline-none transition-colors placeholder:text-[var(--ios-label-3)] focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20';
 
 /** Search field with the icon inside the pill. */
 export function SearchField({ label, placeholder, value, onChange, className }: { label: string; placeholder: string; value: string; onChange: (value: string) => void; className?: string }) {
   return (
     <label className={`relative block ${className ?? ''}`}>
       <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-[13px] text-muted" />
-      <input aria-label={label} type="search" placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} className={`${inputClass} border-transparent pl-11 shadow-soft`} />
+      <input aria-label={label} type="search" placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} className={`${inputClass} rounded-full pl-11`} />
     </label>
   );
 }

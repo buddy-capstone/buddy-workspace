@@ -60,7 +60,7 @@ export function CalendarView() {
 
   return (
     <div data-view="calendar" className="grid grid-cols-1 gap-5 lg:h-[calc(100dvh-72px)] lg:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+      <section className="flex min-h-0 flex-col overflow-hidden ios-card">
         <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <Button size="sm" variant="outline" onPress={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>오늘</Button>
           <Button isIconOnly size="sm" variant="ghost" aria-label="이전 달" onPress={() => shift(-1)}><Icon name="chevron" size={16} className="rotate-180" /></Button>
@@ -92,7 +92,7 @@ export function CalendarView() {
         </div>
       </section>
 
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+      <aside className="flex min-h-0 flex-col overflow-hidden ios-card">
         <header className="border-b border-border px-5 py-4">
           <p className="text-xs text-muted">{selected === today ? '오늘' : dueLabel(selected, today)}</p>
           <h2 className="text-lg font-semibold">{formatDay(selected)}</h2>

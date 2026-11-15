@@ -536,7 +536,7 @@ function DocumentViewer({ document, versions, onClose, onSelect, onOpenCase, onD
               <span className="ml-auto"><Segmented label="버전" value={document.id} onChange={onSelect} options={versions.map(version => ({ id: version.id, label: `v${version.version}${version.isLatest ? ' 최신' : ''}` }))} /></span>
             )}
           </div>
-          {kind === 'text' && <pre className="min-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface p-6 font-sans text-[15px] leading-relaxed">{document.text}</pre>}
+          {kind === 'text' && <pre className="min-h-[50vh] overflow-auto whitespace-pre-wrap rounded-2xl bg-block p-6 font-sans text-[15px] leading-relaxed">{document.text}</pre>}
           {kind === 'table' && (
             <div className="max-h-[70vh] overflow-auto rounded-xl border border-border">
               {caption && <p className="border-b border-border px-4 py-2 text-[13px] text-muted">{caption}</p>}

@@ -20,7 +20,7 @@ const LIMIT = 6;
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-surface">
+    <section className="flex min-w-0 flex-col ios-card">
       <header className="flex h-12 items-center gap-2 border-b border-border pl-5 pr-2">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         {action && <div className="ml-auto">{action}</div>}
@@ -37,7 +37,7 @@ function More({ label, onPress }: { label: string; onPress: () => void }) {
 /** One row of numbers in a single box, split by lines. */
 function Figures({ items }: { items: { label: string; value: number; onPress: () => void }[] }) {
   return (
-    <nav aria-label="바로 가기" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-surface sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
+    <nav aria-label="바로 가기" className="grid grid-cols-2 overflow-hidden ios-card sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {items.map(item => (
         <button key={item.label} type="button" onClick={item.onPress} aria-label={`${item.label} ${item.value}건`}
           className="flex flex-col gap-1 border-border px-5 py-4 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(n+3)]:border-t sm:[&+&]:border-l">
@@ -100,7 +100,7 @@ export function HomeView() {
     <div className="flex flex-col gap-5">
       <div>
         <p className="text-sm text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
-        <h1 className="mt-0.5 text-2xl font-semibold">오늘</h1>
+        <h1 className="mt-0.5 ios-title">오늘</h1>
       </div>
 
       {drafts.length > 0 && (

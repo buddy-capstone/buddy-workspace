@@ -54,7 +54,7 @@ export function TasksView() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">업무함</h1>
+        <h1 className="ios-title">업무함</h1>
         <span className="tabular text-sm text-muted">{data.works.length}</span>
         <div className="ml-auto flex items-center gap-2">
           <Segmented label="보기" value={layout} onChange={setLayout} options={[{ id: 'board', label: '보드' }, { id: 'table', label: '표' }]} />
@@ -82,7 +82,7 @@ export function TasksView() {
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+        <div className="overflow-x-auto ios-card">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted">
@@ -139,7 +139,7 @@ function WorkCard({ work, tasks, documents, today, onOpen }: { work: Work; tasks
   const conditions = work.requirements.length;
   return (
     <button type="button" onClick={onOpen} aria-label={`${work.title} 열기`}
-      className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface p-3 text-left outline-none transition-colors hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent">
+      className="flex flex-col gap-2.5 rounded-2xl bg-surface p-3.5 text-left outline-none transition-shadow hover:shadow-soft focus-visible:ring-2 focus-visible:ring-accent">
       <strong className="line-clamp-2 text-sm font-medium leading-snug">{work.title}</strong>
       <Bar done={done} total={tasks.length} />
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">

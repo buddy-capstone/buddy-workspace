@@ -30,7 +30,7 @@ export function AuditView() {
     <div className="mx-auto w-full max-w-[860px]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">이력</h1>
+          <h1 className="ios-title">이력</h1>
           <p className="tabular mt-1.5 text-sm text-muted">기록 {data.audit.length}건 · 이 브라우저에만 저장</p>
         </div>
         <SearchField label="이력 검색" placeholder="대상·내용 검색" value={query} onChange={value => { setQuery(value); setLimit(PAGE); }} className="w-full sm:w-64" />
@@ -66,7 +66,7 @@ export function AuditView() {
           ))}
           {rows.length > limit && <div className="flex justify-center py-3"><Button variant="outline" onPress={() => setLimit(limit + PAGE)}>더 보기 ({rows.length - limit})</Button></div>}
         </>
-      ) : <Empty icon="history" className="rounded-2xl border border-border bg-surface">기록이 없어요</Empty>}
+      ) : <Empty icon="history" className="ios-card">기록이 없어요</Empty>}
     </div>
   );
 }

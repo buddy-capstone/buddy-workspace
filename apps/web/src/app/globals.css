@@ -2,41 +2,80 @@
 @import "@heroui/styles";
 
 /*
- * BUDDY theme on top of HeroUI. Layout follows the SnowUI dashboard kit
- * (MIT, snowui.byewind.com): white canvas, borderless light-gray blocks,
- * soft stat cards. The signature purple #603CFF is the only accent.
+ * BUDDY theme in the look of Apple's "iOS and iPadOS 26" Figma kit
+ * (library in Figma file yXO3G7WordsZZ6TnoJgB7i). Values are the kit's
+ * Light-mode color variables: grouped gray canvas, white 26px cards with no
+ * outline, hairline separators, a floating sidebar, system blue for actions,
+ * green switches and gray capsule controls.
  */
 :root {
-  --accent: #603cff;
+  /* Accents */
+  --ios-blue: #0088ff;
+  --ios-green: #34c759;
+  --ios-red: #ff383c;
+  --ios-orange: #ff8d28;
+  /* Labels */
+  --ios-label: #000000;
+  --ios-label-2: rgb(60 60 67 / 0.6);
+  --ios-label-3: rgb(60 60 67 / 0.3);
+  /* Backgrounds (Grouped): Primary canvas, Secondary cards */
+  --ios-grouped: #f2f2f7;
+  --ios-card: #ffffff;
+  /* Fills */
+  --ios-fill-1: rgb(120 120 120 / 0.2);
+  --ios-fill-2: rgb(120 120 128 / 0.16);
+  --ios-fill-3: rgb(118 118 128 / 0.12);
+  --ios-fill-4: rgb(116 116 128 / 0.08);
+  /* Separators */
+  --ios-separator: #e6e6e6;
+  --ios-separator-opaque: #c6c6c8;
+  /* Received message bubble (Messages) */
+  --ios-bubble: #e9e9eb;
+
+  --accent: var(--ios-blue);
   --accent-foreground: #ffffff;
-  --focus: #603cff;
-  /* Soft gray canvas; white rounded panels float on it like the sidebar. */
-  --background: #f7f7f8;
-  --block: #f7f7f9;
-  --block-strong: #efeff3;
-  --stat: #f1efff;
+  --focus: var(--ios-blue);
+  --foreground: var(--ios-label);
+  --muted: var(--ios-label-2);
+  --background: var(--ios-grouped);
+  --surface: var(--ios-card);
+  --danger: var(--ios-red);
+  --success: var(--ios-green);
+  --warning: var(--ios-orange);
+  --default: var(--ios-fill-3);
+  --default-foreground: var(--ios-label);
+  --border: var(--ios-separator);
+  --separator: var(--ios-separator);
+  /* Gray fields and blocks inside a white card. */
+  --block: var(--ios-fill-4);
+  --block-strong: var(--ios-fill-3);
+  /* Hover and selected rows: gray fill, the label turns blue (Sidebar Row - Selected). */
+  --stat: var(--ios-fill-3);
+  --chip: var(--ios-fill-3);
   --radius: 0.625rem;
-  /* Switch, checkbox and radio grays from the Toggles UI kit (Figma 8tz7c9PHB91ILkwtlIxyUe). */
-  --control-off: #d2d5da;
-  --control-hover: #9ca3af;
-  /* Count pill from the InsureTech Notification card (Figma r2ZwxJAcnreZeJOT7tgY16). */
-  --chip: #eef0f4;
+  /* Switch off track and checkbox ring. */
+  --control-off: rgb(120 120 128 / 0.16);
+  --control-hover: var(--ios-label-3);
 }
 
 @theme inline {
-  /* Same system stack Claude falls back to: Segoe UI + 맑은 고딕 on Windows, SF + Apple SD Gothic Neo on macOS. */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  /* SF Pro on Apple devices; Segoe UI + 맑은 고딕 on Windows. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
   --color-block: var(--block);
   --color-block-strong: var(--block-strong);
   --color-stat: var(--stat);
-  /* Neutral shadows only: the sidebar's, and a lighter one for the panels on the canvas. */
-  --shadow-nav: 0 16px 22px rgb(0 0 0 / 0.07);
-  --shadow-soft: 0 8px 24px rgb(0 0 0 / 0.05);
-  --shadow-knob: 0 2px 4px rgb(39 39 39 / 0.1);
+  --color-bubble: var(--ios-bubble);
+  --color-success: var(--success);
+  /* Floating surfaces (sidebar, tab bar, toolbars) cast a wide soft shadow; cards on the canvas have none. */
+  --shadow-nav: 0 8px 40px rgb(0 0 0 / 0.12);
+  --shadow-soft: 0 2px 12px rgb(0 0 0 / 0.06);
+  --shadow-knob: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.06);
   --color-control-off: var(--control-off);
   --color-control-hover: var(--control-hover);
   --color-chip: var(--chip);
+  /* Kit corners: grouped table views and sidebars 26px. */
+  --radius-3xl: 1.625rem;
 }
 
 html { height: 100%; }
@@ -46,22 +85,32 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
 }
 
-/* One surface style everywhere: white, 24px corners (InsureTech UI Cards), soft shadow, no border. */
-.card { border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow-soft); }
+/* Grouped table view: white, 26px corners, no outline on the gray canvas. */
+.ios-card { border-radius: 1.625rem; background: var(--surface); }
+/* Large Title (34pt bold in the kit, a little smaller on the web). */
+.ios-title { font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
 
-/* Sidebar language on HeroUI parts: pill buttons at the nav-item height, pill menu rows, rounder dialogs. */
-.button { border-radius: 9999px; }
+/* HeroUI parts in iOS shapes: capsule buttons; secondary buttons are gray glass capsules without an outline. */
+.button { border-radius: 9999px; font-weight: 600; }
 .button--md { height: 2.75rem; padding-inline: 1.25rem; }
 .button--sm { height: 2.25rem; padding-inline: 0.875rem; }
 .button--icon-only.button--md { width: 2.75rem; padding-inline: 0; }
 .button--icon-only.button--sm { width: 2.25rem; padding-inline: 0; }
-.menu-item { border-radius: 9999px; padding-inline: 0.75rem; }
-.modal__dialog:not(.modal__dialog--full) { border-radius: 1.5rem; }
+.button--outline { border-width: 0; --button-bg: var(--ios-fill-3); --button-bg-hover: var(--ios-fill-2); --button-bg-pressed: var(--ios-fill-1); --button-fg: var(--accent); }
+.button--secondary { --button-bg: var(--ios-fill-3); --button-bg-hover: var(--ios-fill-2); --button-fg: var(--accent); }
+.button--ghost { --button-fg: var(--accent); }
+.menu-item { border-radius: 0.75rem; padding-inline: 0.75rem; }
+.modal__dialog:not(.modal__dialog--full) { border-radius: 1.625rem; }
+
+/* Grouped list rows: separators start where the text starts, like UITableView. */
+.divide-y.divide-border > :not(:last-child) { border-bottom-width: 0; }
+.divide-y.divide-border > * + * { border-top-width: 0; box-shadow: inset 16px 0 0 var(--surface), inset 0 1px 0 var(--ios-separator); }
 
 .tabular { font-variant-numeric: tabular-nums; }
 
