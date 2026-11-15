@@ -2,41 +2,60 @@
 @import "@heroui/styles";
 
 /*
- * BUDDY theme on top of HeroUI. Layout follows the SnowUI dashboard kit
- * (MIT, snowui.byewind.com): white canvas, borderless light-gray blocks,
- * soft stat cards. The signature purple #603CFF is the only accent.
+ * BUDDY theme on top of HeroUI, in the look of the Wireframes Kit
+ * (Figma qdYr1UN0qOpFoU7yHWqcIP): black on white and grays, thin outlines
+ * instead of shadows, 12px cards with 8px parts inside, solid black pills for
+ * the main action and 2px-outlined pills for the others. The kit's color
+ * styles are the values below; changing --accent recolors the whole app.
  */
 :root {
-  --accent: #603cff;
+  /* Kit styles: normal, subtle-dark, subtle-light, background, surface. */
+  --ink: #19191b;
+  --ink-subtle: #61646b;
+  --line-strong: #afb1b6;
+  --fill: #efeff0;
+  --paper: #fafafa;
+
+  --accent: var(--ink);
   --accent-foreground: #ffffff;
-  --focus: #603cff;
-  /* Soft gray canvas; white rounded panels float on it like the sidebar. */
-  --background: #f7f7f8;
-  --block: #f7f7f9;
-  --block-strong: #efeff3;
-  --stat: #f1efff;
-  --radius: 0.625rem;
-  /* Switch, checkbox and radio grays from the Toggles UI kit (Figma 8tz7c9PHB91ILkwtlIxyUe). */
+  --focus: var(--ink);
+  --foreground: var(--ink);
+  --muted: var(--ink-subtle);
+  --background: var(--paper);
+  --default: var(--fill);
+  --default-foreground: var(--ink);
+  /* A little darker than the kit's card line so rows stay easy to tell apart. */
+  --border: #e2e3e6;
+  --separator: #e9eaec;
+  --block: #f5f5f6;
+  --block-strong: var(--fill);
+  /* Hover and selected surface. */
+  --stat: var(--fill);
+  --chip: var(--fill);
+  --radius: 0.5rem;
   --control-off: #d2d5da;
-  --control-hover: #9ca3af;
-  /* Count pill from the InsureTech Notification card (Figma r2ZwxJAcnreZeJOT7tgY16). */
-  --chip: #eef0f4;
+  --control-hover: var(--line-strong);
 }
 
 @theme inline {
-  /* Same system stack Claude falls back to: Segoe UI + 맑은 고딕 on Windows, SF + Apple SD Gothic Neo on macOS. */
+  /* System stack: Segoe UI + 맑은 고딕 on Windows, SF + Apple SD Gothic Neo on macOS. The kit's Work Sans has no Korean glyphs. */
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
   --color-block: var(--block);
   --color-block-strong: var(--block-strong);
   --color-stat: var(--stat);
-  /* Neutral shadows only: the sidebar's, and a lighter one for the panels on the canvas. */
-  --shadow-nav: 0 16px 22px rgb(0 0 0 / 0.07);
-  --shadow-soft: 0 8px 24px rgb(0 0 0 / 0.05);
-  --shadow-knob: 0 2px 4px rgb(39 39 39 / 0.1);
+  --color-line-strong: var(--line-strong);
+  /* The kit has no shadows: a surface is marked by a 1px outline. */
+  --shadow-nav: 0 0 0 1px var(--border);
+  --shadow-soft: 0 0 0 1px var(--border);
+  --shadow-knob: 0 1px 2px rgb(25 25 27 / 0.2);
   --color-control-off: var(--control-off);
   --color-control-hover: var(--control-hover);
   --color-chip: var(--chip);
+  /* Kit corners: 12px cards, 8px parts inside them. */
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.75rem;
 }
 
 html { height: 100%; }
@@ -51,17 +70,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* One surface style everywhere: white, 24px corners (InsureTech UI Cards), soft shadow, no border. */
-.card { border-radius: 1.5rem; background: var(--surface); box-shadow: var(--shadow-soft); }
-
-/* Sidebar language on HeroUI parts: pill buttons at the nav-item height, pill menu rows, rounder dialogs. */
+/* HeroUI parts in the kit's shapes: pill buttons, 2px-outlined secondary pills, squarer menus and dialogs. */
 .button { border-radius: 9999px; }
 .button--md { height: 2.75rem; padding-inline: 1.25rem; }
 .button--sm { height: 2.25rem; padding-inline: 0.875rem; }
 .button--icon-only.button--md { width: 2.75rem; padding-inline: 0; }
 .button--icon-only.button--sm { width: 2.25rem; padding-inline: 0; }
-.menu-item { border-radius: 9999px; padding-inline: 0.75rem; }
-.modal__dialog:not(.modal__dialog--full) { border-radius: 1.5rem; }
+.button--outline { border-width: 2px; border-color: var(--ink); --button-bg: var(--paper); --button-bg-hover: var(--fill); }
+.menu-item { border-radius: 0.5rem; padding-inline: 0.75rem; }
+.modal__dialog:not(.modal__dialog--full) { border-radius: 0.75rem; }
+
+/* Kit "Placeholder": the gray box with a darker 2px line that stands for a picture or a preview. */
+.placeholder-box { border: 2px solid var(--line-strong); border-radius: 0.5rem; background: var(--fill); }
+/* Kit tag on a picture: white text on half-transparent black. */
+.tag-dark { border-radius: 0.5rem; background: rgb(0 0 0 / 0.5); color: #fff; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 

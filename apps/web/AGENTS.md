@@ -19,6 +19,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 로그인·서버 인가·서버 DB는 없다. 역할별 화면 제한을 보안으로 설명하지 않는다. 초대 링크는 같은 브라우저 안에서만 열리므로 실제 공유로 설명하지 않는다.
 - 실제 모델은 AI 채팅의 Ollama 방식(`components/ollama-chat.tsx` → `app/api/backend/agent`)뿐이다. 기본 꺼짐이고 API 고정 합성 5건만 본다. 그 외 AI 기능은 로컬 규칙이다.
 - 추출 결과의 `decision`은 항상 `null`이다. 상태 전이·권한·금액 판단은 `lib/scholarship/model.ts`와 `rules.ts`에만 둔다. 컴포넌트에서 직접 상태를 바꾸지 않는다.
-- UI는 HeroUI 3 컴포넌트와 Tailwind 유틸리티를 쓴다. 색은 흰색·회색에 BUDDY 보라(`--accent`)만 쓰고, 화면마다 그 기능에 맞는 구조를 쓴다(`../../docs/workspace.md`의 "화면별 모양").
+- UI는 HeroUI 3 컴포넌트와 Tailwind 유틸리티를 쓴다. 색과 모양은 Wireframes Kit(Figma `qdYr1UN0qOpFoU7yHWqcIP`)를 따른다: 흑백과 회색, 그림자 대신 1px 선, 검정 알약 주 버튼. 값은 `app/globals.css`의 변수에 있다. 화면마다 그 기능에 맞는 구조를 쓴다(`../../docs/workspace.md`의 "화면별 모양").
 - `lib/` 파일끼리는 `.ts` 확장자를 붙여 import한다(`scripts/test-*.mjs`가 Node로 직접 실행).
 - 로직을 바꾸면 `pnpm test:web`을 함께 고친다. 최신 동작과 한계는 `../../docs/workspace.md`에 적는다.

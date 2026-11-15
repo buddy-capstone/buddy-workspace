@@ -161,7 +161,7 @@ function Shell() {
       </main>
 
       {canWork && view !== 'assistant' && <div className="fixed bottom-20 right-4 z-30 md:hidden"><NewMenu floating /></div>}
-      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col bg-surface/95 shadow-[0_-8px_24px_rgb(0_0_0/0.05)] backdrop-blur md:hidden">
+      <nav aria-label="주 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-border bg-surface md:hidden">
         {tabItems.map(id => (
           <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}
             className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs outline-none ${view === id ? 'font-semibold text-accent' : 'text-muted'}`}>
