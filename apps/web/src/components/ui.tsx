@@ -42,6 +42,16 @@ const ICONS = {
   up: 'M12 19V5m-6 6 6-6 6 6',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
   details: 'M4 5h16v14H4ZM14 9h3M14 12h3M14 15h3',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  clip: 'm20 11-8 8a5 5 0 0 1-7-7l8.5-8.5a3.5 3.5 0 0 1 5 5L10 17a2 2 0 0 1-3-3l7.5-7.5',
+  edit: 'M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4',
+  move: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM10 14h6m-2.5-2.5L16 14l-2.5 2.5',
+  newfolder: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 11v6M9 14h6',
+  building: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
+  flag: 'M5 21V4h11l-2 4 2 4H5',
+  text: 'M5 6h14M5 11h14M5 16h9',
+  board: 'M4 5h4v14H4ZM10 5h4v9h-4ZM16 5h4v6h-4Z',
+  tag: 'M4 4h7l9 9-7 7-9-9ZM8 8h.1',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -56,6 +66,29 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
 
 export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 
+/** Person mark: the first letter of the name in a circle. Accent only for the current account. */
+export function Avatar({ name, size = 28, accent = false, className }: { name: string; size?: number; accent?: boolean; className?: string }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.42)) }}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold ${accent ? 'bg-accent text-accent-foreground' : 'bg-block-strong text-foreground/70'} ${className ?? ''}`}>{name.slice(0, 1)}</span>
+  );
+}
+
+/** Overlapping avatars with a "+n" tail. */
+export function AvatarStack({ names, max = 3, size = 24 }: { names: string[]; max?: number; size?: number }) {
+  if (!names.length) return null;
+  return (
+    <span className="flex items-center" aria-label={names.join(', ')}>
+      {names.slice(0, max).map((name, index) => <Avatar key={`${name}-${index}`} name={name} size={size} className={`ring-2 ring-surface ${index ? '-ml-1.5' : ''}`} />)}
+      {names.length > max && <span className="tabular ml-1 text-xs text-muted">+{names.length - max}</span>}
+    </span>
+  );
+}
+
+/** Inline field: looks like text until hovered or focused. Used on work cards and pages. */
+export const inlineBase = 'min-w-0 rounded-lg border border-transparent bg-transparent px-2.5 outline-none transition-colors placeholder:text-muted/70 hover:bg-block focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20';
+export const inlineInput = `${inlineBase} h-9 text-sm`;
+
 export function Dialog({ title, open, onClose, size = 'md', children, footer }: { title: string; open: boolean; onClose: () => void; size?: 'sm' | 'md' | 'lg' | 'cover' | 'full'; children: ReactNode; footer?: ReactNode }) {
   return (
     <Modal.Backdrop isOpen={open} onOpenChange={next => { if (!next) onClose(); }}>
@@ -63,7 +96,7 @@ export function Dialog({ title, open, onClose, size = 'md', children, footer }: 
         <Modal.Dialog aria-label={title} className={size === 'lg' ? 'w-full sm:max-w-[760px]' : undefined}>
           <Modal.CloseTrigger />
           <Modal.Header><Modal.Heading>{title}</Modal.Heading></Modal.Header>
-          <Modal.Body>{children}</Modal.Body>
+          <Modal.Body className="text-foreground">{children}</Modal.Body>
           {footer && <Modal.Footer>{footer}</Modal.Footer>}
         </Modal.Dialog>
       </Modal.Container>
@@ -114,35 +147,6 @@ export function TaskStatusIcon({ status, size = 16 }: { status: TaskStatus; size
   );
 }
 
-/** White rounded panel with the soft shadow; the base surface of every screen. */
-export const cardClass = 'rounded-3xl bg-surface shadow-soft';
-/** List row in the nav-item shape: 44px pill that tints purple on hover. */
-export const rowClass = 'flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent';
-/** Bordered list box: rows split by divider lines so each one reads as its own cell. */
-export const listClass = 'divide-y divide-border overflow-hidden rounded-2xl border border-border';
-
-/** Row order number at the start of a list row. */
-export function RowNumber({ n }: { n: number }) {
-  return <span className="tabular w-5 shrink-0 text-right text-[13px] text-muted">{n}</span>;
-}
-
-/** Small link in a panel header. */
-export const linkClass = 'flex h-9 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent';
-
-/** Group header: a pill that holds the caret, the name and its count. */
-export function ToggleSection({ label, count, open, onToggle, children }: { label: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
-  return (
-    <section className="mb-2">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-11 w-full items-center gap-3 rounded-full bg-surface px-4 text-left shadow-soft outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent">
-        <Icon name="chevron" size={14} className={`text-muted transition-transform ${open ? 'rotate-90' : ''}`} />
-        <span className="text-sm font-medium">{label}</span>
-        <span className="tabular text-[13px] text-muted">{count}</span>
-      </button>
-      {open && <div className="pb-4 pt-4">{children}</div>}
-    </section>
-  );
-}
-
 export function Empty({ icon, children, className }: { icon: IconName; children: ReactNode; className?: string }) {
   return (
     <div className={`flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-sm text-muted ${className ?? ''}`}>
@@ -150,39 +154,6 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
       <span>{children}</span>
     </div>
   );
-}
-
-/** Section: a white rounded panel with its title on top and pill rows inside. */
-export function Panel({ title, count, action, children, className, bodyClassName }: { title?: ReactNode; count?: number; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
-  return (
-    <section className={`flex min-w-0 flex-col p-2 ${cardClass} ${className ?? ''}`}>
-      {title && (
-        <header className="flex h-14 shrink-0 items-center gap-2.5 pl-4 pr-1">
-          <h2 className="text-lg font-medium">{title}</h2>
-          {count != null && <CountPill value={count} />}
-          {action && <div className="ml-auto flex items-center gap-1">{action}</div>}
-        </header>
-      )}
-      <div className={`min-h-0 flex-1 ${bodyClassName ?? ''}`}>{children}</div>
-    </section>
-  );
-}
-
-export function PageHeader({ title, meta, actions }: { title: string; meta?: ReactNode; actions?: ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold leading-tight">{title}</h1>
-        {meta && <div className="mt-1.5 text-sm font-medium text-muted">{meta}</div>}
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
-  );
-}
-
-/** Gray number pill from the InsureTech Notification card. */
-export function CountPill({ value, className }: { value: ReactNode; className?: string }) {
-  return <span className={`tabular inline-flex h-7 min-w-10 items-center justify-center rounded-lg bg-chip px-2.5 text-[13px] font-medium text-foreground ${className ?? ''}`}>{value}</span>;
 }
 
 /** Inline facts separated by dots instead of tag boxes. */

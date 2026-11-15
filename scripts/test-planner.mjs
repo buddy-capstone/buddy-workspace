@@ -44,7 +44,7 @@ test('planner: scholarship request becomes folders, cards, events and a checklis
 
 test('planner: meeting keeps the time; tasks before today are moved to today', () => {
   const plan = draftPlan('내일 오후 3시 장학위원회 회의 잡아줘', TODAY, NOW);
-  assert.equal(plan.kind, 'scholarship'); // "장학" wins over "회의": scholarship rules come first
+  assert.equal(plan.kind, 'meeting'); // a meeting about scholarships is still a meeting
   const meeting = draftPlan('내일 오후 3시 부서 주간 회의 잡아줘', TODAY, NOW);
   assert.equal(meeting.kind, 'meeting');
   assert.equal(meeting.events[0].time, '15:00');

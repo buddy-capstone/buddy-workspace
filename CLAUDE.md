@@ -7,6 +7,8 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
 ## 1. 프로젝트 한 줄
 
 **사용자 통제형 AI 행정업무 워크스페이스. 첫 적용 업무는 대학 장학금 지급이다.**
+
+**제품 구조(2026-11-15 사용자 지시):** 바탕은 어느 부서나 쓰는 공통 업무 공간이다. 구글 드라이브 같은 문서 보관·열기·내려받기, 업무 카드, 캘린더, AI 채팅이 여기에 든다. 장학·결재 기록처럼 특정 부서만 쓰는 기능은 부서 묶음으로 따로 둔다. 장학 업무도 중요하지만 공통 기능이 먼저다.
 사용자가 업무를 설명하면 AI가 업무 프로필(WorkProfile)과 자동화 환경을 구성한다. 이후 문서·일정·검토 업무는 **기관 정책 ∩ 사용자 실제 권한 ∩ 명시적 위임** 안에서만 보조한다.
 
 - 팀: 대전대 캡스톤. 송준혁 `b0h3m3`(팀장, Integration/Backend/QA) · 노예현 `slavehyeon`(Frontend/UX) · 전지민 `aksen1351`(AI/Rules/Evaluation). 역할 배치는 권장안이며 팀 확정 전이다(D20).
@@ -93,12 +95,18 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
 
 ## 6. 현재 저장소 상태와 명세의 차이
 
-웹은 문서·업무 워크스페이스가 바탕이고 장학 모듈이 그 위에 있다. 2026-11-12에 화면을 전면 리디자인하고, 범위를 10 문서 기준으로 줄였다. 상세는 `docs/workspace.md`를 본다.
+웹은 공통 업무 공간(문서 드라이브·업무 카드·캘린더·AI 채팅)이 바탕이고, 부서 전용 기능(학생지원팀의 장학·결재 기록)이 그 위에 붙는다. 2026-11-15에 이 구조로 다시 짰다(브랜치 `feat/workspace-restructure`). 장학 범위는 10 문서 그대로다. 상세는 `docs/workspace.md`를 본다.
+
+- **공통 기능(2026-11-15):**
+  - 업무 카드: AI 채팅이 초안을 만들고, 채팅 문장이나 직접 편집으로 고친 뒤 확인하면 업무·폴더·할 일·일정이 생긴다. AI 없이 직접 만들 수도 있다. 카드의 줄(기한·요청자·필수 조건·함께하는 사람·문서·설명·직접 입력 항목)은 사용자가 켜고 끈다.
+  - 문서: 올리기, 앱 안에서 열기(텍스트·CSV·이미지·PDF), 폴더 zip 내려받기, 새 폴더·이름 바꾸기·이동, 버전, 업무 폴더로 자동 분류, 받은 문서함 정리 제안(확인 후 이동).
+  - 함께하는 사람은 합성 계정 7명에서 고르고, 초대 링크는 같은 브라우저 안에서만 열린다. 서버가 없으므로 실제 공유인 것처럼 표현하지 않는다.
+  - 부서는 학생지원팀·국제교류팀·교무팀·총무팀이고 전용 기능은 학생지원팀만 있다. 나머지는 "전용 기능 없음"이라고 표시한다.
 
 - **10 문서에 맞춘 것:** 역할 4종, 담당자의 추천 등록·명단 반입(중복 방지), 서류 등록·확인·보완, 결정적 규칙 판정, AI 출력 계약(`decision = null`), 명단 확정, 결재 결과 기록과 잠금, 전달 직전 재검증, 모의 지급명세 내보내기(보류 건 제외, 요청키 1개), 저장 전 주민등록번호·계좌 가리기, "모의" 표기, 합성 14명.
 - **여전히 없는 것:** 로그인, 서버 인가(403/409), 서버 DB, 암호화, 변조 방지 감사, OCR, 사업·회차·규정 편집 화면(PRG), 학적·등록금·기수혜 파일 반입 화면(DAT, 지금은 합성 스냅샷), 순위·정원 산정(REV-04), 지급액 산정표(REV-06), 열 매핑 반입(APP-03의 일부), 업무 시간 측정.
 - **로컬 Ollama 에이전트(송준혁, 2026-11-12 병합):** `apps/api/app/agents/`, `routers/agent.py`, 웹 프록시 `app/api/backend/agent`, 화면은 AI 채팅의 "Ollama" 방식(`components/ollama-chat.tsx`)과 `/agent`. 기본 꺼짐, loopback만, 서버 간 토큰 필요. 자료는 API 고정 합성 5건(SCH-001~005)이라 웹의 14건(APP-2026-xxx)과 아직 연결되지 않았다. 문서: `docs/ollama-agent.md`.
-- 모든 상태는 브라우저 IndexedDB(`buddy-workspace-v3`)에 있고 역할 전환은 미리보기다. 화면이 서버 인가·감사·암호화가 동작하는 것처럼 표현하면 안 된다.
+- 모든 상태는 브라우저 IndexedDB(`buddy-workspace-v4`)에 있고 역할 전환은 미리보기다. 화면이 서버 인가·감사·암호화가 동작하는 것처럼 표현하면 안 된다.
 - API(`apps/api`)와 계약(`packages/contracts`)은 건드리지 않았다. 서버로 옮길 때는 `lib/scholarship/model.ts`의 전이·가드가 서버 쪽 기준이 된다.
 
 ## 7. 미확정 사항 (학교·팀 확인 전에는 이렇게 동작)
@@ -122,23 +130,31 @@ AGENTS.md(팀 공통 규칙)를 먼저 따른다. 이 문서는 기획 문서 00
   - 로직 테스트: `pnpm.cmd test:web` (Node 타입 스트리핑으로 `.ts`를 직접 import한다. 그래서 `lib/` 안의 import에는 `.ts` 확장자가 필요하다)
 - 웹 기본 진입점은 `apps/web/src/components/workspace.tsx`다.
   - 상태·저장·동작: `components/workspace-context.tsx`, `lib/store.ts`
-  - 계획 만들기: `lib/core/planner.ts` · 날짜 해석: `lib/core/dates.ts`
+  - 업무 카드: 초안·채팅 수정·생성은 `lib/core/planner.ts`(`draftPlan`·`revisePlan`·`applyPlan`), 화면은 `components/work-card.tsx`(초안과 업무 페이지가 같은 `CardFields`를 쓴다)
+  - 역할·부서·합성 계정: `lib/core/roles.ts` · 날짜 해석: `lib/core/dates.ts`
+  - 문서: `lib/documents.ts`, 폴더 고르기 `lib/core/filing.ts`, zip `lib/zip.ts`, 화면 `components/documents-view.tsx`
   - 장학: `lib/scholarship/{model,rules,extract,import,followups,seed}.ts`, 화면은 `scholarship-view.tsx`와 `case-workbench.tsx`
   - AI 채팅: `lib/core/assistant.ts`(로컬 규칙) · 화면 `components/assistant-view.tsx` · Ollama 방식 `components/ollama-chat.tsx`
   - 에이전트 프록시 검사: `node scripts/test-agent-proxy.mjs` · API 테스트: `pnpm.cmd test:api`
-  - 로직 테스트: `pnpm.cmd test:web` (`scripts/test-{planner,scholarship,documents,import,assistant}.mjs`)
+  - 로직 테스트: `pnpm.cmd test:web` (`scripts/test-{planner,workcard,scholarship,documents,import,assistant}.mjs`)
 - HeroUI는 v3(3.2.7)이다. v2와 API가 다르다: `Card.Header`, `Modal.Backdrop > Modal.Container > Modal.Dialog`, `Button variant="primary|secondary|tertiary|outline|ghost|danger|danger-soft"`, `Chip color/variant`, `toast.success()`. 모르면 `node_modules/@heroui/react/dist/components/*/*.d.ts`를 본다.
 - **UI 원칙(사용자 지시):**
   - 카드와 화면에는 **핵심만** 넣고 부연 설명 문구는 넣지 않는다.
   - 색은 흰색·회색 중립 + BUDDY 보라 `#603CFF`만 쓴다. 장식용 다색 배지나 파스텔 배경은 쓰지 않는다.
-  - 업무함은 진행 전/진행 중/완료 탭 → (보기 기준을 고르면) 전체 폭 그룹 막대 → 200px 정사각 카드(위: 다음 할 일 + 진행 막대, 아래: 업무 이름 + 카드 수·기한) → 카드 목록 구조다. 기본 보기는 전체.
   - 상태는 상자형 칩 대신 진행 고리 아이콘 + 글자(`StateLabel`, `TaskStatusIcon`)로 보인다. HeroUI `Chip`은 쓰지 않는다.
-  - **시선 분산 금지(사용자 지시):** 화면마다 목적 하나. 위쪽 막대·오른쪽 패널·색 들어간 지표 카드·중복 입구를 두지 않는다. 섹션은 `Panel`(흰 둥근 패널 + 제목 + 알약 행)로 나눈다. 홈은 바로 가기 4칸 + 처리할 신청 건 + 내 카드만 둔다.
-  - **사이드바 디자인 언어(2026-11-12 전면 리디자인, 사용자 지시):** Figma "Animated Sidebar"(`ZGO6OrR9448gv40hE4UhRG`) 느낌을 전 화면에 쓴다. 연회색 바탕(`--background`) 위에 흰 16px 둥근 패널 + 옅은 그림자(`shadow-soft`, 사이드바는 `shadow-nav`), 테두리 선 대신 그림자. 버튼·입력·탭·행은 44px 알약(`rounded-full`), 호버·선택은 연보라(`bg-stat`) + 보라 글자. 공통 부품은 `components/ui.tsx`의 `cardClass`·`rowClass`·`linkClass`·`inputClass`·`textareaClass`·`SearchField`·`Segmented`·`Panel`을 쓰고, HeroUI 버튼 모양은 `globals.css`에서 알약으로 덮어쓴다. 사이드바는 280px ↔ 76px로 접힌다.
-  - 문서 화면은 Windows 파일 탐색기 형태(주소 표시줄·트리·자세히 보기·세부 정보 창·상태 표시줄, 노란 폴더)다. 파일 아이콘은 Brainly File Icons(Figma `Eymp5PrLZHve10bpQhocyK`)의 색 시트 + 흰 글자이고 원본 SVG는 `apps/web/public/file-icons/`에 있다(색 규칙의 예외). 올리기는 File Uploader Widget(Figma `hu4QSDSzgGPBpR6RiPAa4f`) 모양의 대화상자(끌어다 놓기 영역 ↔ 최근 올린 파일)다.
-  - **카드(2026-11-12, 사용자 지시):** InsureTech UI Cards(Figma `r2ZwxJAcnreZeJOT7tgY16`)와 100 card templates(`fvMBc8oRxCPFsO58WxKilR`)에서 골랐다. 흰 카드 모서리는 24px(`cardClass` = `rounded-3xl`). 홈 바로 가기는 Date 카드(큰 숫자 + 작은 회색 라벨), `Panel` 제목 옆 개수는 Notification 카드의 회색 숫자 칩(`CountPill`), 결재 결과 기록 대기는 Payment 카드(제목 + 종 아이콘 `public/cards/bell.svg` + 회색 문장), 업무함 카드는 100 card #28(제목 → 진행 막대·개수 → 다음 할 일 → 기한 태그).
-  - **선택 부품(2026-11-12, 사용자 지시):** Toggles UI Kit(Figma `8tz7c9PHB91ILkwtlIxyUe`) 모양을 `components/ui.tsx`에 둔다. `Segmented`는 회색 트랙 위 흰 알약(대화상자 안 탭은 `variant="underline"`), 켜기/끄기는 `Switch`(36×20), 보기 필터는 `Checkbox`(20px, 체크 SVG는 `public/controls/`), 하나 고르기는 `RadioGroup`. Figma의 파란색은 BUDDY 보라로 바꿨다. 네이티브 체크박스·`<select>`로 2~4개 중 고르기를 새로 만들지 않는다.
-  - 설정·역할 전환·초기화는 왼쪽 아래 프로필 메뉴에 있다. 글꼴은 Claude와 같은 시스템 글꼴 스택(Segoe UI·맑은 고딕)이다.
+  - **시선 분산 금지(사용자 지시):** 화면마다 목적 하나. 색 들어간 지표 카드와 중복 입구를 두지 않는다.
+  - **화면마다 그 기능에 맞는 모양(2026-11-15 사용자 지시):** 모든 화면을 같은 흰 패널로 만들지 않는다. 지금 정한 모양은 아래와 같고, 새 화면도 그 기능에서 사람들이 익숙한 구조를 먼저 찾는다.
+    - 홈: 아침 브리핑(숫자 한 줄 → 내 할 일 → 다가오는 일정 → 최근 문서 → 부서 블록)
+    - AI 채팅: 카카오톡 같은 메신저(말풍선, 시간, 아래 입력줄과 파일 첨부, 메시지로 오는 업무 카드)
+    - 업무함: 노션 같은 보드·표와 문서형 업무 페이지(제목 → 카드의 줄 → 할 일 → 일정)
+    - 캘린더: 선으로 나눈 월 달력과 일정 막대
+    - 문서: 구글 드라이브(위치·폴더 트리, 폴더와 파일 카드, 세부 정보, 끌어서 이동)
+    - 장학·결재 기록: 학사행정 시스템의 표(사업 정보, 단계 흐름, 번호 달린 원장과 합계, 대장)
+    - 이력: 날짜별 타임라인 · 설정: 묶음별 항목 표
+  - **공통으로 유지하는 것:** 280px ↔ 76px로 접히는 사이드바, 44px 알약 버튼, 호버·선택의 연보라(`bg-stat`) + 보라 글자. 목록과 표는 테두리와 구분선으로 칸을 나눈다(2026-11-15 사용자 지시: 경계가 없으면 보기 힘들다).
+  - 파일 아이콘은 Brainly File Icons(Figma `Eymp5PrLZHve10bpQhocyK`)의 색 시트 + 흰 글자이고 원본 SVG는 `apps/web/public/file-icons/`에 있다. 노란 폴더와 함께 색 규칙의 예외다.
+  - **선택 부품(2026-11-12, 사용자 지시):** Toggles UI Kit(Figma `8tz7c9PHB91ILkwtlIxyUe`) 모양을 `components/ui.tsx`에 둔다. `Segmented`는 회색 트랙 위 흰 알약, 켜기/끄기는 `Switch`(36×20), 여러 개 고르기는 `Checkbox`(20px, 체크 SVG는 `public/controls/`), 하나 고르기는 `RadioGroup`. 네이티브 체크박스·`<select>`로 2~4개 중 고르기를 새로 만들지 않는다.
+  - 새로 만들기(AI와 업무 만들기·직접 만들기·파일 올리기)와 검색(`Ctrl+K`)은 사이드바 맨 위에, 부서 전환은 공통 메뉴 아래에, 설정·역할 미리보기·초기화는 왼쪽 아래 프로필 메뉴에 있다. 글꼴은 시스템 글꼴 스택(Segoe UI·맑은 고딕)이다.
 - **라인 엔딩:** Windows에서 Python으로 파일을 쓰면 CRLF가 된다. `newline=''`을 쓰거나, 쓴 뒤 LF로 되돌리고 `git diff --check`로 확인한다.
 - **푸시 금지:** 사용자가 말하기 전에는 `git push`와 PR을 하지 않는다. 로컬 커밋만 한다.
 - **AI 티 점검:** 화면을 고친 뒤 `docs/guides/ai-design-tells.md`로 점검한다. 아이콘은 굵기 1.5에 크기 14(꺾쇠)·16·18만, 글자 굵기는 `font-semibold`까지, 지표 카드는 라벨과 숫자만, AI 표시로 반짝이 아이콘을 쓰지 않는다.

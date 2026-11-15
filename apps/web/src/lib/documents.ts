@@ -33,6 +33,46 @@ export interface DocRecord {
   synthetic: boolean;
 }
 
+/** Where files land before they belong to a work. */
+export const INBOX_FOLDER_ID = 'folder-inbox';
+
+export type PreviewKind = 'text' | 'table' | 'image' | 'pdf' | 'none';
+
+/** How a file can be shown inside the app. Office and 한글 files have no in-browser viewer here. */
+export function previewKind(extension: string): PreviewKind {
+  const ext = extension.toLowerCase();
+  if (ext === 'txt') return 'text';
+  if (ext === 'csv') return 'table';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return 'image';
+  if (ext === 'pdf') return 'pdf';
+  return 'none';
+}
+
+/** Splits CSV text into rows for the table preview. Quoted cells may hold commas. */
+export function parseCsv(text: string, limit = 200): string[][] {
+  const rows: string[][] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const cells: string[] = [];
+    let cell = '';
+    let quoted = false;
+    for (let index = 0; index < line.length; index++) {
+      const char = line[index];
+      if (quoted) {
+        if (char === '"' && line[index + 1] === '"') { cell += '"'; index++; }
+        else if (char === '"') quoted = false;
+        else cell += char;
+      } else if (char === '"') quoted = true;
+      else if (char === ',') { cells.push(cell.trim()); cell = ''; }
+      else cell += char;
+    }
+    cells.push(cell.trim());
+    rows.push(cells);
+    if (rows.length >= limit) break;
+  }
+  return rows;
+}
+
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const ACCEPTED_EXTENSIONS = ['pdf', 'txt', 'csv', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'xlsx', 'hwp', 'hwpx'];
 const TEXT_EXTENSIONS = ['txt', 'csv'];
@@ -96,19 +136,27 @@ export async function readUpload(file: File, target: { folderId: string | null; 
   const { kind, classification } = classifyUpload(file.name, text, target.scholarship);
   const now = new Date().toISOString();
   const record: DocRecord = {
-    id: `doc-${hash.slice(0, 12)}-${version}`, name: file.name, extension, bytes: file.size, blob: new Blob([buffer], { type: file.type }), text,
+    id: `doc-${hash.slice(0, 10)}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name: file.name, extension, bytes: file.size, blob: new Blob([buffer], { type: file.type }), text,
     folderId: target.folderId, workId: target.workId, caseId: target.caseId, kind, classification, version, isLatest: true,
     sha256: hash, uploadedBy: role, createdAt: now, synthetic: false,
   };
   return { record, superseded: previous.filter(document => document.isLatest).map(document => ({ ...document, isLatest: false })) };
 }
 
-export function downloadDocument(document: DocRecord) {
-  const blob = document.blob ?? new Blob([document.text], { type: 'text/plain;charset=utf-8' });
+export function downloadBlob(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = window.document.createElement('a');
   link.href = url;
-  link.download = document.name;
+  link.download = name;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** The stored original, or the text itself for seeded text documents. */
+export function documentBlob(document: DocRecord): Blob {
+  return document.blob ?? new Blob([document.text], { type: 'text/plain;charset=utf-8' });
+}
+
+export function downloadDocument(document: DocRecord) {
+  downloadBlob(document.name, documentBlob(document));
 }

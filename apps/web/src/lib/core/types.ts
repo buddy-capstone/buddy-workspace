@@ -3,10 +3,30 @@
  * Role selection is a preview, not authentication or server authorization.
  */
 
-/** Student support team seats plus the AI actor (docs/planning/10). The earlier ten roles are in docs/planning/11. */
+/** Seats plus the AI actor (docs/planning/10). The earlier ten roles are in docs/planning/11. */
 export type RoleCode = 'SCHOLARSHIP_OFFICER' | 'SCHOLARSHIP_MANAGER' | 'IT_ADMIN' | 'AI_SERVICE';
 
 export type WorkKind = 'scholarship' | 'meeting' | 'event' | 'report' | 'general';
+
+/** Optional parts of a work card. The user chooses which ones a card shows. */
+export type WorkFieldKey = 'due' | 'requester' | 'requirements' | 'members' | 'documents' | 'description';
+
+export const WORK_FIELDS: { key: WorkFieldKey; label: string }[] = [
+  { key: 'due', label: '기한' },
+  { key: 'requester', label: '요청자' },
+  { key: 'requirements', label: '필수 조건' },
+  { key: 'members', label: '함께하는 사람' },
+  { key: 'documents', label: '문서' },
+  { key: 'description', label: '설명' },
+];
+
+export const DEFAULT_WORK_FIELDS: WorkFieldKey[] = ['due', 'requester', 'requirements', 'members', 'documents'];
+
+/** A condition the requester set for the work. Checked off by a person. */
+export interface Requirement { id: string; text: string; done: boolean }
+
+/** A field the user added to a work card. */
+export interface CustomField { id: string; label: string; value: string }
 
 export interface Work {
   id: string;
@@ -18,6 +38,19 @@ export interface Work {
   programId: string | null;
   createdAt: string;
   closedAt: string | null;
+  description: string;
+  /** Who asked for the work, as typed. Free text, not an account. */
+  requester: string;
+  requirements: Requirement[];
+  /** Member ids from the synthetic directory. The owner is always included. */
+  memberIds: string[];
+  ownerId: string;
+  customFields: CustomField[];
+  /** Card parts shown for this work. */
+  fields: WorkFieldKey[];
+  /** Code in the invite link. It only resolves inside this browser's data. */
+  inviteCode: string;
+  source: 'ai' | 'manual' | 'seed';
 }
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
@@ -69,14 +102,20 @@ export interface AuditEvent {
 
 export type PlanMode = 'approve' | 'auto';
 
+export type DepartmentId = 'student-support' | 'international' | 'academic' | 'general-affairs';
+
 export interface Settings {
-  /** Whether an AI plan needs approval before cards, events and folders are created. */
+  /** Whether an AI work card needs a person's confirmation before it is created. */
   planMode: PlanMode;
   /** Home briefing scope. */
   briefing: 'all' | 'deadlines' | 'off';
+  /** The department whose own tools show under the common menu. */
+  department: DepartmentId;
+  /** Card parts a new work card starts with. */
+  workFields: WorkFieldKey[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { planMode: 'approve', briefing: 'all' };
+export const DEFAULT_SETTINGS: Settings = { planMode: 'approve', briefing: 'all', department: 'student-support', workFields: DEFAULT_WORK_FIELDS };
 
 export const WORK_KIND_LABELS: Record<WorkKind, string> = {
   scholarship: '장학', meeting: '회의', event: '행사', report: '보고·제출', general: '일반',

@@ -41,7 +41,13 @@ export const STARTERS = [
   '서류 보완이 필요한 건',
   '결재 결과 기록할 건',
   '장학 진행 현황',
+];
+
+/** Sentences that describe a received work; each becomes a work card draft. */
+export const WORK_STARTERS = [
   '다음 주 금요일 오후 2시 장학위원회 회의 준비',
+  '12월 5일까지 2학기 장학 집행 현황 보고서 제출, 반드시 학과별 금액 표 포함',
+  '팀장님이 요청한 신입생 장학 설명회 준비, 11월 27일',
 ];
 
 const REFUSE = [
@@ -105,7 +111,7 @@ export function answer(input: string, data: AssistantData, role: RoleCode, today
   // 2. New work → plan (approval happens in the plan dialog, not here).
   const date = parseKoreanDate(text, today);
   if ((date.date && CREATE.test(text) && !QUESTION.test(text)) || /(등록|만들어|추가)\s*(해|줘)/.test(text)) {
-    return { intent: 'plan', text: '실행 계획을 만들었어요. 확인하고 승인하면 생성돼요.', items: [], lines: [], suggestions: ['오늘 할 일 알려줘'] };
+    return { intent: 'plan', text: '업무 카드 초안을 만들었어요. 확인하면 생성돼요.', items: [], lines: [], suggestions: ['오늘 할 일 알려줘'] };
   }
 
   const mine = data.tasks.filter(task => task.ownerRole === role && task.status !== 'done');

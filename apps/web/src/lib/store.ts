@@ -6,9 +6,9 @@ import type { ActionPlan } from './core/planner.ts';
 import { DEFAULT_SETTINGS, type AuditEvent, type CalendarEvent, type Folder, type RoleCode, type Settings, type TaskCard, type Work } from './core/types.ts';
 import type { DocRecord } from './documents.ts';
 import type { Program, ScholarshipCase } from './scholarship/model.ts';
-import { createExtraWorks, createSeed, createSeedAudit } from './scholarship/seed.ts';
+import { createSeed, createSeedAudit } from './scholarship/seed.ts';
 
-const DB_NAME = 'buddy-workspace-v3';
+const DB_NAME = 'buddy-workspace-v4';
 const STORES = ['works', 'tasks', 'events', 'folders', 'documents', 'programs', 'cases', 'plans', 'audit', 'meta'] as const;
 export type StoreName = (typeof STORES)[number];
 
@@ -84,22 +84,8 @@ export async function loadWorkspace(): Promise<WorkspaceData> {
     const put = (name: StoreName, records: { id: string }[]) => records.forEach(record => transaction.objectStore(name).put(record));
     put('works', seed.works); put('tasks', seed.tasks); put('events', seed.events); put('folders', seed.folders);
     put('documents', seed.documents); put('programs', [seed.program]); put('cases', seed.cases);
-    transaction.objectStore('meta').put({ id: 'seeded', value: new Date().toISOString() });
-    transaction.objectStore('meta').put({ id: 'seed-extra-works', value: new Date().toISOString() });
     put('audit', createSeedAudit(seed.cases));
-    transaction.objectStore('meta').put({ id: 'seed-audit', value: new Date().toISOString() });
-  } else if (!meta.some(item => item.id === 'seed-extra-works')) {
-    // Workspaces seeded before the extra examples existed get them once; new ids only, nothing is overwritten.
-    const extra = createExtraWorks();
-    const add = (name: StoreName, records: { id: string }[]) => records.forEach(record => transaction.objectStore(name).put(record));
-    add('works', extra.works); add('tasks', extra.tasks); add('events', extra.events); add('folders', extra.folders);
-    transaction.objectStore('meta').put({ id: 'seed-extra-works', value: new Date().toISOString() });
-  }
-  if (meta.some(item => item.id === 'seeded') && !meta.some(item => item.id === 'seed-audit')) {
-    // Same one-time top-up for the sample activity history.
-    const cases = await new Promise<ScholarshipCase[]>((resolve, reject) => { const request = transaction.objectStore('cases').getAll(); request.onsuccess = () => resolve(request.result as ScholarshipCase[]); request.onerror = () => reject(request.error); });
-    createSeedAudit(cases).forEach(record => transaction.objectStore('audit').put(record));
-    transaction.objectStore('meta').put({ id: 'seed-audit', value: new Date().toISOString() });
+    transaction.objectStore('meta').put({ id: 'seeded', value: new Date().toISOString() });
   }
   const [works, tasks, events, folders, documents, programs, cases, plans, audit, metaAfter] = await Promise.all([
     read<Work>('works'), read<TaskCard>('tasks'), read<CalendarEvent>('events'), read<Folder>('folders'), read<DocRecord>('documents'),
