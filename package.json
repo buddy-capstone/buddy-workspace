@@ -14,18 +14,12 @@
     "lint:web": "pnpm --dir apps/web lint",
     "typecheck:web": "pnpm --dir apps/web exec next typegen && pnpm --dir apps/web exec tsc --noEmit",
     "build:web": "pnpm --dir apps/web build",
-    "test:web": "node --test scripts/test-planner.mjs scripts/test-scholarship.mjs scripts/test-documents.mjs scripts/test-import.mjs scripts/test-assistant.mjs scripts/test-workcard.mjs",
+    "test:web": "node --test scripts/test-planner.mjs scripts/test-documents.mjs scripts/test-assistant.mjs scripts/test-workcard.mjs",
     "test:connected": "node scripts/test-connected.mjs",
     "lint:api": "uv run --project apps/api ruff check apps/api",
     "test:api": "uv run --project apps/api pytest apps/api/tests -q",
     "build:api": "uv build --project apps/api",
-    "db:start": "supabase start",
-    "db:stop": "supabase stop",
-    "db:status": "supabase status",
-    "db:reset": "supabase db reset --local",
-    "db:test": "node scripts/db-test.mjs"
-  },
-  "devDependencies": {
-    "supabase": "2.119.0"
+    "demo:build": "uv run --directory apps/api python -m app.demo.generate",
+    "demo:verify": "uv run --directory apps/api python -m app.demo.verify"
   }
 }

@@ -5,9 +5,7 @@
 # 노예현·송준혁의 Write 권한 및 조직 참여 확인 완료.
 /apps/web/ @slavehyeon
 /apps/api/ @b0h3m3
-/supabase/ @b0h3m3 @aksen1351
 /.github/ @b0h3m3 @aksen1351
 /.devcontainer/ @b0h3m3 @aksen1351
 # 공유 계약은 서버·AI 담당이 함께 검토합니다.
 /packages/contracts/ @b0h3m3 @aksen1351
-/tests/fixtures/synthetic/ @aksen1351

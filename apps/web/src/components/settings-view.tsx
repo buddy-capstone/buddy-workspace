@@ -1,27 +1,35 @@
 "use client";
 
-import { type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@heroui/react';
-import { AI_PERMISSIONS, DEPARTMENTS, HUMAN_ROLES, seatLabel, roleInfo, type AiLevel } from '@/lib/core/roles.ts';
-import { WORK_FIELDS, type DepartmentId, type RoleCode, type Settings } from '@/lib/core/types.ts';
-import { Avatar, Checkbox, Icon, RadioGroup, Segmented, Switch, type IconName } from './ui';
+import { AI_PERMISSIONS, roleInfo, type AiLevel } from '@/lib/core/roles.ts';
+import { WORK_FIELDS, type Settings } from '@/lib/core/types.ts';
+import { Avatar, Checkbox, Icon, Segmented, Switch, type IconName } from './ui';
 import { useWorkspace } from './workspace-context';
 
-const LEVEL_LABELS: Record<AiLevel, string> = { auto: '자동 허용', approve: '실행 전 승인', never: '항상 금지' };
+const LEVEL_LABELS: Record<AiLevel, string> = { auto: 'BUDDY가 자동으로', approve: '담당자가 눌러야', never: '사람만' };
 const LEVEL_ICONS: Record<AiLevel, IconName> = { auto: 'check', approve: 'inbox', never: 'lock' };
-const MODULE_LABELS: Record<string, string> = { scholarship: '장학', approvals: '결재 기록' };
-type Tab = 'profile' | 'card' | 'ai' | 'data';
+type Tab = 'profile' | 'link' | 'card' | 'ai' | 'data';
+type Interface = { interface: string; label: string; reads: number; last_rows: number | null; last_at: string | null };
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'profile', label: '프로필·부서', icon: 'user' },
+  { id: 'profile', label: '계정', icon: 'user' },
+  { id: 'link', label: '포털 연계', icon: 'link' },
   { id: 'card', label: '업무 카드', icon: 'board' },
-  { id: 'ai', label: 'AI 권한', icon: 'shield' },
+  { id: 'ai', label: '자동화 범위', icon: 'shield' },
   { id: 'data', label: '데이터', icon: 'database' },
 ];
 
 export function SettingsView({ onReset }: { onReset: () => void }) {
-  const { data, role, me, department, setRole, updateSettings } = useWorkspace();
+  const { data, role, seat, me, department, signOut, updateSettings } = useWorkspace();
   const settings = data.settings;
   const info = roleInfo(role);
+  const linked = seat.views.includes('regional');
+  const [interfaces, setInterfaces] = useState<Interface[]>([]);
+  useEffect(() => {
+    if (!linked) return;
+    fetch('/api/backend/link/status', { cache: 'no-store' }).then(response => (response.ok ? response.json() : { interfaces: [] }))
+      .then((body: { interfaces: Interface[] }) => setInterfaces(body.interfaces)).catch(() => undefined);
+  }, [linked]);
   const change = (patch: Partial<Settings>) => void updateSettings({ ...settings, ...patch });
 
   return (
@@ -38,23 +46,30 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
         </nav>
 
         <div className="flex min-w-0 max-w-[760px] flex-col gap-6">
-          <Group id="settings-profile" title="프로필·부서">
+          <Group id="settings-profile" title="계정">
             <div className="flex items-center gap-3 px-5 py-4">
               <Avatar name={me.name} size={44} accent />
               <span className="min-w-0">
                 <span className="block text-[15px] font-semibold">{me.name}</span>
-                <span className="block text-xs text-muted">{department.label} · {seatLabel(role, department.id)} · 합성 계정</span>
+                <span className="block text-xs text-muted">{department.label} · {seat.label}</span>
               </span>
             </div>
-            <Row title="부서" note="부서를 고르면 그 부서의 전용 기능이 메뉴에 붙어요" stacked>
-              <RadioGroup<DepartmentId> label="부서" name="settings-department" value={settings.department} onChange={id => change({ department: id })}
-                options={DEPARTMENTS.map(item => ({ id: item.id, label: item.label, description: item.modules.length ? `전용 기능 · ${item.modules.map(module => MODULE_LABELS[module] ?? module).join(' · ')}` : '전용 기능 없음 · 공통 기능 사용' }))} />
-            </Row>
-            <Row title="역할 미리보기" note="화면 미리보기이며 접근 통제가 아니에요" stacked>
-              <RadioGroup<RoleCode> label="역할" name="settings-role" value={role} onChange={setRole}
-                options={HUMAN_ROLES.map(item => ({ id: item.code, label: seatLabel(item.code, department.id), description: department.id === 'student-support' || item.code === 'IT_ADMIN' ? item.scope : '공통 기능 사용' }))} />
-            </Row>
+            <Row title="로그인" note="시연용 계정 · 비밀번호 없음 · 실제 인증 아님"><span className="text-sm">머전대학교 포털 계정 <span className="tabular text-muted">{seat.account.id}</span></span></Row>
+            <Row title="부서·역할" note="포털의 계정·권한 관리에서 정해요"><span className="text-sm">{department.label} · {seat.label}</span></Row>
+            <Row title="장학 자료" note="포털 권한을 넘지 않아요"><span className="text-sm">{seat.canSend ? '읽기 · 연계함에 올리기' : seat.role === 'SCHOLARSHIP_MANAGER' ? '읽기' : '없음'}</span></Row>
+            <Row title="로그아웃" note="포털에서도 함께 로그아웃돼요"><Button variant="secondary" onPress={signOut}>로그아웃</Button></Row>
           </Group>
+
+          {linked && (
+            <Group id="settings-link" title="포털 연계">
+              <Row title="방식" note="읽기 전용 · 결과는 연계함으로 · 저장은 포털에서 사람이"><span className="text-sm">모의 포털 연계</span></Row>
+              {interfaces.filter(item => item.reads > 0).map(item => (
+                <Row key={item.interface} title={`${item.interface} ${item.label}`} note={item.last_at ? `마지막 ${new Date(item.last_at).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}` : undefined}>
+                  <span className="tabular text-sm">{(item.last_rows ?? 0).toLocaleString('ko-KR')}건 · {item.reads.toLocaleString('ko-KR')}회</span>
+                </Row>
+              ))}
+            </Group>
+          )}
 
           <Group id="settings-card" title="업무 카드">
             <Row title="새 카드의 기본 항목" note="카드마다 '항목'에서 다시 고를 수 있어요" stacked>
@@ -78,7 +93,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
             </Row>
           </Group>
 
-          <Group id="settings-ai" title="AI 권한">
+          <Group id="settings-ai" title="자동화 범위">
             {AI_PERMISSIONS.map(permission => {
               const level: AiLevel = permission.adjustable ? (settings.planMode === 'auto' ? 'auto' : 'approve') : permission.level;
               return (
@@ -90,12 +105,12 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
           </Group>
 
           <Group id="settings-data" title="데이터">
-            <Row title="저장 위치" note="서버 저장 없음"><span className="text-sm">이 브라우저</span></Row>
+            <Row title="저장 위치" note="같은 부서 계정이 함께 봐요"><span className="text-sm">데모 DB(SQLite)</span></Row>
             <Row title="외부 전송" note="AI 호출 없음"><span className="tabular text-sm">0건</span></Row>
             <Row title="AI 학습 사용"><span className="text-sm">없음</span></Row>
             <Row title="자료" note="실제 학생 정보 금지"><span className="text-sm">합성자료만</span></Row>
-            <Row title="초대 링크" note="서버가 없어 같은 브라우저에서만 열려요"><span className="text-sm">이 브라우저</span></Row>
-            <Row title="결재·지급" note="결과 기록과 모의 명세까지만"><span className="text-sm">프로그램 밖</span></Row>
+            <Row title="초대 링크" note="같은 부서 계정으로 열려요"><span className="text-sm">부서 안</span></Row>
+            <Row title="확정·결의·결재·지급" note="BUDDY에는 기능이 없어요"><span className="text-sm">포털에서 사람이</span></Row>
             <Row title="문서 분류·추출·업무 카드 초안" note="모델 아님"><span className="text-sm">로컬 규칙</span></Row>
             <Row title="데모 데이터 초기화" note="업무·문서·이력을 처음 상태로">
               <Button variant="danger-soft" onPress={onReset}>초기화</Button>

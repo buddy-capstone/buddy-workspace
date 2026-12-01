@@ -34,13 +34,10 @@ check('Web dependencies', existsSync(resolve(root, 'apps/web/node_modules/next/p
 const pythonPath = resolve(root, 'apps/api/.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const python = run(pythonPath, ['--version']);
 check('API Python', python.status === 0 && /^Python 3\.14\./.test(python.stdout.trim()), 'venv Python 3.14 required');
-const docker = run('docker', ['info', '--format', '{{.ServerVersion}}']);
-check('Docker engine', docker.status === 0 && docker.stdout.trim().length > 0, 'needed for Supabase and Dev Container');
 if (process.argv.includes('--live')) {
   for (const [name, url] of [
     ['Web HTTP', 'http://localhost:3000'],
     ['API health', 'http://localhost:8000/health'],
-    ['Supabase Studio', 'http://localhost:54323'],
   ]) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -52,5 +49,5 @@ if (process.argv.includes('--live')) {
   }
 }
 for (const row of rows) console.log(`${row.ok ? 'PASS' : 'FAIL'} ${row.name}: ${row.detail}`);
-console.log('Read-only checks: no env values, Docker credentials, or database reset.');
+console.log('Read-only checks: no env values are printed.');
 if (rows.some(row => !row.ok)) process.exitCode = 1;

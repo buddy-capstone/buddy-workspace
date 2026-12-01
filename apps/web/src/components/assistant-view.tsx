@@ -5,8 +5,7 @@ import { Button, toast } from '@heroui/react';
 import { STARTERS, WORK_STARTERS, type AnswerItem } from '@/lib/core/assistant.ts';
 import { formatDay } from '@/lib/core/dates.ts';
 import { FileGlyph } from './file-glyph';
-import { OllamaChat } from './ollama-chat';
-import { Avatar, Icon, Segmented, type IconName } from './ui';
+import { Avatar, Icon, type IconName } from './ui';
 import { WorkCardEditor, WorkCardSummary } from './work-card';
 import { useWorkspace, type ChatMessage } from './workspace-context';
 
@@ -16,13 +15,12 @@ import { useWorkspace, type ChatMessage } from './workspace-context';
  * and stays editable in place; later sentences revise the same card.
  */
 
-const ITEM_ICONS: Record<AnswerItem['kind'], IconName> = { case: 'award', work: 'board', task: 'check', event: 'calendar', document: 'file' };
+const ITEM_ICONS: Record<AnswerItem['kind'], IconName> = { work: 'board', task: 'check', event: 'calendar', document: 'file' };
 const TIME = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: true });
 const timeOf = (at: string) => TIME.format(new Date(at));
 
 export function AssistantView() {
   const { chat, sendChat, clearChat, today, me } = useWorkspace();
-  const [engine, setEngine] = useState<'rules' | 'ollama'>('rules');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
@@ -44,15 +42,14 @@ export function AssistantView() {
         <span aria-hidden="true" className="grid size-9 place-items-center rounded-2xl bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <div className="min-w-0 leading-5">
           <h1 className="text-[15px] font-semibold">BUDDY AI</h1>
-          <p className="truncate text-xs text-muted">{engine === 'rules' ? '로컬 규칙 · 이 화면의 자료만 읽음' : '이 PC의 Ollama 모델 · 합성 신청 5건'}</p>
+          <p className="truncate text-xs text-muted">로컬 규칙 · AI 모델 연결 전</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Segmented label="AI 방식" value={engine} onChange={setEngine} options={[{ id: 'rules', label: '기본' }, { id: 'ollama', label: 'Ollama' }]} />
-          {engine === 'rules' && chat.length > 0 && <Button isIconOnly size="sm" variant="ghost" aria-label="새 대화" onPress={clearChat}><Icon name="edit" size={16} /></Button>}
+          {chat.length > 0 && <Button isIconOnly size="sm" variant="ghost" aria-label="새 대화" onPress={clearChat}><Icon name="edit" size={16} /></Button>}
         </div>
       </header>
 
-      {engine === 'ollama' ? <OllamaChat /> : <>
+      <>
         <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
           <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 py-5">
             <p className="tabular mx-auto px-3 py-1 text-xs font-medium text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
@@ -98,7 +95,7 @@ export function AssistantView() {
           </form>
           <p className="sr-only">{me.name} 님으로 보내요</p>
         </div>
-      </>}
+      </>
     </div>
   );
 }
@@ -135,14 +132,13 @@ function Mine({ message }: { message: ChatMessage }) {
 }
 
 function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onAsk: (text: string) => void; isLast: boolean; showName: boolean }) {
-  const { data, chat, me, today, setView, openWork, openCase, openInDocuments, openPlan, editPlan, attachToPlan, approvePlan, discardPlan } = useWorkspace();
+  const { data, chat, me, today, setView, openWork, openInDocuments, openPlan, editPlan, attachToPlan, approvePlan, discardPlan } = useWorkspace();
   const reply = message.answer;
   const plan = message.planId ? data.plans.find(item => item.id === message.planId) : undefined;
   // Only the newest message of a card is editable; earlier ones show what it became.
   const newest = plan ? [...chat].reverse().find(item => item.planId === plan.id) === message : false;
   const go = (item: AnswerItem) => {
-    if (item.kind === 'case') openCase(item.id);
-    else if (item.kind === 'work') { setView('tasks'); openWork(item.id); }
+    if (item.kind === 'work') { setView('tasks'); openWork(item.id); }
     else if (item.kind === 'document') openInDocuments({ documentId: item.id });
     else if (item.workId) { setView('tasks'); openWork(item.workId); }
     else setView('calendar');

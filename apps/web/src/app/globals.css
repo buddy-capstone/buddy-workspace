@@ -2,35 +2,39 @@
 @import "@heroui/styles";
 
 /*
- * BUDDY theme in the look of Apple's "iOS and iPadOS 26" Figma kit
- * (library in Figma file yXO3G7WordsZZ6TnoJgB7i). Values are the kit's
- * Light-mode color variables: grouped gray canvas, white 26px cards with no
- * outline, hairline separators, a floating sidebar, system blue for actions,
- * green switches and gray capsule controls.
+ * BUDDY theme in the manner of Toss's product screens (2026-12-01): flat white
+ * cards on a light gray canvas with areas told apart by face color rather than
+ * shadow, one blue for actions, dark blue-gray text, large bold figures with a
+ * one-line meaning under them, rounded-rectangle buttons. Blue #3182F6 and the
+ * faces #FFFFFF / #F2F4F6 follow what Toss shows publicly; the gray steps are
+ * chosen to sit with them. No Toss logo, typeface or asset is used.
+ * The variable names keep their earlier "ios-" prefix; only the values changed.
  */
 :root {
   /* Accents */
-  --ios-blue: #0088ff;
-  --ios-green: #34c759;
-  --ios-red: #ff383c;
-  --ios-orange: #ff8d28;
+  --ios-blue: #3182f6;
+  --toss-blue-50: #e8f3ff;
+  --toss-blue-100: #c9e2ff;
+  --ios-green: #03b26c;
+  --ios-red: #f04452;
+  --ios-orange: #e8730c;
   /* Labels */
-  --ios-label: #000000;
-  --ios-label-2: rgb(60 60 67 / 0.6);
-  --ios-label-3: rgb(60 60 67 / 0.3);
-  /* Backgrounds (Grouped): Primary canvas, Secondary cards */
-  --ios-grouped: #f2f2f7;
+  --ios-label: #191f28;
+  --ios-label-2: #6b7684;
+  --ios-label-3: #b0b8c1;
+  /* Faces: canvas and cards */
+  --ios-grouped: #f2f4f6;
   --ios-card: #ffffff;
-  /* Fills */
-  --ios-fill-1: rgb(120 120 120 / 0.2);
-  --ios-fill-2: rgb(120 120 128 / 0.16);
-  --ios-fill-3: rgb(118 118 128 / 0.12);
-  --ios-fill-4: rgb(116 116 128 / 0.08);
+  /* Fills (translucent, so they read on white and on the canvas) */
+  --ios-fill-1: rgb(0 29 58 / 0.18);
+  --ios-fill-2: rgb(0 27 55 / 0.1);
+  --ios-fill-3: rgb(2 32 71 / 0.05);
+  --ios-fill-4: rgb(0 23 51 / 0.02);
   /* Separators */
-  --ios-separator: #e6e6e6;
-  --ios-separator-opaque: #c6c6c8;
-  /* Received message bubble (Messages) */
-  --ios-bubble: #e9e9eb;
+  --ios-separator: #eceef1;
+  --ios-separator-opaque: #d1d6db;
+  /* Received message bubble */
+  --ios-bubble: #f2f4f6;
 
   --accent: var(--ios-blue);
   --accent-foreground: #ffffff;
@@ -43,18 +47,18 @@
   --success: var(--ios-green);
   --warning: var(--ios-orange);
   --default: var(--ios-fill-3);
-  --default-foreground: var(--ios-label);
+  --default-foreground: #4e5968;
   --border: var(--ios-separator);
   --separator: var(--ios-separator);
   /* Gray fields and blocks inside a white card. */
   --block: var(--ios-fill-4);
   --block-strong: var(--ios-fill-3);
-  /* Hover and selected rows: gray fill, the label turns blue (Sidebar Row - Selected). */
+  /* Hover and selected rows. */
   --stat: var(--ios-fill-3);
   --chip: var(--ios-fill-3);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   /* Switch off track and checkbox ring. */
-  --control-off: rgb(120 120 128 / 0.16);
+  --control-off: #d1d6db;
   --control-hover: var(--ios-label-3);
 }
 
@@ -68,14 +72,14 @@
   --color-bubble: var(--ios-bubble);
   --color-success: var(--success);
   /* Floating surfaces (sidebar, tab bar, toolbars) cast a wide soft shadow; cards on the canvas have none. */
-  --shadow-nav: 0 8px 40px rgb(0 0 0 / 0.12);
-  --shadow-soft: 0 2px 12px rgb(0 0 0 / 0.06);
+  --shadow-nav: 0 0 0 1px rgb(2 32 71 / 0.04), 0 6px 24px rgb(0 27 55 / 0.06);
+  --shadow-soft: 0 2px 8px rgb(0 27 55 / 0.05);
   --shadow-knob: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.06);
   --color-control-off: var(--control-off);
   --color-control-hover: var(--control-hover);
   --color-chip: var(--chip);
   /* Kit corners: grouped table views and sidebars 26px. */
-  --radius-3xl: 1.625rem;
+  --radius-3xl: 1.5rem;
 }
 
 html { height: 100%; }
@@ -91,22 +95,27 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Grouped table view: white, 26px corners, no outline on the gray canvas. */
-.ios-card { border-radius: 1.625rem; background: var(--surface); }
-/* Large Title (34pt bold in the kit, a little smaller on the web). */
-.ios-title { font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+/* Card: white, 20px corners, no outline and no shadow on the gray canvas. */
+.ios-card { border-radius: 1.25rem; background: var(--surface); }
+/* Screen title. */
+.ios-title { font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--ios-label); }
+/* The one figure a screen is about: large and bold, with a short line under it that says what it means. */
+.hero-value { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.hero-note { margin-top: 0.375rem; font-size: 15px; color: #4e5968; }
+.hero-note b { font-weight: 600; color: var(--accent); }
 
-/* HeroUI parts in iOS shapes: capsule buttons; secondary buttons are gray glass capsules without an outline. */
-.button { border-radius: 9999px; font-weight: 600; }
+/* Buttons: rounded rectangles. Primary is solid blue, secondary is pale blue with blue text, outline is gray with dark text. */
+.button { border-radius: 0.875rem; font-weight: 600; }
 .button--md { height: 2.75rem; padding-inline: 1.25rem; }
 .button--sm { height: 2.25rem; padding-inline: 0.875rem; }
 .button--icon-only.button--md { width: 2.75rem; padding-inline: 0; }
 .button--icon-only.button--sm { width: 2.25rem; padding-inline: 0; }
-.button--outline { border-width: 0; --button-bg: var(--ios-fill-3); --button-bg-hover: var(--ios-fill-2); --button-bg-pressed: var(--ios-fill-1); --button-fg: var(--accent); }
-.button--secondary { --button-bg: var(--ios-fill-3); --button-bg-hover: var(--ios-fill-2); --button-fg: var(--accent); }
+.button--outline { border-width: 0; --button-bg: var(--ios-fill-3); --button-bg-hover: var(--ios-fill-2); --button-bg-pressed: var(--ios-fill-1); --button-fg: #4e5968; }
+.button--secondary { --button-bg: var(--toss-blue-50); --button-bg-hover: var(--toss-blue-100); --button-fg: var(--accent); }
+.button--tertiary { --button-fg: #4e5968; }
 .button--ghost { --button-fg: var(--accent); }
 .menu-item { border-radius: 0.75rem; padding-inline: 0.75rem; }
-.modal__dialog:not(.modal__dialog--full) { border-radius: 1.625rem; }
+.modal__dialog:not(.modal__dialog--full) { border-radius: 1.5rem; }
 
 /* Grouped list rows: separators start where the text starts, like UITableView. */
 .divide-y.divide-border > :not(:last-child) { border-bottom-width: 0; }

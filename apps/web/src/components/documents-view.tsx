@@ -73,7 +73,7 @@ function Thumbnail({ document }: { document: DocRecord }) {
 }
 
 export function DocumentsView() {
-  const { data, uploadFiles, openCase, createFolder, renameFolder, renameDocument, moveDocuments, logDownload, docTarget, clearDocTarget, setView, openWork } = useWorkspace();
+  const { data, uploadFiles, createFolder, renameFolder, renameDocument, moveDocuments, logDownload, docTarget, clearDocTarget, setView, openWork } = useWorkspace();
   const [place, setPlace] = useState<Place>({ kind: 'folder', id: null });
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -127,7 +127,7 @@ export function DocumentsView() {
   const selectedFolder = folders.find(folder => `folder:${folder.id}` === selected) ?? null;
   const countIn = (id: string) => { const ids = new Set(descendants(id)); return data.documents.filter(document => document.isLatest && document.folderId && ids.has(document.folderId)).length; };
   const inboxCount = data.documents.filter(document => document.isLatest && document.folderId === INBOX_FOLDER_ID).length;
-  const versionsOf = (document: DocRecord) => data.documents.filter(item => item.name === document.name && item.folderId === document.folderId && item.caseId === document.caseId).sort((a, b) => b.version - a.version);
+  const versionsOf = (document: DocRecord) => data.documents.filter(item => item.name === document.name && item.folderId === document.folderId).sort((a, b) => b.version - a.version);
   const preview = data.documents.find(document => document.id === previewId) ?? null;
   const upload = (list: FileList | File[] | null, target: string | null = folderId) => { if (list?.length) void uploadFiles([...list], { folderId: target, workId: folderById.get(target ?? '')?.workId ?? null }); };
 
@@ -151,10 +151,8 @@ export function DocumentsView() {
   const fileMenu = (document: DocRecord) => [
     { id: 'open', label: '열기', icon: 'file' as IconName, run: () => setPreviewId(document.id) },
     { id: 'download', label: '내려받기', icon: 'download' as IconName, run: () => { downloadDocument(document); logDownload(document.id, '파일 내려받기'); } },
-    ...(document.caseId ? [{ id: 'case', label: `신청 건 ${document.caseId}`, icon: 'award' as IconName, run: () => openCase(document.caseId!) }] : [
-      { id: 'rename', label: '이름 바꾸기', icon: 'edit' as IconName, run: () => setNaming({ mode: 'file', id: document.id, name: document.name.replace(/\.[^.]+$/, '') }) },
-      { id: 'move', label: '이동', icon: 'move' as IconName, run: () => setMovingId(document.id) },
-    ]),
+    { id: 'rename', label: '이름 바꾸기', icon: 'edit' as IconName, run: () => setNaming({ mode: 'file', id: document.id, name: document.name.replace(/\.[^.]+$/, '') }) },
+    { id: 'move', label: '이동', icon: 'move' as IconName, run: () => setMovingId(document.id) },
   ];
   const folderMenu = (folder: Folder) => [
     { id: 'open', label: '열기', icon: 'folder' as IconName, run: () => go(folder.id) },
@@ -289,7 +287,7 @@ export function DocumentsView() {
                 {layout === 'grid' ? (
                   <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
                     {files.map(document => (
-                      <li key={document.id} draggable={!document.caseId} onDragStart={event => dragFile(event, document)}
+                      <li key={document.id} draggable onDragStart={event => dragFile(event, document)}
                         className={`flex flex-col gap-2 rounded-xl p-2 transition-colors ${selected === document.id ? 'bg-stat' : 'bg-block hover:bg-block-strong'} ${document.isLatest ? '' : 'opacity-70'}`}>
                         <div className="flex h-8 items-center gap-2 pl-1">
                           <FileGlyph extension={document.extension} size={20} />
@@ -318,7 +316,7 @@ export function DocumentsView() {
                     </thead>
                     <tbody>
                       {files.map(document => (
-                        <tr key={document.id} aria-selected={selected === document.id} tabIndex={0} draggable={!document.caseId} onDragStart={event => dragFile(event, document)}
+                        <tr key={document.id} aria-selected={selected === document.id} tabIndex={0} draggable onDragStart={event => dragFile(event, document)}
                           onClick={() => clickFile(document)} onDoubleClick={() => setPreviewId(document.id)} onKeyDown={event => { if (event.key === 'Enter') setPreviewId(document.id); }}
                           className={`cursor-default border-b border-border/60 outline-none transition-colors ${selected === document.id ? 'bg-stat' : 'hover:bg-block'} focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent`}>
                           <td className="px-2 py-2"><span className="flex min-w-0 items-center gap-2.5"><FileGlyph extension={document.extension} size={24} /><span className={`truncate font-medium ${document.isLatest ? '' : 'text-muted'}`}>{document.name}</span>{(document.version > 1 || !document.isLatest) && <span className="tabular shrink-0 text-xs text-muted">v{document.version}{document.isLatest ? '' : ' 이전'}</span>}</span></td>
@@ -341,7 +339,7 @@ export function DocumentsView() {
           <aside aria-label="세부 정보" className="hidden w-72 shrink-0 overflow-y-auto border-l border-border p-5 xl:block">
             {selectedFile ? (
               <FileDetails document={selectedFile} versions={versionsOf(selectedFile)} path={['내 드라이브', ...pathOf(selectedFile.folderId).map(folder => folder.name)].join(' / ')}
-                onOpen={() => setPreviewId(selectedFile.id)} onSelect={setSelected} onOpenCase={openCase} onDownload={() => { downloadDocument(selectedFile); logDownload(selectedFile.id, '파일 내려받기'); }} />
+                onOpen={() => setPreviewId(selectedFile.id)} onSelect={setSelected} onDownload={() => { downloadDocument(selectedFile); logDownload(selectedFile.id, '파일 내려받기'); }} />
             ) : (
               <div className="flex flex-col items-center gap-3 pt-6 text-center">
                 <FolderGlyph size={64} open />
@@ -356,7 +354,7 @@ export function DocumentsView() {
 
       <div className="tabular flex h-9 shrink-0 items-center gap-4 border-t border-border px-5 text-xs text-muted">
         <span>폴더 {folders.length}개 · 파일 {files.length}개</span>
-        <span className="ml-auto hidden sm:inline">이 브라우저에만 저장 · 합성자료</span>
+        <span className="ml-auto hidden sm:inline">부서 업무 공간에 저장 · 합성자료</span>
       </div>
 
       <NameDialog naming={naming} onClose={() => setNaming(null)} onSubmit={async name => {
@@ -368,7 +366,7 @@ export function DocumentsView() {
         onMove={async target => { if (!movingId) return; const result = await moveDocuments([{ documentId: movingId, folderId: target }]); if (result.ok) setMovingId(null); else toast.danger(result.error); }} />
       {organizing && <OrganizeDialog onClose={() => setOrganizing(false)} />}
       <DocumentViewer document={preview} versions={preview ? versionsOf(preview) : []} onClose={() => setPreviewId(null)} onSelect={setPreviewId}
-        onOpenCase={id => { setPreviewId(null); openCase(id); }} onDownload={document => { downloadDocument(document); logDownload(document.id, '파일 내려받기'); }} />
+        onDownload={document => { downloadDocument(document); logDownload(document.id, '파일 내려받기'); }} />
     </div>
   );
 }
@@ -395,7 +393,7 @@ function Tree({ folder, depth, folderId, expanded, childrenOf, dropFolder, folde
   );
 }
 
-function FileDetails({ document, versions, path, onOpen, onSelect, onOpenCase, onDownload }: { document: DocRecord; versions: DocRecord[]; path: string; onOpen: () => void; onSelect: (id: string) => void; onOpenCase: (id: string) => void; onDownload: () => void }) {
+function FileDetails({ document, versions, path, onOpen, onSelect, onDownload }: { document: DocRecord; versions: DocRecord[]; path: string; onOpen: () => void; onSelect: (id: string) => void; onDownload: () => void }) {
   const rows: [string, ReactNode][] = [
     ['유형', typeName(document)],
     ['분류', DOC_KIND_LABELS[document.kind]],
@@ -417,7 +415,6 @@ function FileDetails({ document, versions, path, onOpen, onSelect, onOpenCase, o
         {rows.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted">{label}</dt><dd className="tabular min-w-0 break-words text-right">{value}</dd></div>)}
       </dl>
       <p className="rounded-xl bg-block p-3 text-xs text-muted">분류 근거 · {document.classification.reason}</p>
-      {document.caseId && <Button size="sm" variant="outline" onPress={() => onOpenCase(document.caseId!)}>신청 건 {document.caseId}</Button>}
       {versions.length > 1 && (
         <div>
           <h3 className="mb-1.5 text-xs font-medium text-muted">버전</h3>
@@ -514,17 +511,14 @@ function OrganizeDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** In-app viewer: text, CSV as a table, images and PDF. Other formats can only be downloaded. */
-function DocumentViewer({ document, versions, onClose, onSelect, onOpenCase, onDownload }: { document: DocRecord | null; versions: DocRecord[]; onClose: () => void; onSelect: (id: string) => void; onOpenCase: (id: string) => void; onDownload: (document: DocRecord) => void }) {
+function DocumentViewer({ document, versions, onClose, onSelect, onDownload }: { document: DocRecord | null; versions: DocRecord[]; onClose: () => void; onSelect: (id: string) => void; onDownload: (document: DocRecord) => void }) {
   const kind = document ? previewKind(document.extension) : 'none';
   const rows = document && kind === 'table' ? parseCsv(document.text) : [];
   const caption = rows.length > 1 && rows[0].length === 1 ? rows[0][0] : null;
   const table = caption ? rows.slice(1) : rows;
   return (
     <Dialog title={document?.name ?? '문서'} open={document !== null} onClose={onClose} size="cover"
-      footer={document && <>
-        {document.caseId && <Button variant="outline" onPress={() => onOpenCase(document.caseId!)}>신청 건 {document.caseId}</Button>}
-        <Button variant="primary" onPress={() => onDownload(document)}><Icon name="download" size={16} />내려받기</Button>
-      </>}>
+      footer={document && <Button variant="primary" onPress={() => onDownload(document)}><Icon name="download" size={16} />내려받기</Button>}>
       {document && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">

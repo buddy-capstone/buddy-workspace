@@ -35,7 +35,7 @@ test('planner: scholarship request becomes folders, cards, events and a checklis
   assert.equal(plan.dueDate, '2026-11-28');
   assert.equal(plan.headcount, 10);
   assert.ok(plan.title.includes('공모전 입상 학과추천 장학금'));
-  assert.deepEqual(plan.checklist, ['추천 명단', '수상 증빙', '지급요청서']);
+  assert.deepEqual(plan.checklist, ['추천 명단', '근거 공문']);
   assert.equal(plan.tasks.length, 6);
   assert.equal(plan.events[0].date, '2026-11-28');
   assert.equal(plan.status, 'draft');

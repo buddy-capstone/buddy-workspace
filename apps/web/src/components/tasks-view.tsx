@@ -6,7 +6,6 @@ import { dueLabel, diffDays, formatDay } from '@/lib/core/dates.ts';
 import type { ActionPlan } from '@/lib/core/planner.ts';
 import { memberById, roleInfo } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
-import { needsAttention, nextStepLabel } from '@/lib/scholarship/model.ts';
 import { FileGlyph } from './file-glyph';
 import { AvatarStack, Dialog, Empty, Icon, inlineBase, inlineInput, Segmented, TaskStatusIcon } from './ui';
 import { AttachButton, CardFields, CommitInput, FieldMenu, newCustomField, type CardValue } from './work-card';
@@ -167,7 +166,7 @@ function DraftCard({ plan, onOpen }: { plan: ActionPlan; onOpen: () => void }) {
 }
 
 function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBack: () => void }) {
-  const { data, today, me, setTaskStatus, addTask, setView, updateWork, uploadFiles, openInDocuments } = useWorkspace();
+  const { data, today, me, setTaskStatus, addTask, updateWork, uploadFiles, openInDocuments } = useWorkspace();
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
   const [handover, setHandover] = useState(false);
@@ -175,8 +174,6 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
   const documents = data.documents.filter(document => document.workId === work.id && document.isLatest).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rootFolder = data.folders.find(folder => folder.workId === work.id && folder.parentId === null);
   const folderName = (id: string | null) => data.folders.find(folder => folder.id === id)?.name ?? '';
-  const program = data.programs.find(item => item.id === work.programId);
-  const cases = program ? data.cases.filter(record => record.programId === program.id) : [];
   const sorted = [...tasks].sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
   const done = tasks.filter(task => task.status === 'done').length;
   const progress = progressOf(work, tasks);
@@ -184,7 +181,7 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
   const submit = async () => { const result = await addTask(title, due || null, work.id); if (result.ok) { setTitle(''); setDue(''); } else toast.danger(result.error); };
   const copyInvite = () => {
     const link = `${window.location.origin}${window.location.pathname}#/invite/${work.inviteCode}`;
-    void navigator.clipboard?.writeText(link).then(() => toast.success('초대 링크를 복사했어요. 이 브라우저에서만 열려요.'), () => toast.danger('복사하지 못했어요.'));
+    void navigator.clipboard?.writeText(link).then(() => toast.success('초대 링크를 복사했어요. 같은 부서 계정으로 열 수 있어요.'), () => toast.danger('복사하지 못했어요.'));
   };
 
   const value: CardValue = {
@@ -206,7 +203,6 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
     ...events.filter(event => diffDays(today, event.date) >= 0).map(event => `- ${formatDay(event.date)} ${event.title}`),
     '',
     `문서 ${documents.length}건 (최신본 기준)`,
-    ...(program ? ['', `장학 신청 ${cases.length}건 · 확인 필요 ${cases.filter(record => needsAttention(record, program)).length}건`, ...cases.filter(record => needsAttention(record, program)).map(record => `- ${record.id}: ${nextStepLabel(record)}`)] : []),
   ].filter(line => line !== null).join('\n');
 
   return (
@@ -248,13 +244,6 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
               </div>
             </div>
           } />
-
-        {program && (
-          <button type="button" onClick={() => setView('scholarship')} className="mt-4 flex h-11 w-full items-center gap-3 rounded-xl bg-block px-4 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent">
-            <Icon name="award" size={18} className="text-accent" /><span className="flex-1 font-medium">장학 신청 건 {cases.length}</span>
-            <span className="tabular text-xs text-muted">확인 필요 {cases.filter(record => needsAttention(record, program)).length}</span><Icon name="chevron" size={14} className="text-muted" />
-          </button>
-        )}
 
         <hr className="my-6 border-border" />
 

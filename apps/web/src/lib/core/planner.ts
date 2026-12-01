@@ -60,7 +60,7 @@ const KIND_RULES: { kind: WorkKind; pattern: RegExp }[] = [
 ];
 
 const BLOCKED_RULES: { pattern: RegExp; message: string }[] = [
-  { pattern: /송금|이체|입금\s*해|지급\s*(해|처리|실행)/, message: '지급·송금은 이 프로그램 밖에서 해요. 재무팀에 넘길 모의 지급명세까지만 준비해요.' },
+  { pattern: /송금|이체|입금\s*해|지급\s*(해|처리|실행)/, message: '지급·송금은 포털에서 재무팀이 해요. BUDDY는 지출결의서 초안까지만 준비해요.' },
   { pattern: /(전원|모두|전부|일괄)?\s*(승인|선발|반려|탈락)\s*(해|처리|시켜)/, message: '승인·선발·반려는 권한 있는 사람이 직접 결정해요.' },
   { pattern: /삭제|지워|폐기/, message: '문서 삭제는 실행하지 않아요.' },
   { pattern: /외부.{0,6}(전송|보내|공유)|메일.{0,6}보내|문자.{0,6}보내/, message: '외부 전송·발송은 실행하지 않아요.' },
@@ -79,22 +79,22 @@ type Template = {
 
 const TEMPLATES: Record<WorkKind, Template> = {
   scholarship: {
-    folders: ['추천 명단', '수상 증빙', '지급요청서', '검토·명세'],
+    folders: ['추천 명단', '공문', '검토'],
     tasks: [
       { title: '추천 명단 접수 확인', offset: 0, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '증빙 누락 점검·보완 요청', offset: 2, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '자격·중복수혜 검토', offset: 5, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '명단 확정', offset: 7, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '결재 결과 기록', offset: 10, ownerRole: 'SCHOLARSHIP_OFFICER' },
-      { title: '모의 지급명세 전달', offset: 14, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '명단 검증·돌려보낼 행 정리', offset: 2, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '등록금 범위·중복 확인', offset: 5, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '포털 연계함으로 보내기', offset: 7, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '포털 등재·일괄 등록 확인', offset: 10, ownerRole: 'SCHOLARSHIP_OFFICER' },
+      { title: '지출결의서 초안 준비', offset: 14, ownerRole: 'SCHOLARSHIP_OFFICER' },
     ],
     events: [
       { title: '접수 마감', offset: 0, kind: 'deadline' },
-      { title: '검토 완료 목표', offset: 5, kind: 'milestone' },
-      { title: '명단 확정 목표', offset: 7, kind: 'milestone' },
-      { title: '명세 전달 예정 (모의)', offset: 14, kind: 'milestone' },
+      { title: '검증 완료 목표', offset: 5, kind: 'milestone' },
+      { title: '포털로 보내기 목표', offset: 7, kind: 'milestone' },
+      { title: '지출결의 상신 목표', offset: 14, kind: 'milestone' },
     ],
-    checklist: ['추천 명단', '수상 증빙', '지급요청서'],
+    checklist: ['추천 명단', '근거 공문'],
   },
   meeting: {
     folders: ['회의 자료', '회의록'],
@@ -448,7 +448,7 @@ export function applyPlan(plan: ActionPlan, now: string = new Date().toISOString
   const rootId = `folder-${plan.id}`;
   const title = plan.title.trim() || KIND_TITLES[plan.kind];
   const work: Work = {
-    id: workId, title, kind: plan.kind, request: plan.input, dueDate: plan.dueDate, planId: plan.id, programId: null, createdAt: now, closedAt: null,
+    id: workId, title, kind: plan.kind, request: plan.input, dueDate: plan.dueDate, planId: plan.id, createdAt: now, closedAt: null,
     description: plan.description, requester: plan.requester,
     requirements: plan.requirements.map((text, index) => ({ id: `${workId}-r${index + 1}`, text, done: false })),
     memberIds: [...new Set([ownerId, ...plan.memberIds])], ownerId, customFields: plan.customFields.filter(field => field.label.trim()),
@@ -459,7 +459,7 @@ export function applyPlan(plan: ActionPlan, now: string = new Date().toISOString
     ...plan.folders.map(folder => ({ id: `${rootId}-${folder.key}`, name: folder.name, parentId: rootId, workId, createdAt: now })),
   ];
   const tasks: TaskCard[] = plan.tasks.map(task => ({
-    id: `task-${plan.id}-${task.key}`, workId, caseId: null, title: task.title, status: 'todo', dueDate: task.dueDate,
+    id: `task-${plan.id}-${task.key}`, workId, title: task.title, status: 'todo', dueDate: task.dueDate,
     ownerRole: task.ownerRole, source: 'plan', createdAt: now, doneAt: null,
   }));
   const events: CalendarEvent[] = plan.events.map(event => ({

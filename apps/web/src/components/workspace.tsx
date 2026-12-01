@@ -2,21 +2,25 @@
 
 import { useRef, useState, type Key } from 'react';
 import { Alert, Button, Dropdown, Kbd, Spinner, Toast, toast } from '@heroui/react';
-import { COMMON_VIEWS, DEPARTMENTS, HUMAN_ROLES, memberById, roleInfo, seatLabel, type ViewId } from '@/lib/core/roles.ts';
-import type { DepartmentId, RoleCode } from '@/lib/core/types.ts';
+import { COMMON_VIEWS, memberById, roleInfo, SCHOLARSHIP_TASKS, type ViewId } from '@/lib/core/roles.ts';
 import { INBOX_FOLDER_ID } from '@/lib/documents.ts';
-import { availableActions, visibleCases } from '@/lib/scholarship/model.ts';
-import { ApprovalsView } from './approvals-view';
+import { AccountsView } from './accounts-view';
 import { AssistantView } from './assistant-view';
 import { AuditView } from './audit-view';
 import { CalendarView } from './calendar-view';
-import { CaseWorkbench } from './case-workbench';
+import { DeadlinesView } from './deadlines-view';
 import { DocumentsView } from './documents-view';
 import { FileGlyph, FolderGlyph } from './file-glyph';
 import { HomeView } from './home-view';
-import { ScholarshipView } from './scholarship-view';
+import { PortalSignIn, usePortalSeat } from './portal-gate';
+import { RecheckView } from './recheck-view';
+import { RegionalView } from './regional-view';
+import { RosterView } from './roster-view';
+import { ScholarshipHub } from './scholarship-hub';
+import { SemesterView } from './semester-view';
 import { SettingsView } from './settings-view';
 import { TasksView } from './tasks-view';
+import { VoucherView } from './voucher-view';
 import { Avatar, AvatarStack, Dialog, Icon, type IconName } from './ui';
 import { WorkCardEditor } from './work-card';
 import { useWorkspace, WorkspaceProvider } from './workspace-context';
@@ -27,8 +31,14 @@ const NAV: Record<ViewId, { label: string; icon: IconName }> = {
   tasks: { label: '업무함', icon: 'board' },
   calendar: { label: '캘린더', icon: 'calendar' },
   documents: { label: '문서', icon: 'folder' },
-  scholarship: { label: '장학', icon: 'award' },
-  approvals: { label: '결재 기록', icon: 'inbox' },
+  scholarship: { label: '장학금', icon: 'award' },
+  regional: { label: '지역인재 선별', icon: 'flag' },
+  roster: { label: '명단 검증', icon: 'users' },
+  voucher: { label: '지출결의 준비', icon: 'file' },
+  accounts: { label: '계좌 미입력', icon: 'user' },
+  recheck: { label: '재처리', icon: 'refresh' },
+  deadlines: { label: '지급 기한', icon: 'clock' },
+  semester: { label: '학기 설정', icon: 'tag' },
   audit: { label: '이력', icon: 'history' },
   settings: { label: '설정', icon: 'settings' },
 };
@@ -36,8 +46,10 @@ const NAV: Record<ViewId, { label: string; icon: IconName }> = {
 const SIDEBAR_KEY = 'buddy.sidebar.collapsed';
 
 export function Workspace() {
+  const gate = usePortalSeat();
+  if (!gate.seat) return <PortalSignIn gate={gate} />;
   return (
-    <WorkspaceProvider fallback={({ error }) => (
+    <WorkspaceProvider key={gate.seat.account.id} seat={gate.seat} signOut={gate.signOut} fallback={({ error }) => (
       <div className="grid min-h-dvh place-items-center p-6">
         {error
           ? <Alert status="danger" className="max-w-md"><Alert.Indicator /><Alert.Content><Alert.Title>불러오지 못했어요</Alert.Title><Alert.Description>{error}</Alert.Description></Alert.Content></Alert>
@@ -53,24 +65,23 @@ export function Workspace() {
 }
 
 function Shell() {
-  const { view, views, setView, role, data, department, setCommandOpen, openCaseId, openCase, caseContext, updateSettings } = useWorkspace();
+  const { view, views, setView, role, data, department, setCommandOpen } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const canWork = roleInfo(role).canUseAssistant;
   const common = COMMON_VIEWS.filter(id => views.includes(id));
-  const modules = department.modules.filter(id => views.includes(id));
+  // The scholarship jobs open from the one "장학금" entry, so they get no menu line of their own.
+  const modules = department.modules.filter(id => views.includes(id) && !SCHOLARSHIP_TASKS.includes(id));
+  const inTask = SCHOLARSHIP_TASKS.includes(view);
   const drafts = canWork ? data.plans.filter(plan => plan.status === 'draft').length : 0;
   const inbox = data.documents.filter(document => document.isLatest && document.folderId === INBOX_FOLDER_ID).length;
-  const cases = views.includes('scholarship') ? visibleCases(data.cases, role) : [];
   const badges: Partial<Record<ViewId, number>> = {
     tasks: drafts, documents: views.includes('documents') ? inbox : 0,
-    scholarship: cases.filter(record => availableActions(record, role, caseContext(record)).some(action => !action.blockedBy)).length,
-    approvals: cases.filter(record => record.state === 'RECOMMENDED').length,
   };
   const all: ViewId[] = [...common, ...modules, ...(views.includes('audit') ? ['audit' as ViewId] : [])];
   const tabItems = all.length > 5 ? all.slice(0, 4) : all;
   const fullBleed = view === 'assistant';
-  // Shell renders only on the client (after IndexedDB loads), so storage is readable here.
+  // Shell renders only on the client (after the workspace loads), so storage is readable here.
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) === '1'; } catch { return false; }
   });
@@ -80,12 +91,12 @@ function Shell() {
   });
   const navItem = (id: ViewId) => {
     const item = NAV[id];
-    const active = view === id;
+    const active = view === id || (id === 'scholarship' && inTask);
     const count = badges[id] ?? 0;
     return (
       <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => setView(id)}
         aria-label={collapsed ? `${item.label}${count > 0 ? ` ${count}건` : ''}` : undefined} title={collapsed ? item.label : undefined}
-        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'bg-stat text-accent' : 'text-foreground hover:bg-block'}`}>
+        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'bg-[var(--toss-blue-50)] font-semibold text-accent' : 'text-[#4e5968] hover:bg-block'}`}>
         <Icon name={item.icon} size={18} />
         {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {count > 0 && (collapsed
@@ -113,7 +124,7 @@ function Shell() {
         <div className={`flex flex-col gap-2 pb-5 ${pad}`}>
           {canWork && <NewMenu collapsed={collapsed} />}
           <button type="button" onClick={() => setCommandOpen(true)} aria-label={collapsed ? '검색' : undefined} title={collapsed ? '검색 (Ctrl K)' : undefined}
-            className={`flex h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full bg-block-strong text-sm text-muted outline-none transition-colors hover:bg-[var(--ios-fill-2)] focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'}`}>
+            className={`flex h-10 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl bg-block-strong text-sm text-muted outline-none transition-colors hover:bg-[var(--ios-fill-2)] focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'}`}>
             <Icon name="search" size={18} />
             {!collapsed && <><span>검색</span><Kbd className="ml-auto text-xs">Ctrl K</Kbd></>}
           </button>
@@ -122,13 +133,12 @@ function Shell() {
         <nav aria-label="주 메뉴" className="flex flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden pb-4">
           {common.length > 0 && <div className={`flex flex-col gap-0.5 ${pad}`}>{common.map(navItem)}</div>}
 
-          {common.length > 0 && (
+          {common.length > 0 && modules.length > 0 && (
             <div className={`flex flex-col gap-0.5 ${pad}`}>
               {collapsed
                 ? <hr className="mb-2 w-8 border-border" />
-                : <DepartmentSwitch value={department.id} onChange={id => void updateSettings({ ...data.settings, department: id })} />}
+                : <p className="mb-0.5 flex h-9 items-center gap-2 px-4 text-xs font-medium text-muted"><Icon name="building" size={16} /><span className="min-w-0 flex-1 truncate">{department.label}</span></p>}
               {modules.map(navItem)}
-              {!modules.length && !collapsed && <p className="px-4 py-2 text-xs text-muted">전용 기능 없음 · 공통 기능 사용</p>}
             </div>
           )}
 
@@ -154,8 +164,19 @@ function Shell() {
         {view === 'tasks' && <TasksView />}
         {view === 'calendar' && <CalendarView />}
         {view === 'documents' && <DocumentsView />}
-        {view === 'scholarship' && <ScholarshipView />}
-        {view === 'approvals' && <ApprovalsView />}
+        {inTask && views.includes('scholarship') && (
+          <button type="button" onClick={() => setView('scholarship')} className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted outline-none hover:text-foreground focus-visible:underline">
+            <Icon name="back" size={16} />장학금
+          </button>
+        )}
+        {view === 'scholarship' && <ScholarshipHub />}
+        {view === 'regional' && <RegionalView />}
+        {view === 'roster' && <RosterView />}
+        {view === 'voucher' && <VoucherView />}
+        {view === 'accounts' && <AccountsView />}
+        {view === 'recheck' && <RecheckView />}
+        {view === 'deadlines' && <DeadlinesView />}
+        {view === 'semester' && <SemesterView />}
         {view === 'audit' && <AuditView />}
         {view === 'settings' && <SettingsView onReset={() => setResetOpen(true)} />}
       </main>
@@ -188,7 +209,6 @@ function Shell() {
       <SearchPalette />
       <PlanDialog />
       <InviteDialog />
-      <CaseWorkbench caseId={openCaseId} onClose={() => openCase(null)} />
     </div>
   );
 }
@@ -199,7 +219,7 @@ function MenuGroup({ label, ids, onPick, badges }: { label: string; ids: ViewId[
     <div className="flex flex-col gap-1">
       <span className="px-4 text-xs font-medium text-muted">{label}</span>
       {ids.map(id => (
-        <button key={id} type="button" onClick={() => { setView(id); onPick(); }} className={`flex h-11 items-center gap-3 rounded-full px-4 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${view === id ? 'bg-stat text-accent' : 'text-muted hover:bg-stat hover:text-foreground'}`}>
+        <button key={id} type="button" onClick={() => { setView(id); onPick(); }} className={`flex h-11 items-center gap-3 rounded-xl px-4 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${view === id ? 'bg-stat text-accent' : 'text-muted hover:bg-stat hover:text-foreground'}`}>
           <Icon name={NAV[id].icon} />{NAV[id].label}
           {(badges[id] ?? 0) > 0 && <span className="tabular ml-auto text-xs font-semibold text-accent">{badges[id]}</span>}
         </button>
@@ -240,46 +260,24 @@ function NewMenu({ collapsed = false, floating = false }: { collapsed?: boolean;
   );
 }
 
-/** Department picker above the department's own tools. */
-function DepartmentSwitch({ value, onChange }: { value: DepartmentId; onChange: (id: DepartmentId) => void }) {
-  const current = DEPARTMENTS.find(item => item.id === value) ?? DEPARTMENTS[0];
-  return (
-    <Dropdown>
-      <Button variant="ghost" aria-label={`부서 · ${current.label}`} className="mb-0.5 h-9 w-full justify-start gap-2 px-4 text-xs font-medium text-muted">
-        <Icon name="building" size={16} /><span className="min-w-0 flex-1 truncate text-left">{current.label}</span><Icon name="updown" size={14} />
-      </Button>
-      <Dropdown.Popover placement="bottom start" className="min-w-[232px]">
-        <Dropdown.Menu aria-label="부서" selectionMode="single" selectedKeys={new Set([value])} onAction={key => onChange(key as DepartmentId)}>
-          {DEPARTMENTS.map(item => (
-            <Dropdown.Item key={item.id} id={item.id} textValue={item.label}>
-              <span className="flex-1">{item.label}</span>
-              <span className="text-xs text-muted">{item.modules.length ? item.modules.map(id => NAV[id].label).join(' · ') : '공통 기능'}</span>
-              <Dropdown.ItemIndicator />
-            </Dropdown.Item>
-          ))}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  );
-}
-
-/** Account-style menu: the previewed seat, seat switch, settings and reset. */
+/** Account menu: the portal account in use, the way to the portal, settings, sign-out. */
 function ProfileMenu({ compact = false, collapsed = false, onReset }: { compact?: boolean; collapsed?: boolean; onReset: () => void }) {
-  const { role, me, department, views, setRole, setView } = useWorkspace();
-  const seat = seatLabel(role, department.id);
+  const { seat, me, department, views, setView, signOut } = useWorkspace();
   const onAction = (key: Key) => {
     if (key === 'settings') setView('settings');
     else if (key === 'audit') setView('audit');
+    else if (key === 'portal') window.open('/portal', '_blank', 'noopener');
     else if (key === 'reset') onReset();
+    else if (key === 'signout') signOut();
   };
   return (
     <Dropdown>
-      <Button variant="ghost" aria-label={`프로필 · ${me.name} ${seat}`} className={compact ? 'h-9 min-w-0 rounded-full p-0.5' : collapsed ? 'size-10 min-w-0 rounded-full p-0' : 'h-auto w-full justify-start gap-3 rounded-xl p-0 hover:bg-transparent'}>
+      <Button variant="ghost" aria-label={`프로필 · ${me.name} ${seat.label}`} className={compact ? 'h-9 min-w-0 rounded-full p-0.5' : collapsed ? 'size-10 min-w-0 rounded-full p-0' : 'h-auto w-full justify-start gap-3 rounded-xl p-0 hover:bg-transparent'}>
         <Avatar name={me.name} size={compact ? 30 : 36} accent />
         {!compact && !collapsed && <>
           <span className="min-w-0 flex-1 text-left leading-5">
             <span className="block truncate text-sm font-medium text-foreground">{me.name}</span>
-            <span className="block truncate text-xs text-muted">{seat} · 합성 계정</span>
+            <span className="block truncate text-xs text-muted">{seat.label} · 포털 계정</span>
           </span>
           <Icon name="updown" size={14} className="text-muted" />
         </>}
@@ -289,21 +287,15 @@ function ProfileMenu({ compact = false, collapsed = false, onReset }: { compact?
           <Avatar name={me.name} size={36} accent />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{me.name}</span>
-            <span className="block truncate text-xs text-muted">{department.label} · {seat}</span>
+            <span className="block truncate text-xs text-muted">{department.label} · {seat.label}</span>
           </span>
         </div>
         <Dropdown.Menu aria-label="프로필 메뉴" onAction={onAction}>
-          <Dropdown.SubmenuTrigger>
-            <Dropdown.Item id="role" textValue="역할 미리보기"><Icon name="users" size={16} className="text-muted" />역할 미리보기<Dropdown.SubmenuIndicator /></Dropdown.Item>
-            <Dropdown.Popover className="min-w-[220px]">
-              <Dropdown.Menu aria-label="역할 미리보기" selectionMode="single" selectedKeys={new Set([role])} onAction={key => setRole(key as RoleCode)}>
-                {HUMAN_ROLES.map(item => <Dropdown.Item key={item.code} id={item.code} textValue={seatLabel(item.code, department.id)}>{seatLabel(item.code, department.id)}<Dropdown.ItemIndicator /></Dropdown.Item>)}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown.SubmenuTrigger>
+          <Dropdown.Item id="portal" textValue="머전대학교 포털 열기"><Icon name="building" size={16} className="text-muted" />머전대학교 포털 열기</Dropdown.Item>
           <Dropdown.Item id="settings" textValue="설정"><Icon name="settings" size={16} className="text-muted" />설정<Kbd className="ml-auto">Ctrl ,</Kbd></Dropdown.Item>
           {views.includes('audit') ? <Dropdown.Item id="audit" textValue="이력"><Icon name="history" size={16} className="text-muted" />이력</Dropdown.Item> : null}
           <Dropdown.Item id="reset" textValue="데모 데이터 초기화"><Icon name="reset" size={16} className="text-muted" />데모 데이터 초기화</Dropdown.Item>
+          <Dropdown.Item id="signout" textValue="로그아웃"><Icon name="lock" size={16} className="text-muted" />로그아웃</Dropdown.Item>
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
@@ -315,22 +307,21 @@ function ResetDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   return (
     <Dialog title="데모 데이터 초기화" open={open} onClose={onClose} size="sm"
       footer={<><Button variant="tertiary" onPress={onClose}>취소</Button><Button variant="danger" onPress={() => void reset()}>초기화</Button></>}>
-      <p className="text-sm">이 브라우저에 저장된 업무·문서·이력을 모두 지우고 처음 상태로 되돌려요. 되돌릴 수 없어요.</p>
+      <p className="text-sm">우리 부서의 업무·문서·이력을 모두 지우고 처음 상태로 되돌려요. 포털 자료는 바뀌지 않아요. 되돌릴 수 없어요.</p>
     </Dialog>
   );
 }
 
-type Hit = { key: string; icon: 'work' | 'case' | 'folder' | string; label: string; meta: string; go: () => void };
+type Hit = { key: string; icon: 'work' | 'folder' | string; label: string; meta: string; go: () => void };
 
-/** Ctrl+K: find a work, file, folder or application, or hand the sentence to the AI chat. */
+/** Ctrl+K: find a work, file or folder, or hand the sentence to the AI chat. */
 function SearchPalette() {
-  const { commandOpen, setCommandOpen, askAssistant, data, role, views, setView, openWork, openCase, openInDocuments } = useWorkspace();
+  const { commandOpen, setCommandOpen, askAssistant, data, views, setView, openWork, openInDocuments } = useWorkspace();
   const [text, setText] = useState('');
   const query = text.trim().toLowerCase();
   // Search only what this seat's screens already show.
   const hits: Hit[] = query.length < 2 ? [] : [
     ...(views.includes('tasks') ? data.works.filter(work => work.title.toLowerCase().includes(query)).map(work => ({ key: work.id, icon: 'work', label: work.title, meta: '업무', go: () => { setView('tasks'); openWork(work.id); } })) : []),
-    ...(views.includes('scholarship') ? visibleCases(data.cases, role).filter(record => `${record.id} ${record.studentAlias}`.toLowerCase().includes(query)).map(record => ({ key: record.id, icon: 'case', label: `${record.id} · ${record.studentAlias}`, meta: '신청 건', go: () => openCase(record.id) })) : []),
     ...(views.includes('documents') ? data.folders.filter(folder => folder.name.toLowerCase().includes(query)).map(folder => ({ key: folder.id, icon: 'folder', label: folder.name, meta: '폴더', go: () => openInDocuments({ folderId: folder.id }) })) : []),
     ...(views.includes('documents') ? data.documents.filter(document => document.isLatest && document.name.toLowerCase().includes(query)).map(document => ({ key: document.id, icon: document.extension, label: document.name, meta: '문서', go: () => openInDocuments({ documentId: document.id }) })) : []),
   ].slice(0, 8);
@@ -343,7 +334,7 @@ function SearchPalette() {
     <Dialog title="검색" open={commandOpen} onClose={close} size="md">
       <label className="relative block">
         <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-[13px] text-muted" />
-        <input aria-label="검색어" autoFocus type="search" value={text} placeholder="업무 · 문서 · 폴더 · 신청 건" maxLength={200}
+        <input aria-label="검색어" autoFocus type="search" value={text} placeholder="업무 · 문서 · 폴더" maxLength={200}
           onChange={event => setText(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { if (hits[0]) run(hits[0]); else if (canAsk) ask(); } }}
           className="h-11 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
@@ -352,7 +343,7 @@ function SearchPalette() {
         {hits.map(hit => (
           <li key={hit.key}>
             <button type="button" onClick={() => run(hit)} className={rowClass}>
-              {hit.icon === 'work' ? <Icon name="board" size={18} className="text-muted" /> : hit.icon === 'case' ? <Icon name="award" size={18} className="text-muted" /> : hit.icon === 'folder' ? <FolderGlyph size={18} /> : <FileGlyph extension={hit.icon} size={20} />}
+              {hit.icon === 'work' ? <Icon name="board" size={18} className="text-muted" /> : hit.icon === 'folder' ? <FolderGlyph size={18} /> : <FileGlyph extension={hit.icon} size={20} />}
               <span className="min-w-0 flex-1 truncate font-medium">{hit.label}</span><span className="shrink-0 text-xs text-muted">{hit.meta}</span>
             </button>
           </li>
@@ -407,7 +398,7 @@ function InviteDialog() {
           <div className="flex items-center gap-2 text-sm text-muted"><AvatarStack names={names} size={26} max={5} /><span>{names.length}명 참여 중</span></div>
           <p className="text-sm text-muted">{joined ? `${me.name} 님은 이미 참여 중이에요` : `${me.name} 님으로 참여해요`}</p>
         </div>
-      ) : <p className="text-sm">이 링크의 업무를 찾지 못했어요. 서버가 없는 데모라 같은 브라우저에서 만든 업무만 열 수 있어요.</p>}
+      ) : <p className="text-sm">이 링크의 업무를 찾지 못했어요. 같은 부서의 업무만 열 수 있어요.</p>}
     </Dialog>
   );
 }

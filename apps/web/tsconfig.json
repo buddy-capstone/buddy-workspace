@@ -25,9 +25,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@buddy/contracts": [
-        "../../packages/contracts/work-profile.ts"
       ]
     },
     "allowImportingTsExtensions": true

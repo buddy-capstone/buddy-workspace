@@ -1,10 +1,10 @@
 /**
  * Core workspace model (documents · tasks · calendar). Synthetic data only.
- * Role selection is a preview, not authentication or server authorization.
+ * The seat comes from the mock portal account; picking one is not authentication.
  */
 
-/** Seats plus the AI actor (docs/planning/10). The earlier ten roles are in docs/planning/11. */
-export type RoleCode = 'SCHOLARSHIP_OFFICER' | 'SCHOLARSHIP_MANAGER' | 'IT_ADMIN' | 'AI_SERVICE';
+/** Seats in BUDDY plus the AI actor. A mock-portal account maps onto one of the seats (`seatOf` in roles.ts). */
+export type RoleCode = 'SCHOLARSHIP_OFFICER' | 'SCHOLARSHIP_MANAGER' | 'STAFF' | 'IT_ADMIN' | 'AI_SERVICE';
 
 export type WorkKind = 'scholarship' | 'meeting' | 'event' | 'report' | 'general';
 
@@ -35,7 +35,6 @@ export interface Work {
   request: string;
   dueDate: string | null;
   planId: string | null;
-  programId: string | null;
   createdAt: string;
   closedAt: string | null;
   description: string;
@@ -58,7 +57,6 @@ export type TaskStatus = 'todo' | 'doing' | 'done';
 export interface TaskCard {
   id: string;
   workId: string | null;
-  caseId: string | null;
   title: string;
   status: TaskStatus;
   dueDate: string | null;
@@ -93,7 +91,7 @@ export interface AuditEvent {
   at: string;
   role: RoleCode;
   action: string;
-  targetType: 'work' | 'task' | 'event' | 'document' | 'case' | 'plan' | 'setting';
+  targetType: 'work' | 'task' | 'event' | 'document' | 'plan' | 'setting';
   targetId: string;
   /** Short state description. Never document contents, grades, accounts or tokens. */
   summary: string;

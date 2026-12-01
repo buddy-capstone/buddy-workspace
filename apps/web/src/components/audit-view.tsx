@@ -10,14 +10,14 @@ import { useWorkspace } from './workspace-context';
 
 /* Activity log as a timeline: one day per block, one line per action, blocked attempts marked. */
 
-const TARGET_LABELS: Record<AuditEvent['targetType'], string> = { work: '업무', task: '할 일', event: '일정', document: '문서', case: '신청 건', plan: '업무 카드', setting: '설정' };
-const TARGET_ICONS: Record<AuditEvent['targetType'], IconName> = { work: 'board', task: 'check', event: 'calendar', document: 'file', case: 'award', plan: 'edit', setting: 'settings' };
+const TARGET_LABELS: Record<AuditEvent['targetType'], string> = { work: '업무', task: '할 일', event: '일정', document: '문서', plan: '업무 카드', setting: '설정' };
+const TARGET_ICONS: Record<AuditEvent['targetType'], IconName> = { work: 'board', task: 'check', event: 'calendar', document: 'file', plan: 'edit', setting: 'settings' };
 const TIME = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
 const PAGE = 60;
 
 export function AuditView() {
   const { data } = useWorkspace();
-  const [filter, setFilter] = useState<'all' | 'blocked' | 'work' | 'document' | 'case'>('all');
+  const [filter, setFilter] = useState<'all' | 'blocked' | 'work' | 'document'>('all');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const search = query.trim().toLowerCase();
@@ -31,13 +31,13 @@ export function AuditView() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="ios-title">이력</h1>
-          <p className="tabular mt-1.5 text-sm text-muted">기록 {data.audit.length}건 · 이 브라우저에만 저장</p>
+          <p className="tabular mt-1.5 text-sm text-muted">기록 {data.audit.length}건 · 부서 업무 공간에 저장</p>
         </div>
         <SearchField label="이력 검색" placeholder="대상·내용 검색" value={query} onChange={value => { setQuery(value); setLimit(PAGE); }} className="w-full sm:w-64" />
       </div>
       <div className="mb-5">
         <Segmented label="기록 종류" value={filter} onChange={value => { setFilter(value); setLimit(PAGE); }}
-          options={[{ id: 'all', label: '전체' }, { id: 'blocked', label: '차단', count: data.audit.filter(entry => entry.result === 'blocked').length }, { id: 'work', label: '업무' }, { id: 'document', label: '문서' }, { id: 'case', label: '신청 건' }]} />
+          options={[{ id: 'all', label: '전체' }, { id: 'blocked', label: '차단', count: data.audit.filter(entry => entry.result === 'blocked').length }, { id: 'work', label: '업무' }, { id: 'document', label: '문서' }]} />
       </div>
 
       {rows.length ? (

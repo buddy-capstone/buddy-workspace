@@ -3,5 +3,4 @@ packages:
   - packages/*
 allowBuilds:
   sharp: false
-  supabase: true
   unrs-resolver: false

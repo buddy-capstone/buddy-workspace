@@ -5,15 +5,12 @@
     "ghcr.io/devcontainers/features/node:2": { "version": "24.21.0" },
     "ghcr.io/devcontainers/features/python:1": { "version": "3.14" },
     "ghcr.io/devcontainers/features/github-cli:1": {},
-    "ghcr.io/devcontainers/features/sshd:1": {},
-    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  "forwardPorts": [3000, 8000, 54321, 54323],
+  "forwardPorts": [3000, 8000],
   "portsAttributes": {
     "3000": { "label": "BUDDY Web", "onAutoForward": "notify" },
-    "8000": { "label": "BUDDY API", "onAutoForward": "notify" },
-    "54321": { "label": "Local Supabase API", "onAutoForward": "silent" },
-    "54323": { "label": "Local Supabase Studio", "onAutoForward": "silent" }
+    "8000": { "label": "BUDDY API", "onAutoForward": "notify" }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
   "postStartCommand": "bash .devcontainer/start-codespaces.sh",

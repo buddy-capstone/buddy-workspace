@@ -20,7 +20,5 @@ coverage/
 .DS_Store
 Thumbs.db
 .vercel/
-supabase/.temp/
-supabase/.branches/
-# Local synthetic agent tasks. Never commit run data or server tokens.
-apps/api/.agent-data/
+# Generated demo database (rebuilt from the seed script).
+apps/api/.data/

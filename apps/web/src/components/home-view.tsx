@@ -5,10 +5,10 @@ import { addDays, diffDays, dueLabel, formatDay, weekdayOf } from '@/lib/core/da
 import { roleInfo, type ViewId } from '@/lib/core/roles.ts';
 import type { TaskCard } from '@/lib/core/types.ts';
 import { INBOX_FOLDER_ID } from '@/lib/documents.ts';
-import { availableActions, missingDocs, nextStepLabel, PHASES, phaseOf, visibleCases } from '@/lib/scholarship/model.ts';
 import { FileGlyph } from './file-glyph';
-import { Icon, StateIcon, TaskStatusIcon } from './ui';
-import { useWorkspace, type ScholarshipPreset } from './workspace-context';
+import { useLinked } from './linked';
+import { Icon, TaskStatusIcon } from './ui';
+import { useWorkspace } from './workspace-context';
 
 /*
  * Morning briefing: what is due, what is coming and what arrived, for any
@@ -49,11 +49,33 @@ function Figures({ items }: { items: { label: string; value: number; onPress: ()
   );
 }
 
+type TodayItem = { key: string; view: ViewId; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string };
+
+/** The scholarship office's block: only what needs a person today, two lines at most. The rest is on the 장학금 screen. */
+function TodayBlock({ onOpen }: { onOpen: (view: ViewId) => void }) {
+  const { data } = useLinked<{ items: TodayItem[] }>('/api/backend/buddy/today');
+  const must = data?.items.filter(item => item.tone === 'must') ?? [];
+  if (!data || !must.length) return null;
+  return (
+    <section className="overflow-hidden ios-card">
+      <ul>
+        {must.slice(0, 2).map(item => (
+          <li key={item.key} className="flex items-center gap-4 border-b border-border px-6 py-4">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{item.label} <span className="tabular">{item.value}</span></span><span className="block truncate text-sm text-muted">{item.note}</span></span>
+            <button type="button" onClick={() => onOpen(item.view)} className="h-10 shrink-0 rounded-[12px] bg-accent px-4 text-sm font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/40">{item.action}</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => onOpen('scholarship')} className="flex w-full items-center justify-center gap-1 px-6 py-3 text-sm text-muted outline-none hover:text-foreground focus-visible:underline">
+        장학금 할 일 {data.items.filter(item => item.tone !== 'done').length}건 모두 보기<Icon name="chevron" size={14} />
+      </button>
+    </section>
+  );
+}
+
 export function HomeView() {
-  const { data, today, role, views, department, setView, setTaskStatus, openWork, openCase, caseContext, openPlan, openInDocuments } = useWorkspace();
+  const { data, today, role, views, setView, setTaskStatus, openWork, openPlan, openInDocuments } = useWorkspace();
   const info = roleInfo(role);
-  const program = data.programs[0];
-  const showCases = views.includes('scholarship');
   const briefing = data.settings.briefing;
 
   const mine = data.tasks.filter(task => task.ownerRole === role && task.status !== 'done').sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
@@ -65,14 +87,11 @@ export function HomeView() {
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
   const drafts = info.canUseAssistant ? data.plans.filter(plan => plan.status === 'draft') : [];
   const inbox = data.documents.filter(document => document.isLatest && document.folderId === INBOX_FOLDER_ID);
-  const recent = data.documents.filter(document => document.isLatest && !document.caseId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+  const recent = data.documents.filter(document => document.isLatest).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const workTitle = (id: string | null) => data.works.find(work => work.id === id)?.title ?? '';
   const folderName = (id: string | null) => data.folders.find(folder => folder.id === id)?.name ?? '내 드라이브';
 
-  const cases = showCases ? visibleCases(data.cases, role) : [];
-  const phaseIndex = (state: Parameters<typeof phaseOf>[0]) => PHASES.findIndex(phase => phase.id === phaseOf(state));
-  const waiting = cases.filter(record => availableActions(record, role, caseContext(record)).some(action => !action.blockedBy)).sort((a, b) => phaseIndex(a.state) - phaseIndex(b.state) || a.id.localeCompare(b.id));
-  const go = (view: ViewId, preset?: ScholarshipPreset) => () => setView(view, preset);
+  const go = (view: ViewId) => () => setView(view);
 
   const taskRow = (task: TaskCard) => {
     const late = task.dueDate !== null && diffDays(today, task.dueDate) < 0;
@@ -102,6 +121,8 @@ export function HomeView() {
         <p className="text-sm text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
         <h1 className="mt-0.5 ios-title">오늘</h1>
       </div>
+
+      {views.includes('scholarship') && <TodayBlock onOpen={setView} />}
 
       {drafts.length > 0 && (
         <button type="button" onClick={() => openPlan(drafts[0].id)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-accent/50 bg-stat/60 px-5 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent">
@@ -173,34 +194,6 @@ export function HomeView() {
         </div>
       )}
 
-      {showCases && (
-        <div className="flex flex-col gap-3">
-          <h2 className="mt-2 flex items-center gap-2 text-sm font-medium text-muted"><Icon name="building" size={16} />{department.label} · 장학</h2>
-          <Figures items={[
-            { label: '처리할 신청 건', value: waiting.length, onPress: go('scholarship') },
-            { label: '서류 누락', value: cases.filter(record => phaseOf(record.state) === 'intake' && missingDocs(record, program).length > 0).length, onPress: go('scholarship', { phase: 'intake', attention: true }) },
-            { label: '결재 결과 기록 대기', value: cases.filter(record => record.state === 'RECOMMENDED').length, onPress: go('approvals') },
-            { label: '명세 준비', value: cases.filter(record => record.state === 'STATEMENT_READY').length, onPress: go('scholarship', { phase: 'statement' }) },
-          ]} />
-          <Section title="처리할 신청 건" action={<More label="전체" onPress={go('scholarship')} />}>
-            <ul className="divide-y divide-border/70">
-              {waiting.slice(0, LIMIT).map((record, index) => (
-                <li key={record.id}>
-                  <button type="button" onClick={() => openCase(record.id)} className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:bg-stat">
-                    <span className="tabular w-5 shrink-0 text-right text-[13px] text-muted">{index + 1}</span>
-                    <StateIcon state={record.state} size={18} />
-                    <span className="tabular w-[104px] shrink-0 font-semibold">{record.id}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{nextStepLabel(record)}</span>
-                    <span className="hidden shrink-0 text-[13px] text-muted sm:inline">{record.studentAlias}</span>
-                  </button>
-                </li>
-              ))}
-              {!waiting.length && <li className="px-5 py-8 text-sm text-muted">지금 처리할 신청 건이 없어요</li>}
-            </ul>
-            {waiting.length > LIMIT && <button type="button" onClick={go('scholarship')} className="h-10 border-t border-border px-5 text-left text-[13px] text-muted outline-none hover:text-accent">{waiting.length - LIMIT}건 더 보기</button>}
-          </Section>
-        </div>
-      )}
     </div>
   );
 }

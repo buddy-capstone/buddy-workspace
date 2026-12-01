@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { suggestAcrossWorks, suggestFolder } from '../apps/web/src/lib/core/filing.ts';
 import { applyPlan, blankPlan, draftPlan, revisePlan, suggestStructure } from '../apps/web/src/lib/core/planner.ts';
-import { DEPARTMENTS, MEMBERS, memberOf, seatLabel, visibleViews } from '../apps/web/src/lib/core/roles.ts';
+import { DEPARTMENTS, MEMBERS, memberOf, registerMembers, seatLabel, seatOf, visibleViews } from '../apps/web/src/lib/core/roles.ts';
 import { parseCsv, previewKind } from '../apps/web/src/lib/documents.ts';
-import { createSeed } from '../apps/web/src/lib/scholarship/seed.ts';
+import { createSeed, DEMO_DATE } from '../apps/web/src/lib/core/seed.ts';
 import { buildZip, crc32, uniquePaths } from '../apps/web/src/lib/zip.ts';
 
 const TODAY = '2026-11-12'; // Thursday
@@ -128,8 +128,8 @@ test('filing: a file is matched to a work by its title, or left alone', () => {
   assert.equal(suggestFolder('점심 메뉴.txt', '[합성자료] 메뉴', [{ name: '자료' }]), null);
   const seed = createSeed();
   const works = seed.works.map(work => ({ title: work.title, folders: seed.folders.filter(folder => folder.workId === work.id).map(folder => ({ id: folder.id, name: folder.name, root: folder.parentId === null })) }));
-  const hit = suggestAcrossWorks('2027 신규 장학 공고문 초안.txt', '', works);
-  assert.ok(hit && seed.folders.find(folder => folder.id === hit.folderId)?.workId === 'work-seed-notice');
+  const hit = suggestAcrossWorks('지역인재장학금 선별 기준 메모.txt', '', works);
+  assert.ok(hit && seed.folders.find(folder => folder.id === hit.folderId)?.workId === 'work-seed-regional');
   assert.equal(suggestAcrossWorks('점심 메뉴.txt', '', works), null);
 });
 
@@ -155,9 +155,13 @@ test('viewer: which files open inside the app; CSV becomes rows', () => {
 });
 
 test('departments: common screens for everyone, department tools only in their department', () => {
-  assert.deepEqual(visibleViews('SCHOLARSHIP_OFFICER', 'student-support').filter(view => ['scholarship', 'approvals'].includes(view)), ['scholarship', 'approvals']);
+  assert.deepEqual(visibleViews('SCHOLARSHIP_OFFICER', 'student-support').filter(view => ['regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester'].includes(view)), ['regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester']);
+  // One "장학금" entry leads to the scholarship jobs; another department sees neither.
+  assert.ok(visibleViews('SCHOLARSHIP_OFFICER', 'student-support').includes('scholarship'));
+  assert.ok(!visibleViews('SCHOLARSHIP_OFFICER', 'international').includes('scholarship'));
+  assert.ok(!visibleViews('SCHOLARSHIP_OFFICER', 'student-support').includes('approvals'));
   const other = visibleViews('SCHOLARSHIP_OFFICER', 'international');
-  assert.ok(!other.includes('scholarship') && !other.includes('approvals'));
+  assert.ok(!other.includes('roster') && !other.includes('voucher'));
   assert.ok(['home', 'assistant', 'tasks', 'calendar', 'documents'].every(view => other.includes(view)));
   assert.deepEqual(visibleViews('IT_ADMIN', 'student-support'), ['audit', 'settings']);
   assert.equal(seatLabel('SCHOLARSHIP_OFFICER', 'international'), '국제교류팀 담당자');
@@ -166,10 +170,58 @@ test('departments: common screens for everyone, department tools only in their d
   assert.equal(memberOf('SCHOLARSHIP_MANAGER').id, 'm-manager');
 });
 
+test('portal accounts: the seat, unit and name come from the portal; students have no seat', () => {
+  const account = (id, name, role, role_label, unit) => ({ id, name, role, role_label, unit });
+  const officer = seatOf(account('U-OFFICER', '김하늘', 'SCHOLARSHIP_OFFICER', '장학 담당', '학생지원팀'));
+  assert.equal(officer.role, 'SCHOLARSHIP_OFFICER');
+  assert.ok(officer.canSend && officer.views.includes('regional') && officer.member.id === 'm-officer');
+  const national = seatOf(account('U-NATIONAL', '이도윤', 'NATIONAL_AID_OFFICER', '국가장학 담당', '학생지원팀'));
+  assert.ok(national.canSend && national.views.includes('regional'));
+  const manager = seatOf(account('U-MANAGER', '박서준', 'TEAM_MANAGER', '팀장', '학생지원팀'));
+  assert.ok(!manager.canSend && manager.views.includes('regional') && manager.views.includes('voucher'));
+  for (const [role, unit] of [['UNIT_STAFF', 'HRC운영팀'], ['FINANCE', '재무팀']]) {
+    const staff = seatOf(account('U-X', '아무개', role, '부서 담당', unit));
+    assert.equal(staff.department.label, unit);
+    assert.ok(!staff.canSend && !staff.views.some(view => ['regional', 'roster', 'voucher', 'scholarship', 'approvals'].includes(view)));
+    assert.ok(['home', 'assistant', 'tasks', 'calendar', 'documents'].every(view => staff.views.includes(view)));
+  }
+  assert.deepEqual(seatOf(account('U-IT', '오지안', 'IT_ADMIN', '전산 관리자', '전산소')).views, ['audit', 'settings']);
+  assert.equal(seatOf(account('U-STUDENT', '학생', 'STUDENT', '학생', '')), null);
+  // An account added in the portal is usable at once and can be picked as a collaborator.
+  const added = account('U-N001', '강다온', 'SCHOLARSHIP_OFFICER', '장학 담당', '학생지원팀');
+  const before = MEMBERS.length;
+  registerMembers([added, account('U-STUDENT', '학생', 'STUDENT', '학생', ''), account('U-OFFICER', '김하늘', 'SCHOLARSHIP_OFFICER', '장학 담당', '학생지원팀')]);
+  assert.equal(MEMBERS.length, before + 1);
+  assert.equal(seatOf(added).member.name, '강다온');
+  MEMBERS.length = before;
+});
+
 test('seed: every work carries card rows, an owner and an invite code; the inbox has files to sort', () => {
   const seed = createSeed();
   assert.ok(seed.works.every(work => work.memberIds.includes(work.ownerId) && work.inviteCode && Array.isArray(work.fields)));
   assert.equal(new Set(seed.works.map(work => work.inviteCode)).size, seed.works.length);
   assert.ok(seed.folders.some(folder => folder.id === 'folder-inbox'));
   assert.equal(seed.documents.filter(document => document.folderId === 'folder-inbox').length, 2);
+  assert.deepEqual([seed.works.length, seed.tasks.length, seed.events.length, seed.documents.length], [5, 14, 6, 6]);
+  // Every record hangs off a seeded work or the inbox, and the dates sit around the demo date.
+  const workIds = new Set(seed.works.map(work => work.id));
+  const folderIds = new Set(seed.folders.map(folder => folder.id));
+  assert.ok([...seed.tasks, ...seed.events].every(item => workIds.has(item.workId)));
+  assert.ok(seed.documents.every(document => folderIds.has(document.folderId) && document.synthetic && document.text.startsWith('[합성자료]')));
+  assert.ok(seed.works.every(work => seed.folders.some(folder => folder.workId === work.id && folder.parentId === null)));
+  assert.ok(seed.tasks.every(task => Math.abs(Date.parse(task.dueDate) - Date.parse(DEMO_DATE)) <= 14 * 86_400_000));
+  assert.ok(seed.audit.every(entry => entry.result === 'ok' && (workIds.has(entry.targetId) || seed.documents.some(document => document.id === entry.targetId))));
+});
+
+test('seed: titles, file names and history carry no student detail and no real university', () => {
+  const seed = createSeed();
+  const shown = [...seed.works.map(work => work.title), ...seed.tasks.map(task => task.title), ...seed.events.map(event => event.title), ...seed.folders.map(folder => folder.name), ...seed.documents.map(document => document.name), ...seed.audit.map(entry => entry.summary)];
+  for (const text of shown) {
+    assert.ok(!/\d{8}/.test(text), text); // no student numbers
+    assert.ok(!/\d등급|평점|학점|소득\s*\d|\d구간|\d{2,}-\d{2,}-\d{2,}|주민/.test(text), text); // no grades, income brackets or account-like numbers
+    assert.ok(!/대전대|대학교/.test(text.replace('머전대학교', '')), text);
+  }
+  // People appear only as seats or directory accounts, never typed into a title.
+  assert.ok(MEMBERS.every(member => shown.every(text => !text.includes(member.name))));
+  assert.ok(seed.documents.every(document => !/\d{8}|\d{2,}-\d{2,}-\d{2,}/.test(document.text)));
 });

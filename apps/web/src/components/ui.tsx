@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal } from '@heroui/react';
 import type { TaskStatus } from '@/lib/core/types.ts';
-import { PHASES, phaseOf, STATE_LABELS, type AppState } from '@/lib/scholarship/model.ts';
 
 const ICONS = {
   home: 'M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
@@ -104,36 +103,6 @@ export function Dialog({ title, open, onClose, size = 'md', children, footer }: 
   );
 }
 
-const RING = 2 * Math.PI * 6;
-
-/**
- * Pipeline position as a ring (Linear-style status icon): the arc grows with
- * each phase, a filled check means handed over, a cross means not selected and two
- * bars mean the case is waiting on someone (correction or payment hold).
- */
-export function StateIcon({ state, size = 15 }: { state: AppState; size?: number }) {
-  if (state === 'STATEMENT_EXPORTED') {
-    return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0"><circle cx="8" cy="8" r="7" fill="var(--accent)" /><path d="m5 8.2 2.1 2.1L11 6.2" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-  }
-  if (state === 'REJECTED') {
-    return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0 text-muted"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="m6 6 4 4m0-4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
-  }
-  const index = PHASES.findIndex(phase => phase.id === phaseOf(state));
-  const fraction = (index + 1) / PHASES.length;
-  const paused = state === 'NEEDS_CORRECTION' || state === 'STATEMENT_ON_HOLD';
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0">
-      <circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" strokeWidth="2" />
-      {fraction > 0 && <circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray={`${RING * fraction} ${RING}`} transform="rotate(-90 8 8)" />}
-      {paused && <path d="M6.6 5.8v4.4M9.4 5.8v4.4" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />}
-    </svg>
-  );
-}
-
-export function StateLabel({ state, className }: { state: AppState; className?: string }) {
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className ?? ''}`}><StateIcon state={state} />{STATE_LABELS[state]}</span>;
-}
-
 /** Task status icon: empty circle, half-filled circle, filled check. */
 export function TaskStatusIcon({ status, size = 16 }: { status: TaskStatus; size?: number }) {
   if (status === 'done') {
@@ -154,6 +123,53 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
       <span>{children}</span>
     </div>
   );
+}
+
+/**
+ * Head of a screen: what it is, the one figure it is about, and a line saying what the figure means.
+ * `aside` holds the screen's main action; `facts` are the few supporting numbers.
+ */
+export function Hero({ label, title, value, children, aside, facts }: { label?: string; title: string; value?: ReactNode; children?: ReactNode; aside?: ReactNode; facts?: [string, string][] }) {
+  return (
+    <section className="mb-4 overflow-hidden ios-card">
+      <div className="flex flex-wrap items-end justify-between gap-4 px-6 pb-5 pt-6">
+        <div className="min-w-0">
+          {label && <p className="truncate text-[13px] font-medium text-muted">{label}</p>}
+          <h1 className="mt-0.5 text-[17px] font-semibold leading-snug">{title}</h1>
+          {value !== undefined && <p className="hero-value mt-3">{value}</p>}
+          {children && <p className="hero-note">{children}</p>}
+        </div>
+        {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
+      </div>
+      {facts && facts.length > 0 && (
+        <dl className="grid grid-cols-2 border-t border-border md:grid-cols-4">
+          {facts.map(([name, fact]) => (
+            <div key={name} className="flex flex-col gap-0.5 px-6 py-3.5">
+              <dt className="text-xs text-muted">{name}</dt><dd className="tabular text-[15px] font-semibold">{fact}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** Detail that is not needed to finish the job: closed until asked for, behind a small grey line. */
+export function Fold({ label, children, defaultOpen = false }: { label: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="mb-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted outline-none hover:text-foreground focus-visible:underline">
+        {label}<Icon name="chevron" size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open && <div className="mt-2">{children}</div>}
+    </div>
+  );
+}
+
+/** A secondary action kept out of the way: plain grey text, no box. */
+export function Quiet({ children, onPress, disabled }: { children: ReactNode; onPress: () => void; disabled?: boolean }) {
+  return <button type="button" disabled={disabled} onClick={onPress} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted outline-none hover:text-foreground focus-visible:underline disabled:opacity-50">{children}</button>;
 }
 
 /** Inline facts separated by dots instead of tag boxes. */
@@ -215,15 +231,15 @@ export function Switch({ checked, onChange, label, description, disabled, hideLa
 }
 
 /** Checkbox drawn as the iOS circular checkmark: gray ring when off, blue filled circle with a white check when on. */
-export function Checkbox({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; description?: ReactNode; disabled?: boolean }) {
+export function Checkbox({ checked, onChange, label, description, disabled, hideLabel }: { checked: boolean; onChange: (checked: boolean) => void; label: string; description?: ReactNode; disabled?: boolean; hideLabel?: boolean }) {
   return (
     <label className={`group inline-flex min-h-9 shrink-0 gap-3 ${description ? 'items-start' : 'items-center'} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} className="peer sr-only" />
+      <input type="checkbox" checked={checked} disabled={disabled} aria-label={hideLabel ? label : undefined} onChange={event => onChange(event.target.checked)} className="peer sr-only" />
       <span className={`relative grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 ${description ? 'mt-0.5' : ''} ${checked ? 'border-accent bg-accent' : 'border-control-off bg-white group-hover:border-control-hover'}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={checked ? '/controls/check-on.svg' : '/controls/check-hover.svg'} width={16} height={16} alt="" className={checked ? '' : 'opacity-0 transition-opacity group-hover:opacity-100'} />
       </span>
-      <ControlText label={label} description={description} />
+      {!hideLabel && <ControlText label={label} description={description} />}
     </label>
   );
 }
