@@ -22,14 +22,14 @@ export function AccountsView() {
   const [openDept, setOpenDept] = useState<string | null>(null);
   const [audience, setAudience] = useState<Audience>('office');
 
-  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">포털에서 가져오는 중</p>;
+  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
   const group = data.groups.find(item => item.dept === openDept) ?? null;
 
   if (!group) {
     return (
       <div className="mx-auto max-w-[760px]">
-        <Hero label="포털에 계좌가 없어 지급할 수 없어요" title="계좌 미입력" value={`${data.total}명`}>
-          {data.total ? <>학과를 고르면 안내 문안이 나와요{data.deadline && <> · 가장 가까운 지급 기한까지 <b>{data.deadline.days_left}일</b></>}</> : '모두 계좌를 입력했어요'}
+        <Hero label="포털에 계좌 없음" title="계좌 미입력" value={`${data.total}명`}>
+          {data.total ? <>{data.groups.length}개 학과{data.deadline && <> · 지급 기한까지 <b>{data.deadline.days_left}일</b></>}</> : '없음'}
         </Hero>
         {data.groups.length > 0 && (
           <ul className="overflow-hidden ios-card">
@@ -56,7 +56,7 @@ export function AccountsView() {
       </button>
       <Hero label="계좌 미입력" title={group.dept} value={`${group.count}명`}
         aside={<Button variant="primary" size="lg" onPress={() => void navigator.clipboard.writeText(text).then(() => toast.success('문안을 복사했어요'))}>안내 문안 복사</Button>}>
-        학생이 포털에 입력하면 이 목록에서 빠져요
+        안내 문안 준비됨
       </Hero>
 
       <section className="mb-4 overflow-hidden ios-card text-sm">
@@ -66,7 +66,6 @@ export function AccountsView() {
         </div>
         <pre className="whitespace-pre-wrap border-t border-border px-6 py-4 font-sans leading-relaxed text-foreground">{text}</pre>
       </section>
-      <p className="mb-3 px-2 text-xs text-muted">보내는 것은 담당자가 해요. BUDDY는 발송하지 않아요</p>
 
       <Fold label={`학생 ${group.count}명 보기`}>
         <ul className="overflow-hidden ios-card text-sm">
@@ -74,7 +73,7 @@ export function AccountsView() {
             <li key={student.student_no} className="flex items-center gap-4 border-b border-border px-6 py-2.5 last:border-b-0">
               <span className="tabular w-24 text-muted">{student.student_no}</span>
               <span className="min-w-0 flex-1 truncate">{student.name}</span>
-              <span className="text-muted">{student.has_foundation_account ? '재단 계좌는 있음' : ''}</span>
+              <span className="text-muted">{student.has_foundation_account ? '재단 계좌 있음' : ''}</span>
             </li>
           ))}
         </ul>

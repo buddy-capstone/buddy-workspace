@@ -32,7 +32,6 @@ type Sent = { id: number; kind: string; title: string; row_count: number; total_
 const PAY_LABELS: Record<string, string> = { CASH: '개인계좌지급', TUITION_WAIVER: '고지서감면', LOAN_REPAY: '대출상환' };
 const HOLD: Record<string, string> = { CASH: '계좌 미등록', LOAN_REPAY: '가상계좌 미등록' };
 const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털에서 가져오기 대기', IMPORTED: '포털에서 결의서로 만듦', RETURNED: '돌려보냄' };
-const PORTAL_STEPS = ['연계함에서 가져오기', '지출결의서 확인 · 수정 · 저장', '상신', '팀장 결재 · 재무팀 확인 · 지급 · 확정'];
 const portalUrl = (menu: string) => `/portal?open=${encodeURIComponent(menu)}`;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -119,9 +118,9 @@ export function VoucherView() {
     <div className="mx-auto max-w-[760px]">
       <Hero label="포털에서 일괄 등록한 장학생" title="지출결의 준비" value={awards.length ? `${picked.length}명 · ${won(pickedAmount)}` : '결의할 장학생이 없어요'}
         aside={awards.length > 0 && !drafts.length && <Button variant="primary" size="lg" isDisabled={busy || !picked.length} onPress={() => void write()}><Icon name="edit" size={16} />결의서 초안 만들기</Button>}>
-        {!awards.length ? '포털에서 일괄 등록하면 여기에 나와요'
-          : drafts.length ? <>초안 <b>{drafts.length}건</b>을 확인하고 포털로 보내 주세요</>
-            : <>장학금·지급구분별로 나눠 초안을 써요{notReady > 0 && <> · <b className="!text-warning">{notReady}명</b>은 지급 정보가 없어 빠져요</>}</>}
+        {!awards.length ? '일괄 등록된 장학생 없음'
+          : drafts.length ? <>초안 <b>{drafts.length}건</b></>
+            : <>장학금·지급구분별{notReady > 0 && <> · <b className="!text-warning">{notReady}명</b> 지급 정보 없음</>}</>}
       </Hero>
 
       {data.selections.length > 0 && (
@@ -186,7 +185,7 @@ export function VoucherView() {
             <div className="flex justify-end border-t border-border px-5 py-3">
               {seat.canSend
                 ? <Button variant="primary" size="lg" isDisabled={busy || !ready} onPress={() => setConfirming(draft)}><Icon name="send" size={16} />포털로 보내기</Button>
-                : <span className="text-muted">보내기는 장학 담당자가 해요</span>}
+                : null}
             </div>
           </section>
         );
@@ -227,13 +226,6 @@ export function VoucherView() {
         {confirming && (
           <div className="text-sm">
             <p className="font-semibold">{confirming.title} · {confirming.headcount}명 · {won(confirming.total_amount)}</p>
-            <p className="mt-1 text-muted">결의서 초안을 포털의 BUDDY 연계함에 올려요. 결의는 포털에서 해요.</p>
-            <p className="mt-4 text-xs font-medium text-muted">포털에서 담당자가 할 일</p>
-            <ol className="mt-1.5 overflow-hidden rounded-xl border border-border">
-              {PORTAL_STEPS.map((step, index) => (
-                <li key={step} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0"><span className="tabular w-4 text-center text-muted">{index + 1}</span>{step}</li>
-              ))}
-            </ol>
           </div>
         )}
       </Dialog>

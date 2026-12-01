@@ -19,14 +19,14 @@ type Sent = { title: string; status: 'PENDING' | 'IMPORTED' | 'RETURNED'; row_co
 type Board = { today: string; items: Item[]; inbox: { pending: number; imported: number; returned: number; recent: Sent[] } };
 
 const ICONS: Record<string, IconName> = { tie: 'flag', roster: 'users', deadline: 'clock', recheck: 'refresh', accounts: 'user', semester: 'tag', voucher: 'file' };
-const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털에서 가져오기 대기', IMPORTED: '포털로 넘어감', RETURNED: '포털에서 돌려보냄' };
+const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털 대기', IMPORTED: '완료', RETURNED: '반려' };
 
 export function ScholarshipHub() {
   const { setView } = useWorkspace();
   const { data, problem } = useLinked<Board>('/api/backend/buddy/today');
   const [showSent, setShowSent] = useState(false);
 
-  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">포털에서 가져오는 중</p>;
+  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
   const must = data.items.filter(item => item.tone === 'must');
   const ready = data.items.filter(item => item.tone === 'ready');
   const done = data.items.filter(item => item.tone === 'done');
@@ -41,18 +41,18 @@ export function ScholarshipHub() {
 
       {first ? (
         <section className="ios-card px-6 py-6">
-          <p className="text-[13px] font-medium text-accent">지금 가장 먼저</p>
+          <p className="text-[13px] font-medium text-accent">가장 급한 일</p>
           <p className="mt-1 text-[15px] font-semibold">{first.label}</p>
           <p className="hero-value mt-2">{first.value}</p>
           <p className="hero-note">{first.note}</p>
           <button type="button" onClick={() => setView(first.view)} className="mt-5 flex h-13 w-full items-center justify-center rounded-[16px] bg-accent text-[16px] font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/40">{first.action}</button>
         </section>
       ) : (
-        <section className="ios-card px-6 py-6"><p className="hero-value">오늘 꼭 할 일은 없어요</p><p className="hero-note">준비된 것만 보내면 돼요</p></section>
+        <section className="ios-card px-6 py-6"><p className="hero-value">급한 일 없음</p></section>
       )}
 
-      {rest.length > 0 && <List title="사람이 확인해야 해요" items={rest} onOpen={setView} />}
-      {ready.length > 0 && <List title="준비됐어요" items={ready} onOpen={setView} />}
+      {rest.length > 0 && <List title="확인 필요" items={rest} onOpen={setView} />}
+      {ready.length > 0 && <List title="준비됨" items={ready} onOpen={setView} />}
 
       {done.length > 0 && (
         <ul className="px-2">
@@ -68,7 +68,7 @@ export function ScholarshipHub() {
 
       <div className="px-2 text-sm text-muted">
         <button type="button" aria-expanded={showSent} onClick={() => setShowSent(!showSent)} className="flex items-center gap-1 rounded-lg px-3 py-1.5 outline-none hover:text-foreground focus-visible:underline">
-          포털에서 가져오기 대기 {data.inbox.pending}건 · 넘어간 것 {data.inbox.imported}건{data.inbox.returned > 0 && ` · 돌려보낸 것 ${data.inbox.returned}건`}
+          포털 대기 {data.inbox.pending} · 완료 {data.inbox.imported}{data.inbox.returned > 0 && ` · 반려 ${data.inbox.returned}`}
           <Icon name="chevron" size={14} className={showSent ? 'rotate-90' : ''} />
         </button>
         {showSent && (
@@ -76,7 +76,7 @@ export function ScholarshipHub() {
             {data.inbox.recent.map((item, index) => (
               <li key={index} className="flex items-center gap-3 py-1"><span className="min-w-0 flex-1 truncate">{item.title}</span><span className={item.status === 'PENDING' ? 'text-accent' : item.status === 'RETURNED' ? 'text-danger' : ''}>{SENT_LABELS[item.status]}</span></li>
             ))}
-            {!data.inbox.recent.length && <li className="py-1">아직 보낸 것이 없어요</li>}
+            {!data.inbox.recent.length && <li className="py-1">없음</li>}
             <li className="pt-1"><a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="font-medium text-accent outline-none focus-visible:underline">포털 연계함 열기</a></li>
           </ul>
         )}

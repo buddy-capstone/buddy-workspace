@@ -279,6 +279,27 @@ export function suggestStructure(plan: ActionPlan, today: string, on: boolean): 
   return { ...plan, kind, ...parts, files: fileIntoFolders(plan.files, parts.folders) };
 }
 
+/** A card the assistant designed, as a draft a person can still edit. Dates count back from the due date; with no due date there are none. */
+export function planFromSpec(spec: { title: string; kind: WorkKind; due_date: string | null; description: string; tasks: { title: string; days_before_due: number | null }[];
+  events: { title: string; days_before_due: number | null; kind: EventKind }[]; folders: string[]; checklist: string[] },
+input: string, today: string, now: string, fields: WorkFieldKey[], role: RoleCode): ActionPlan {
+  const due = spec.due_date;
+  const day = (offset: number | null) => {
+    if (!due) return null;
+    const date = addDays(due, -(offset ?? 0));
+    return diffDays(today, date) < 0 ? today : date;
+  };
+  return {
+    ...blankPlan(now, spec.description && !fields.includes('description') ? [...fields, 'description'] : fields),
+    input: input.slice(0, 500), kind: spec.kind, title: spec.title, dueDate: due, description: spec.description, source: 'ai',
+    folders: spec.folders.map((name, index) => ({ key: `f${index + 1}`, name })),
+    tasks: spec.tasks.map((task, index) => ({ key: `t${index + 1}`, title: task.title, dueDate: day(task.days_before_due), ownerRole: role })),
+    events: due ? spec.events.map((event, index) => ({ key: `e${index + 1}`, title: event.title, date: day(event.days_before_due)!, time: null, kind: event.kind })) : [],
+    checklist: spec.checklist,
+    unresolved: due ? [] : ['기한을 듣지 못해 날짜와 일정은 비워 뒀어요. 카드에서 기한을 넣어 주세요.'],
+  };
+}
+
 const nextKey = (prefix: string, keys: string[]) => `${prefix}${keys.reduce((max, key) => Math.max(max, Number(key.slice(prefix.length)) || 0), 0) + 1}`;
 
 const ADD = /추가|넣어|만들어|포함/;

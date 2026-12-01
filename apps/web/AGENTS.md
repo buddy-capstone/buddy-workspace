@@ -23,9 +23,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **한 화면에 일 하나, 버튼 하나(2026-12-02 사용자 지시, 저장소 맨 위 `CLAUDE.md` §8).** 사이드바에는 "장학금"(`scholarship-hub.tsx`) 하나만 있고 일 7개는 그 안에서 연다. 사람이 검토할 것은 파란 버튼, 추천대로 가도 되는 것은 연한 파랑, 끝난 것은 회색 글씨. 표와 상세 설정은 `ui.tsx`의 `Fold` 안에 둔다.
 - 학생지원팀의 일 화면은 7개다: `regional-view`, `roster-view`, `voucher-view`, `accounts-view`(계좌 미입력), `recheck-view`(재처리), `deadlines-view`(지급 기한), `semester-view`(학기 설정). API 읽기와 포털 변동 확인은 `components/linked.ts`의 `useLinked`를 쓴다. 새 화면은 `lib/core/roles.ts`의 `ViewId`·`ROLES`·`DEPARTMENTS`, `workspace.tsx`의 `NAV`와 본문, `workspace-context.tsx`의 `VIEW_IDS`에 함께 넣는다.
 - 이전 장학 화면(`lib/scholarship/`, 화면 3개)은 8단계에서 지웠다. 되살리지 않는다.
-- AI 채팅(`components/assistant-view.tsx`, `lib/core/assistant.ts`)은 로컬 규칙 코드다. 실제 AI API는 나중에 붙인다. 붙어 있는 것처럼 표현하지 않는다.
+- AI 채팅은 먼저 서버(`/api/backend/buddy/assistant`)에 묻는다. 서버는 OpenAI 키가 있으면 모델로, 없으면 장학 질문의 키워드 규칙으로 답하고 표·버튼·보내기 카드·업무 카드 설계를 `blocks`로 돌려준다(`components/assistant-blocks.tsx`가 그린다). 서버가 받지 않은 문장은 `lib/core/assistant.ts`의 로컬 규칙과 `draftPlan`이 처리한다. 채팅 머리의 표시(AI 연결됨 / 기본 규칙)는 서버 상태 그대로다. 자주 쓰는 질문 버튼은 서버의 `/assistant/status`가 자리별로 준다.
 - BUDDY의 자리(이름·부서·역할)는 포털 계정에서 온다(`lib/core/roles.ts`의 `seatOf`). 계정 고르기는 시연용이며 인증이 아니다. 화면에서 메뉴를 숨기는 것을 보안으로 설명하지 않는다. 포털 자료의 읽기와 보내기 권한은 API가 검사한다. 업무·문서는 `lib/store.ts`가 API(`/api/backend/buddy/workspace`)를 거쳐 데모 DB에 부서 단위로 저장한다. 처음 여는 부서에는 `lib/core/seed.ts`의 예시가 들어간다.
-- BUDDY 화면에 확정·결의·결재·지급 버튼을 만들지 않는다. 포털 원장을 바꾸는 일은 포털 화면(`portal-app.tsx`)의 버튼으로만 하고, 누르기 전에 확인 창을 띄운다. 구분은 `../../docs/planning/21_…` §3.6과 `AI_PERMISSIONS`를 따른다. 초대 링크는 같은 부서 계정에서만 열린다.
+- BUDDY 화면에 확정·결의·결재·지급 버튼을 만들지 않는다. 포털 원장을 바꾸는 일은 포털 화면(`portal-app.tsx`)의 버튼으로만 하고, 누르기 전에 확인 창을 띄운다. 구분은 `../../docs/planning/21_…` §3.6을 따른다. 사용자가 AI/사용자 중 고르는 일은 `lib/core/types.ts`의 `CHOICES`에 있고 `whoDoes`로 읽는다. 화면 문구는 "AI", "사용자"처럼 짧게 쓰고 부연 설명을 붙이지 않는다. 초대 링크는 같은 부서 계정에서만 열린다.
 - 웹에서 API를 부를 때는 브라우저가 직접 부르지 않고 `app/api/backend/` 아래의 경로와 `lib/backend.ts`를 거친다.
 - 추출 결과의 `decision`은 항상 `null`이다. 상태 전이·권한·금액 판단은 `lib/` 안의 결정적 코드에만 둔다. 컴포넌트에서 직접 상태를 바꾸지 않는다.
 - BUDDY 화면은 HeroUI 3 컴포넌트와 Tailwind 유틸리티를 쓴다. 색과 부품 모양은 Apple iOS and iPadOS 26 키트(Figma 파일 `yXO3G7WordsZZ6TnoJgB7i`에 연결된 라이브러리)를 따르고 값은 `app/globals.css`에 있다(파랑 `#0088FF`, 회색 바탕 위 흰 26px 카드, iOS 토글·세그먼트). 화면마다 그 기능에 맞는 구조를 쓴다(`../../docs/workspace.md`의 "화면별 모양").

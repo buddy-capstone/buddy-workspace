@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
 import { Checkbox, Dialog, Fold, Hero, Icon, Segmented, Switch, inputClass, won } from './ui';
+import { whoDoes } from '@/lib/core/types.ts';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -20,7 +21,6 @@ import { useWorkspace } from './workspace-context';
 
 type Sent = { id: number; title: string; row_count: number; total_amount: number; status: 'PENDING' | 'IMPORTED' | 'RETURNED'; created_at: string; note: string };
 const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털에서 가져오기 대기', IMPORTED: '포털에서 가져감', RETURNED: '돌려보냄' };
-const PORTAL_STEPS = ['연계함에서 가져오기', '장학생 생성 화면에서 저장', '일괄 등록 (전체 또는 선택)', '지출결의서 확인 · 상신 · 결재 · 지급'];
 const INBOX_URL = `/portal?open=${encodeURIComponent('BUDDY 연계함')}`;
 type Row = {
   student_no: string; name: string; dept: string; school: string; region: string; graded: number; top: number; ungraded: number;
@@ -64,7 +64,8 @@ async function encode(file: File): Promise<{ name: string; content_base64: strin
 const stamp = (at: string | null | undefined) => (at ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at)) : '');
 
 export function RegionalView() {
-  const { seat } = useWorkspace();
+  const { seat, data } = useWorkspace();
+  const autoRun = whoDoes(data.settings, 'screen') === 'ai';
   const [sent, setSent] = useState<Sent[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
@@ -114,6 +115,7 @@ export function RegionalView() {
 
   // Linked mode needs no input, so the screening starts by itself when the screen opens.
   useEffect(() => {
+    if (!autoRun) return;
     const timer = window.setTimeout(() => { void run(); }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,17 +186,16 @@ export function RegionalView() {
             : linkedRun && alreadySent ? <a href={INBOX_URL} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>
               : !linkedRun && <Button variant="primary" size="lg" isDisabled={!canExport} onPress={exportRoster}><Icon name="download" size={16} />업로드 파일 받기</Button>}>
         {summary
-          ? alreadySent ? <>명단을 포털로 보냈어요 · <b>{SENT_LABELS[sent[0].status]}</b></>
-            : summary.budget === null ? <>예산을 넣으면 지급 가능 인원을 계산해요</>
-              : !tieSettled ? <>같은 순위 <b>{summary.tie}명 중 {summary.tie_slots}명</b>을 골라야 보낼 수 있어요</>
+          ? alreadySent ? <b>{SENT_LABELS[sent[0].status]}</b>
+            : summary.budget === null ? <>예산 없음</>
+              : !tieSettled ? <>동률 <b>{summary.tie}명 중 {summary.tie_slots}명</b> 선택 필요</>
                 : <>기준 충족 {summary.qualified}명 중 예산 <b>{won(summary.budget)}</b>으로</>
-          : busy ? '포털에서 신입생 고교 성적을 가져오고 있어요' : '신입생 고교 성적으로 대상자를 골라요'}
+          : busy ? '고교 성적을 읽는 중' : '신입생 고교 성적 기준'}
       </Hero>
 
       {summary && ties.length > 0 && !alreadySent && (
         <section className="mb-4 overflow-hidden ios-card">
-          <h2 className="px-6 pb-1 pt-4 text-[15px] font-semibold">같은 순위 {ties.length}명 중 {summary.tie_slots}명을 골라 주세요</h2>
-          <p className="px-6 pb-3 text-sm text-muted">예산이 한 자리만 남았어요. BUDDY는 고르지 않아요</p>
+          <h2 className="px-6 pb-1 pt-4 text-[15px] font-semibold">동률 {ties.length}명 중 {summary.tie_slots}명 선택</h2>
           {ties.map(row => (
             <div key={row.student_no} className="flex items-center gap-3 border-t border-border px-6 py-3 text-sm">
               <Checkbox label={`${row.name} ${row.student_no}`} checked={picked.includes(row.student_no)} disabled={!picked.includes(row.student_no) && picked.length >= summary.tie_slots}
@@ -288,13 +289,6 @@ export function RegionalView() {
         {result && (
           <div className="text-sm">
             <p className="font-semibold">{result.scholarship.name} · {roster.length}명 · {won(rosterTotal)}</p>
-            <p className="mt-1 text-muted">머전대학교 포털의 BUDDY 연계함에 올려요. 원장은 바뀌지 않아요.</p>
-            <p className="mt-4 text-xs font-medium text-muted">포털에서 담당자가 할 일</p>
-            <ol className="mt-1.5 overflow-hidden rounded-xl border border-border">
-              {PORTAL_STEPS.map((step, index) => (
-                <li key={step} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0"><span className="tabular w-4 text-center text-muted">{index + 1}</span>{step}</li>
-              ))}
-            </ol>
           </div>
         )}
       </Dialog>

@@ -22,6 +22,22 @@ export type AnswerItem =
   | { kind: 'event'; id: string; label: string; meta: string; workId: string | null }
   | { kind: 'document'; id: string; label: string; meta: string };
 
+/** A work-card design as the assistant's API returns it. */
+export interface CardSpec {
+  title: string; kind: 'scholarship' | 'meeting' | 'event' | 'report' | 'general'; due_date: string | null; description: string;
+  tasks: { title: string; days_before_due: number | null }[];
+  events: { title: string; days_before_due: number | null; kind: 'deadline' | 'meeting' | 'milestone' }[];
+  folders: string[]; checklist: string[];
+}
+
+/** Things the assistant puts on the screen next to its sentence. Rows with names come from our own API, never from a model. */
+export type AnswerBlock =
+  | { type: 'todo'; items: { key: string; view: string; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string }[] }
+  | { type: 'table'; title: string; columns: string[]; rows: (string | number)[][]; total: number; money_column: number | null }
+  | { type: 'action'; kind: 'open'; view: string; label: string }
+  | { type: 'action'; kind: 'send'; job: string; label: string; title: string; summary: string; note: string }
+  | { type: 'plan'; spec: CardSpec };
+
 export interface Answer {
   intent: 'refuse' | 'unavailable' | 'plan' | 'list' | 'summary' | 'help';
   text: string;
@@ -29,6 +45,9 @@ export interface Answer {
   /** Plain lines, for summaries that are not clickable rows. */
   lines: string[];
   suggestions: string[];
+  blocks?: AnswerBlock[];
+  /** Where the answer came from: the language model, or rule code. */
+  source?: 'openai' | 'local';
 }
 
 export const STARTERS = [

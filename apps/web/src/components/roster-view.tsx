@@ -23,7 +23,6 @@ type Group = 'all' | 'OK' | 'REVIEW' | 'ERROR';
 
 const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털에서 가져오기 대기', IMPORTED: '포털로 넘김', RETURNED: '포털에서 돌려보냄' };
 const TONE: Record<Row['status'], string> = { OK: 'text-muted', REVIEW: 'text-warning', ERROR: 'text-danger' };
-const PORTAL_STEPS = ['연계함에서 가져오기', '기타 장학생 등재 화면에서 저장', '추천 부서가 지출결의'];
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: 'no-store', ...init });
@@ -94,7 +93,7 @@ export function RosterView() {
     return (
       <div className="mx-auto max-w-[760px]">
         <Hero label="다른 부서가 보낸 추천 명단" title="명단 검증" value={todo ? `확인할 행 ${todo}건` : `${ok}명 등재 준비됨`}>
-          {list.length}개 부서 {total}명 중 <b>{ok}명</b>은 바로 보낼 수 있어요. 부서를 골라 주세요
+          {list.length}개 부서 · {total}명 중 <b>{ok}명</b> 등재 가능
         </Hero>
         {!list.length ? <Empty icon="inbox">받은 추천 명단이 없어요</Empty> : (
           <ul className="overflow-hidden ios-card">
@@ -137,7 +136,7 @@ export function RosterView() {
               <td className="w-12 px-4 py-2">{row.status !== 'ERROR' && <Checkbox label={`${row.student_no} 선택`} hideLabel checked={picked.includes(row.line_no)} onChange={on => toggle(row.line_no, on)} />}</td>
               <td className="px-2 py-2.5"><span className="font-medium">{row.name}</span><span className="tabular ml-2 text-muted">{row.student_no}</span></td>
               <td className="tabular px-3 py-2.5 text-right">{row.amount ? won(row.amount) : '-'}</td>
-              <td className={`px-4 py-2.5 font-medium ${TONE[row.status]}`}><span title={row.reason}>{(row.reason || row.status_label).split(' (')[0]}</span>{row.instruction && <span className="ml-2 text-xs font-normal text-warning">비고의 지시 문장은 따르지 않아요</span>}</td>
+              <td className={`px-4 py-2.5 font-medium ${TONE[row.status]}`}><span title={row.reason}>{(row.reason || row.status_label).split(' (')[0]}</span>{row.instruction && <span className="ml-2 text-xs font-normal text-muted">비고 지시 무시</span>}</td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={4} className="px-3 py-8 text-center text-muted">해당하는 행이 없어요</td></tr>}
@@ -154,16 +153,16 @@ export function RosterView() {
       <Hero label={`${detail.sender} · ${detail.hint}`} title={detail.title} value={`${chosen.length}명 · ${won(chosenAmount)}`}
         aside={seat.canSend
           ? <Button variant="primary" size="lg" isDisabled={busy || !canSend} onPress={() => setConfirming(true)}><Icon name="send" size={16} />{chosen.length}명 포털로 보내기</Button>
-          : <span className="text-sm text-muted">보내기는 장학 담당자가 해요</span>}
+          : null}
         >
-        {over > 0 ? <>부서 예산을 <b className="!text-danger">{won(over)}</b> 넘어요. 보낼 학생을 줄여 주세요</>
+        {over > 0 ? <>부서 예산 <b className="!text-danger">{won(over)}</b> 초과</>
           : sent ? <>이 명단은 <b>{SENT_LABELS[sent.status]}</b>{sent.note && ` · ${sent.note}`}</>
-            : issues.length ? <>확인할 행 <b>{issues.length}건</b>만 보면 돼요. 나머지는 그대로 보내도 돼요</> : <>문제 있는 행이 없어요. 그대로 보내면 돼요</>}
+            : issues.length ? <>확인할 행 <b>{issues.length}건</b></> : <>확인할 행 없음</>}
       </Hero>
 
       {issues.length > 0 && (
         <section className="mb-4">
-          <h2 className="mb-2 px-2 text-[13px] font-medium text-muted">확인할 행 · 체크한 행만 함께 보내요</h2>
+          <h2 className="mb-2 px-2 text-[13px] font-medium text-muted">확인할 행 · 체크하면 포함</h2>
           {table(issues)}
         </section>
       )}
@@ -174,7 +173,7 @@ export function RosterView() {
             <Button size="sm" variant="secondary" onPress={() => void navigator.clipboard.writeText(detail.return_note).then(() => toast.success('문안을 복사했어요'))}>복사</Button>
           </h2>
           <div className="border-t border-border px-3 pt-2">
-            <Fold label="문안 보기 · 보내는 것은 포털 전자문서에서 해요">
+            <Fold label="문안 보기">
               <pre className="whitespace-pre-wrap px-2 pb-2 font-sans leading-relaxed text-foreground">{detail.return_note}</pre>
             </Fold>
           </div>
@@ -204,13 +203,7 @@ export function RosterView() {
         footer={<><Button variant="tertiary" onPress={() => setConfirming(false)}>취소</Button><Button variant="primary" isDisabled={busy} onPress={() => void send()}>{busy ? '보내는 중' : '보내기'}</Button></>}>
         <div className="text-sm">
           <p className="font-semibold">{detail.sender} · {chosen.length}명 · {won(chosenAmount)}</p>
-          <p className="mt-1 text-muted">{detail.code} {detail.scholarship}로 포털 연계함에 올려요. 원장은 바뀌지 않아요.</p>
-          <p className="mt-4 text-xs font-medium text-muted">포털에서 사람이 할 일</p>
-          <ol className="mt-1.5 overflow-hidden rounded-xl border border-border">
-            {PORTAL_STEPS.map((step, index) => (
-              <li key={step} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0"><span className="tabular w-4 text-center text-muted">{index + 1}</span>{step}</li>
-            ))}
-          </ol>
+          <p className="mt-1 text-muted">{detail.code} {detail.scholarship}</p>
         </div>
       </Dialog>
     </div>

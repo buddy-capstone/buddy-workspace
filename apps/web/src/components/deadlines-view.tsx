@@ -39,16 +39,16 @@ function Line({ row }: { row: Row }) {
 export function DeadlinesView() {
   const { setView } = useWorkspace();
   const { data, problem } = useLinked<Board>('/api/backend/buddy/deadlines');
-  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">포털에서 가져오는 중</p>;
+  if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
   const nearest = data.nearest;
   const open = data.rows.filter(row => !row.done && row.id !== nearest?.id);
   const done = data.rows.filter(row => row.done);
 
   return (
     <div className="mx-auto max-w-[760px]">
-      <Hero label="입금 후 3주 안에 지급" title={nearest ? nearest.title : '지급 기한'} value={nearest ? left(nearest) : '임박한 기한이 없어요'}
+      <Hero label="입금 후 3주" title={nearest ? nearest.title : '지급 기한'} value={nearest ? left(nearest) : '여유 있음'}
         aside={nearest && <a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 지출결의 열기<Icon name="chevron" size={14} /></a>}>
-        {nearest ? <>{short(nearest.deadline)}까지 · {nearest.headcount}명 · {nearest.stage_label}</> : '진행 중인 결의의 기한이 넉넉해요'}
+        {nearest ? <>{short(nearest.deadline)}까지 · {nearest.headcount}명 · {nearest.stage_label}</> : '7일 안 기한 없음'}
       </Hero>
 
       {nearest && nearest.blockers.length > 0 && (
@@ -66,7 +66,7 @@ export function DeadlinesView() {
             <li key={`${item.scholarship}-${item.pay_label}`} className="flex items-center gap-4 border-b border-border px-6 py-3.5 last:border-b-0">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">아직 결의 전 · {item.scholarship} {item.pay_label}</span>
-                <span className="block truncate text-sm text-muted">{item.count}명 · {won(item.total_amount)}{item.not_ready > 0 && <span className="text-warning"> · {item.hold} {item.not_ready}명은 올릴 수 없어요</span>}</span>
+                <span className="block truncate text-sm text-muted">{item.count}명 · {won(item.total_amount)}{item.not_ready > 0 && <span className="text-warning"> · {item.hold} {item.not_ready}명</span>}</span>
               </span>
               <button type="button" onClick={() => setView('voucher')} className="h-10 shrink-0 rounded-[12px] bg-[var(--toss-blue-50)] px-4 text-sm font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">초안 만들기</button>
             </li>

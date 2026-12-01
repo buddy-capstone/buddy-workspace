@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
 import { STARTERS, WORK_STARTERS, type AnswerItem } from '@/lib/core/assistant.ts';
 import { formatDay } from '@/lib/core/dates.ts';
+import { AnswerBlocks } from './assistant-blocks';
 import { FileGlyph } from './file-glyph';
 import { Avatar, Icon, type IconName } from './ui';
 import { WorkCardEditor, WorkCardSummary } from './work-card';
@@ -18,15 +19,21 @@ import { useWorkspace, type ChatMessage } from './workspace-context';
 const ITEM_ICONS: Record<AnswerItem['kind'], IconName> = { work: 'board', task: 'check', event: 'calendar', document: 'file' };
 const TIME = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: true });
 const timeOf = (at: string) => TIME.format(new Date(at));
+type Status = { mode: 'openai' | 'local'; model: string | null; prompts: string[]; card_prompts: string[] };
 
 export function AssistantView() {
   const { chat, sendChat, clearChat, today, me } = useWorkspace();
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat.length]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat.length, busy]);
+  useEffect(() => {
+    fetch('/api/backend/buddy/assistant/status', { cache: 'no-store' }).then(response => (response.ok ? response.json() : null)).then(setStatus).catch(() => undefined);
+  }, []);
+  const prompts = status?.prompts.length ? status.prompts : STARTERS;
   const submit = async (value = text) => {
     if (busy || (!value.trim() && !files.length)) return;
     setBusy(true);
@@ -42,7 +49,7 @@ export function AssistantView() {
         <span aria-hidden="true" className="grid size-9 place-items-center rounded-2xl bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <div className="min-w-0 leading-5">
           <h1 className="text-[15px] font-semibold">BUDDY AI</h1>
-          <p className="truncate text-xs text-muted">로컬 규칙 · AI 모델 연결 전</p>
+          <p className="truncate text-xs text-muted">{status?.mode === 'openai' ? status.model : 'AI 꺼짐'}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {chat.length > 0 && <Button isIconOnly size="sm" variant="ghost" aria-label="새 대화" onPress={clearChat}><Icon name="edit" size={16} /></Button>}
@@ -58,20 +65,28 @@ export function AssistantView() {
                 <Avatar name="b" size={36} accent className="rounded-2xl" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <span className="text-xs font-medium text-foreground/70">BUDDY AI</span>
-                  <Starters label="업무 만들기" items={WORK_STARTERS} onPick={value => void submit(value)} />
-                  <Starters label="물어보기" items={STARTERS} onPick={value => void submit(value)} />
+                  <Starters label="물어보기" items={prompts.slice(0, 5)} onPick={value => void submit(value)} />
+                  <Starters label="업무 만들기" items={[...(status?.card_prompts ?? []), ...WORK_STARTERS].slice(0, 3)} onPick={value => void submit(value)} />
                 </div>
               </div>
             )}
             {chat.map((message, index) => message.from === 'user'
               ? <Mine key={message.id} message={message} />
               : <Reply key={message.id} message={message} onAsk={value => void submit(value)} isLast={message === last} showName={chat[index - 1]?.from !== 'assistant'} />)}
+            {busy && <p className="pl-12 text-sm text-muted">…</p>}
             <div ref={end} />
           </div>
         </div>
 
         <div className="shrink-0 border-t border-border bg-surface px-3 py-2.5 md:px-6">
           <form className="mx-auto flex w-full max-w-[760px] flex-col gap-2" onSubmit={event => { event.preventDefault(); void submit(); }}>
+            {chat.length > 0 && (
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="자주 쓰는 질문">
+                {prompts.map(prompt => (
+                  <button key={prompt} type="button" disabled={busy} onClick={() => void submit(prompt)} className="flex h-8 shrink-0 items-center rounded-full bg-block px-3 text-[13px] text-foreground/80 outline-none transition-colors hover:bg-[var(--toss-blue-50)] hover:text-accent focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50">{prompt}</button>
+                ))}
+              </div>
+            )}
             {files.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {files.map((file, index) => (
@@ -160,6 +175,8 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
           </div>
           <time className="tabular shrink-0 pb-0.5 text-[11px] text-foreground/50">{timeOf(message.at)}</time>
         </div>
+
+        {reply?.blocks && reply.blocks.length > 0 && <AnswerBlocks blocks={reply.blocks} />}
 
         {reply && reply.items.length > 0 && (
           <ul className="w-full max-w-[520px] overflow-hidden rounded-[20px] bg-bubble py-1">

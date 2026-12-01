@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classifyUpload, extensionOf, formatBytes, maskSensitive, nextVersion, validateFile, MAX_FILE_BYTES } from '../apps/web/src/lib/documents.ts';
 import { createSeed } from '../apps/web/src/lib/core/seed.ts';
-import { HUMAN_ROLES, ROLES, AI_PERMISSIONS, roleInfo } from '../apps/web/src/lib/core/roles.ts';
+import { HUMAN_ROLES, ROLES, roleInfo } from '../apps/web/src/lib/core/roles.ts';
+import { CHOICES, DEFAULT_SETTINGS, whoDoes } from '../apps/web/src/lib/core/types.ts';
 
 test('uploads: type, empty and size limits are enforced', () => {
   assert.equal(validateFile('명단.txt', 10), null);
@@ -49,16 +50,16 @@ test('masking: resident numbers and account numbers are hidden before text is st
   assert.equal(maskSensitive('수상일: 2026-10-15'), '수상일: 2026-10-15');
 });
 
-test('roles: three seats and the AI actor; the administrator sees no student material; forbidden AI actions cannot be adjusted', () => {
+test('roles: three seats and the AI actor; the administrator sees no student material; the user chooses who does what', () => {
   assert.deepEqual(ROLES.map(role => role.code), ['SCHOLARSHIP_OFFICER', 'SCHOLARSHIP_MANAGER', 'STAFF', 'IT_ADMIN', 'AI_SERVICE']);
   assert.ok(!HUMAN_ROLES.some(role => role.code === 'AI_SERVICE'));
   assert.deepEqual(roleInfo('IT_ADMIN').views, ['audit', 'settings']);
   assert.ok(!roleInfo('IT_ADMIN').views.includes('documents'));
-  const never = AI_PERMISSIONS.filter(item => item.level === 'never');
-  assert.equal(never.length, 9);
-  assert.ok(never.every(item => !item.adjustable));
-  // Confirming, resolving and paying stay with people: BUDDY only ever prepares.
-  assert.ok(['연계함 가져오기·장학생 생성·일괄 등록', '지출결의서 확인·수정·상신', '결재·지급·결의 확정', '예산 선의 동률·확인 필요 건 정하기'].every(action => never.some(item => item.action === action)));
-  assert.equal(AI_PERMISSIONS.find(item => item.action === '포털 연계함에 명단·결의서·설정 초안 올리기').level, 'approve');
-  assert.equal(AI_PERMISSIONS.find(item => item.action === '지출결의서 초안 작성').level, 'auto');
+  // What the user can hand to the AI or keep: only things that never touch the portal ledger. Sending starts with the user.
+  assert.deepEqual(CHOICES.map(choice => choice.key), ['card', 'filing', 'send', 'screen', 'recheck']);
+  assert.equal(whoDoes(DEFAULT_SETTINGS, 'send'), 'user');
+  assert.equal(whoDoes(DEFAULT_SETTINGS, 'card'), 'user');
+  assert.equal(whoDoes({ ...DEFAULT_SETTINGS, planMode: 'auto', who: { send: 'ai' } }, 'card'), 'ai');
+  assert.equal(whoDoes({ ...DEFAULT_SETTINGS, who: { send: 'ai' } }, 'send'), 'ai');
+  assert.equal(whoDoes({ ...DEFAULT_SETTINGS, who: { send: 'ai' } }, 'filing'), 'ai');
 });

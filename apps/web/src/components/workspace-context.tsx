@@ -2,11 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from '@heroui/react';
-import { answer, type Answer } from '@/lib/core/assistant.ts';
+import { answer, type Answer, type AnswerBlock } from '@/lib/core/assistant.ts';
 import { suggestFolder } from '@/lib/core/filing.ts';
-import { applyPlan, blankPlan, draftPlan, fileIntoFolders, revisePlan, type ActionPlan } from '@/lib/core/planner.ts';
+import { applyPlan, blankPlan, draftPlan, fileIntoFolders, planFromSpec, revisePlan, type ActionPlan } from '@/lib/core/planner.ts';
 import { MEMBERS, roleInfo, type Department, type Member, type Seat, type ViewId } from '@/lib/core/roles.ts';
-import type { AuditEvent, CalendarEvent, Folder, RoleCode, Settings, TaskCard, TaskStatus, Work } from '@/lib/core/types.ts';
+import { whoDoes, type AuditEvent, type CalendarEvent, type Folder, type RoleCode, type Settings, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
 import { INBOX_FOLDER_ID, readUpload, type DocRecord } from '@/lib/documents.ts';
 import { DEMO_DATE } from '@/lib/core/seed.ts';
 import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type WorkspaceData } from '@/lib/store.ts';
@@ -182,7 +182,7 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
   // Feature 4: a changed national-aid amount that pushes a student past tuition becomes a card; it closes when
   // the portal no longer shows an excess. The title carries the amount and the student number only.
   const loaded = data !== null;
-  const tracksRecheck = seat.canSend && seat.views.includes('recheck');
+  const tracksRecheck = seat.canSend && seat.views.includes('recheck') && (data ? whoDoes(data.settings, 'recheck') === 'ai' : false);
   const tasksRef = useRef<TaskCard[]>([]);
   useEffect(() => { tasksRef.current = data?.tasks ?? []; }, [data]);
   useEffect(() => {
@@ -313,6 +313,32 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
         }
       }
 
+      // BUDDY AI on the server: a language model when a key is set, otherwise rules for the scholarship questions.
+      // It answers with a sentence plus things to put on the screen; when it does not take the sentence, the rules below do.
+      if (text && !fileRefs.length) {
+        const open = data.tasks.filter(task => task.status !== 'done').slice(0, 25).map(task => `할 일: ${task.title}${task.dueDate ? ` (${task.dueDate})` : ''}`);
+        const coming = data.events.filter(event => event.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15).map(event => `일정: ${event.title} (${event.date})`);
+        const served = await fetch('/api/backend/buddy/assistant', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, digest: [...open, ...coming].join(' / ').slice(0, 2800),
+            history: chat.slice(-8).map(message => ({ role: message.from, text: message.text.slice(0, 1000) })).filter(turn => turn.text) }),
+        }).then(response => (response.ok ? response.json() as Promise<{ handled: boolean; source: 'openai' | 'local'; text: string; blocks: AnswerBlock[]; suggestions: string[] }> : null)).catch(() => null);
+        if (served?.handled) {
+          const design = served.blocks.find(block => block.type === 'plan');
+          const blocks = served.blocks.filter(block => block.type !== 'plan');
+          if (design?.type === 'plan') {
+            const plan = planFromSpec(design.spec, text, today, at, data.settings.workFields, role);
+            await commitQuietly({ plans: [plan], audit: [audit({ action: 'plan.draft', targetType: 'plan', targetId: plan.id, summary: '업무 카드 초안 · AI 설계', result: 'ok' }, at)] });
+            const auto = data.settings.planMode === 'auto' && !plan.unresolved.length;
+            push({ intent: 'plan', text: served.text, items: [], lines: [], suggestions: auto ? [] : ['기한을 바꿔줘', '할 일 하나 추가해줘'], blocks, source: served.source }, plan.id);
+            if (auto) void approvePlan(plan);
+            return;
+          }
+          push({ intent: 'list', text: served.text, items: [], lines: [], suggestions: served.suggestions, blocks, source: served.source });
+          return;
+        }
+      }
+
       const reply = answer(text || '업무 만들어줘', data, role, today);
       if (reply.intent !== 'plan' && !(fileRefs.length && reply.intent === 'help')) {
         push(fileRefs.length ? { ...reply, lines: [...reply.lines, `문서 ${fileRefs.length}건은 받은 문서함에 넣었어요.`] } : reply);
@@ -390,7 +416,7 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       const children = folder && folder.workId && folder.parentId === null ? data.folders.filter(item => item.parentId === folder.id) : [];
       for (const file of files) {
         try {
-          const hit = children.length ? suggestFolder(file.name, '', children) : null;
+          const hit = children.length && whoDoes(data.settings, 'filing') === 'ai' ? suggestFolder(file.name, '', children) : null;
           const folderId = hit ? children[hit.index].id : target.folderId;
           const { record, superseded } = await readUpload(file, { folderId, workId }, role, documents);
           added.push(record); changed.push(...superseded);

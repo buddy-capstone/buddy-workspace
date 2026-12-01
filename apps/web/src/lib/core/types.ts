@@ -100,6 +100,18 @@ export interface AuditEvent {
 
 export type PlanMode = 'approve' | 'auto';
 
+/** Things either the AI or the user can do. The user decides which, in settings. */
+export type ChoiceKey = 'card' | 'send' | 'filing' | 'recheck' | 'screen';
+export type Who = 'ai' | 'user';
+export const CHOICES: { key: ChoiceKey; label: string; office?: boolean }[] = [
+  { key: 'card', label: '업무 카드 만들기' },
+  { key: 'filing', label: '올린 문서 폴더 정리' },
+  { key: 'send', label: '포털로 보내기', office: true },
+  { key: 'screen', label: '지역인재 선별 실행', office: true },
+  { key: 'recheck', label: '회수 카드 만들기', office: true },
+];
+export const DEFAULT_WHO: Record<ChoiceKey, Who> = { card: 'user', send: 'user', filing: 'ai', recheck: 'ai', screen: 'ai' };
+
 export type DepartmentId = 'student-support' | 'international' | 'academic' | 'general-affairs';
 
 export interface Settings {
@@ -111,7 +123,11 @@ export interface Settings {
   department: DepartmentId;
   /** Card parts a new work card starts with. */
   workFields: WorkFieldKey[];
+  /** Who does each choosable thing. Missing keys fall back to `DEFAULT_WHO`. */
+  who?: Partial<Record<ChoiceKey, Who>>;
 }
+
+export const whoDoes = (settings: Settings, key: ChoiceKey): Who => (key === 'card' ? (settings.planMode === 'auto' ? 'ai' : 'user') : settings.who?.[key] ?? DEFAULT_WHO[key]);
 
 export const DEFAULT_SETTINGS: Settings = { planMode: 'approve', briefing: 'all', department: 'student-support', workFields: DEFAULT_WORK_FIELDS };
 

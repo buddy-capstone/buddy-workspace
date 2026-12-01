@@ -363,13 +363,13 @@ def today(db: Db, user: Office):
     nearest = board["nearest"]
     if nearest and board["urgent"]:
         add("deadline", f"{nearest['title']} 지급 기한", f"{nearest['days_left']}일 남음",
-            nearest["blockers"][0] if nearest["blockers"] else f"{nearest['id']} · {nearest['stage_label']}", "must", "막힌 이유 보기")
+            nearest["blockers"][0] if nearest["blockers"] else f"{nearest['id']} · {nearest['stage_label']}", "must", "확인하기")
     else:
-        add("deadline", "지급 기한", "여유 있음", "7일 안에 닥치는 기한이 없어요", "done", "보기")
+        add("deadline", "지급 기한", "여유 있음", "7일 안 기한 없음", "done", "보기")
 
     regional_sent = next((item for item in sent if item["kind"] == "AWARD_ROSTER" and not item["doc_no"] and item["status"] != "RETURNED"), None)
     if regional_sent:
-        add("tie", "지역인재 대상자 선별", f"{regional_sent['row_count']}명", "포털로 보냈어요", "done", "보기")
+        add("tie", "지역인재 대상자 선별", f"{regional_sent['row_count']}명", "보냄", "done", "보기")
     else:
         raw = reads.highschool_grades(db, user["id"], admission_year=year)
         aid = {row["student_no"]: row for row in reads.tuition_aid(db, user["id"], admission_year=year)}
@@ -377,9 +377,9 @@ def today(db: Db, user: Office):
         result = regional.screen(raw["students"], [(row[0], row[5]) for row in raw["grades"]], aid,
                                  line["amount"] - line["used"] if line else None, regional.Settings())["summary"]
         if result["tie"]:
-            add("tie", "지역인재 대상자 선별", f"{result['payable']}명", f"같은 순위 {result['tie']}명 중 {result['tie_slots']}명을 골라야 해요", "must", "고르기")
+            add("tie", "지역인재 대상자 선별", f"{result['payable']}명", f"동률 {result['tie']}명 중 {result['tie_slots']}명 선택", "must", "고르기")
         else:
-            add("tie", "지역인재 대상자 선별", f"{result['payable']}명", "바로 보낼 수 있어요", "ready", "포털로 보내기")
+            add("tie", "지역인재 대상자 선별", f"{result['payable']}명", "준비됨", "ready", "포털로 보내기")
 
     documents = [doc for doc in reads.received_documents(db, user["id"], unit_id=user["unit_id"]) if doc["kind"] == "ROSTER"]
     codes, budgets = reads.scholarship_codes(db, user["id"]), reads.budgets(db, user["id"], fiscal_year=year)
@@ -388,40 +388,46 @@ def today(db: Db, user: Office):
     rows = sum(summary["errors"] + summary["review"] for summary in waiting)
     ready = sum(summary["ok"] for summary in waiting)
     if not waiting:
-        add("roster", "부서 추천 명단", f"{len(documents)}개", "모두 포털로 보냈어요", "done", "보기")
+        add("roster", "부서 추천 명단", f"{len(documents)}개", "보냄", "done", "보기")
     elif rows:
         add("roster", "부서 추천 명단", f"{ready}명", f"확인할 행 {rows}건 · 명단 {len(waiting)}개", "must", "확인하고 보내기")
     else:
-        add("roster", "부서 추천 명단", f"{ready}명", f"명단 {len(waiting)}개를 바로 보낼 수 있어요", "ready", "포털로 보내기")
+        add("roster", "부서 추천 명단", f"{ready}명", f"명단 {len(waiting)}개", "ready", "포털로 보내기")
 
     changed = rechecked(db, user)
     if changed["rows"]:
-        add("recheck", "장학금 회수", f"{changed['total_excess']:,}원", f"{len(changed['rows'])}명이 등록금 범위를 넘었어요", "must", "확인하기")
+        add("recheck", "장학금 회수", f"{changed['total_excess']:,}원", f"{len(changed['rows'])}명 · 등록금 범위 초과", "must", "확인하기")
     else:
-        add("recheck", "장학금 회수", "없음", "등록금 범위를 넘은 학생이 없어요", "done", "보기")
+        add("recheck", "장학금 회수", "없음", "초과 없음", "done", "보기")
 
     awards = reads.registered_awards(db, user["id"], unit_id=user["unit_id"])
     held = sum(1 for award in awards if not award["ready"])
-    if awards:
-        add("voucher", "지출결의서 초안", f"{len(awards)}명", f"{held}명은 지급 정보가 없어 빠져요" if held else "초안을 만들어 포털로 보낼 수 있어요",
+    drafts_waiting = sum(1 for item in sent if item["kind"] == "RESOLUTION_DRAFT" and item["status"] == "PENDING")
+    if drafts_waiting:
+        add("voucher", "지출결의서 초안", f"{drafts_waiting}건", "포털 대기", "done", "보기")
+    elif awards:
+        add("voucher", "지출결의서 초안", f"{len(awards)}명", f"{held}명 제외 · 지급 정보 없음" if held else "준비됨",
             "ready", "초안 만들기")
     else:
-        add("voucher", "지출결의서 초안", "없음", "결의를 기다리는 장학생이 없어요", "done", "보기")
+        add("voucher", "지출결의서 초안", "없음", "대상 없음", "done", "보기")
 
     settings = reads.settings(db, user["id"])
     all_documents = reads.received_documents(db, user["id"], unit_id=user["unit_id"])
     left = sum(1 for row in semester.mapping_draft(settings) if not row["saved"]) + len(semester.new_codes(all_documents, codes)) \
         + (1 if not settings["completions_entered"] and any(doc["kind"] == "COMPLETION_LIST" for doc in all_documents) else 0)
-    if left:
+    settings_waiting = sum(1 for item in sent if item["kind"] == "SETTINGS_DRAFT" and item["status"] == "PENDING")
+    if left and settings_waiting:
+        add("semester", "학기 초 설정", f"{settings_waiting}묶음", "포털 대기", "done", "보기")
+    elif left:
         add("semester", "학기 초 설정", f"초안 {left}건", "매핑·새 장학금 명칭·이수 자료", "ready", "포털로 보내기")
     else:
-        add("semester", "학기 초 설정", "끝", "포털에 모두 반영됐어요", "done", "보기")
+        add("semester", "학기 초 설정", "끝", "완료", "done", "보기")
 
     missing = reads.missing_accounts(db, user["id"])
     if missing:
-        add("accounts", "계좌 미입력", f"{len(missing)}명", "학과별 안내 문안이 준비돼 있어요", "ready", "안내 문안 보기")
+        add("accounts", "계좌 미입력", f"{len(missing)}명", "안내 문안 준비됨", "ready", "안내 문안 보기")
     else:
-        add("accounts", "계좌 미입력", "없음", "모두 계좌를 입력했어요", "done", "보기")
+        add("accounts", "계좌 미입력", "없음", "없음", "done", "보기")
 
     items.sort(key=lambda item: TONES[item["tone"]])
     states = [item["status"] for item in sent]
