@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
 import { Checkbox, Dialog, Empty, Fold, Hero, Icon, Segmented, inputClass, won } from './ui';
+import { SyncBar } from './sync-bar';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -53,6 +54,7 @@ export function VoucherView() {
   const [sent, setSent] = useState<Sent[]>([]);
   const [confirming, setConfirming] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
   // One key per draft: pressing send twice never makes a second item in the portal.
   const keys = useRef<Record<string, string>>({});
 
@@ -63,6 +65,7 @@ export function VoucherView() {
     setData(next);
     setSent(list.items.filter(item => item.kind === 'RESOLUTION_DRAFT'));
     setProblem(null);
+    setSyncedAt(Date.now());
     if (selection) setPicked(next.picked.filter(id => next.awards.some(award => award.id === id)));
     // Everything waiting is chosen to begin with; leaving someone out is the exception.
     else setPicked(current => (current.length ? current.filter(id => next.awards.some(award => award.id === id)) : next.awards.map(award => award.id)));
@@ -115,13 +118,14 @@ export function VoucherView() {
   if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <Hero label="포털에서 일괄 등록한 장학생" title="지출결의 준비" value={awards.length ? `${picked.length}명 · ${won(pickedAmount)}` : '결의할 장학생이 없어요'}
         aside={awards.length > 0 && !drafts.length && <Button variant="primary" size="lg" isDisabled={busy || !picked.length} onPress={() => void write()}><Icon name="edit" size={16} />결의서 초안 만들기</Button>}>
         {!awards.length ? '일괄 등록된 장학생 없음'
           : drafts.length ? <>초안 <b>{drafts.length}건</b></>
             : <>장학금·지급구분별{notReady > 0 && <> · <b className="!text-warning">{notReady}명</b> 지급 정보 없음</>}</>}
       </Hero>
+      <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={() => load()} count={`${awards.length}명`} />
 
       {data.selections.length > 0 && (
         <section aria-label="포털에서 보낸 선택" className="mb-4 overflow-hidden ios-card text-sm">
@@ -194,7 +198,7 @@ export function VoucherView() {
       {awards.length > 0 && (
         <Fold label={`장학생 ${awards.length}명 보기 · 고르기`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <Segmented label="장학금" value={code} onChange={setCode} options={[{ id: 'all', label: '전체', count: awards.length }, ...scholarships.map(([id, label]) => ({ id, label, count: awards.filter(award => award.scholarship_code === id).length }))]} />
+            <Segmented variant="underline" label="장학금" value={code} onChange={setCode} options={[{ id: 'all', label: '전체', count: awards.length }, ...scholarships.map(([id, label]) => ({ id, label, count: awards.filter(award => award.scholarship_code === id).length }))]} />
             <span className="tabular text-sm text-muted">{picked.length}명 선택 · {won(pickedAmount)}</span>
           </div>
           <div className="overflow-x-auto ios-card">

@@ -190,3 +190,4 @@
 .buddyLink { background: #0088ff !important; border-color: #0070d6 !important; color: #fff !important; text-decoration: none; display: inline-flex; align-items: center; }
 .notice a { margin-left: 8px; font-weight: 700; color: #0b5cad; text-decoration: underline; }
 .guide { margin: 8px 0; padding: 8px 12px; border: 1px solid #c9d3e0; background: #f6f8fb; color: #3b4658; font-size: 13px; line-height: 1.6; }
+.right { text-align: right; font-variant-numeric: tabular-nums; }

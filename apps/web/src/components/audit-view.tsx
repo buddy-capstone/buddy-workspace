@@ -44,7 +44,7 @@ export function AuditView() {
         <>
           {[...days.entries()].map(([day, entries]) => (
             <section key={day} className="mb-6">
-              <h2 className="tabular mb-2 flex items-center gap-2 text-[13px] font-medium text-muted">{formatDay(day)}<span>{entries.length}</span></h2>
+              <h2 className="group-head tabular mb-2 rounded-md border border-[#dfe3e8]">{formatDay(day)} 기록 <b>{entries.length}건</b></h2>
               <ol className="relative ml-3 border-l border-border">
                 {entries.map(entry => {
                   const blocked = entry.result === 'blocked';

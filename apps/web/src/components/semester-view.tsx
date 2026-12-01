@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { Button, toast } from '@heroui/react';
-import { Checkbox, Empty, Fold, Hero, Icon } from './ui';
+import { Badge, Checkbox, Empty, Fold, Hero, Icon, ListHead } from './ui';
 import { api, portalLink, useLinked } from './linked';
+import { SyncBar } from './sync-bar';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -27,7 +28,7 @@ const UNITS: Record<Section, string> = { MAPPING: '줄', CODES: '개', COMPLETIO
 
 export function SemesterView() {
   const { seat } = useWorkspace();
-  const { data, problem, reload } = useLinked<Drafts>('/api/backend/buddy/semester');
+  const { data, problem, reload, syncedAt } = useLinked<Drafts>('/api/backend/buddy/semester');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [keys, setKeys] = useState<Partial<Record<Section, string>>>({});
@@ -66,41 +67,48 @@ export function SemesterView() {
     } catch (caught) { toast.danger((caught as Error).message); } finally { setBusy(false); }
   };
 
-  const state = (section: Section, left: number) => (waits(section) ? <span className="shrink-0 text-sm font-medium text-accent">포털 대기</span>
-    : left ? <span className="tabular shrink-0 text-[16px] font-semibold">{left.toLocaleString('ko-KR')}{UNITS[section]}</span>
-      : <span className="shrink-0 text-sm text-muted">완료</span>);
+  const state = (section: Section, left: number) => (
+    <span className="flex w-28 shrink-0 flex-col items-end gap-1.5">
+      <span className="tabular text-[15px] font-semibold">{left ? `${left.toLocaleString('ko-KR')}${UNITS[section]}` : ''}</span>
+      <Badge tone={waits(section) || left ? 'wait' : 'done'}>{waits(section) ? '포털 대기' : left ? '대기' : '완료'}</Badge>
+    </span>
+  );
   const fresh = open.filter(row => row.is_new).length;
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <Hero label={`${data.term} 학기 초`} title="학기 설정"
         value={batch.length ? `초안 ${batch.length}묶음` : waiting ? '포털 대기' : '완료'}
         aside={batch.length > 0 ? (seat.canSend
           ? <Button variant="primary" size="lg" isDisabled={busy} onPress={() => void sendAll()}><Icon name="send" size={16} />{busy ? '보내는 중' : '포털로 보내기'}</Button>
           : null)
-          : waiting > 0 && <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>}>
+          : waiting > 0 && <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>}>
         {batch.length ? '매핑 · 새 장학금 명칭 · 이수 자료' : waiting ? '포털 연계함에서 가져오기' : '포털에 반영됨'}
       </Hero>
+      <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} />
 
-      <ul className="mb-2 overflow-hidden ios-card">
-        <li className="flex items-center gap-4 border-b border-border px-6 py-4">
-          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">학과명 매핑</span>
+      <div className="mb-2 overflow-hidden ios-card">
+      <ListHead cols={[['설정', 'flex-1'], ['초안', 'w-28 text-right']]} />
+      <ul>
+        <li className="flex items-center gap-4 border-b border-border px-5 py-3">
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">학과명 매핑</span>
             <span className="block truncate text-sm text-muted">{fresh > 0 ? <>지난 학기와 달라진 줄 <b className="font-semibold text-accent">{fresh}줄</b></> : '지난 학기와 같음'}</span></span>
           {state('MAPPING', mapping.length)}
         </li>
-        <li className="flex items-center gap-4 border-b border-border px-6 py-4 last:border-b-0">
-          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">새 장학금 명칭</span>
+        <li className="flex items-center gap-4 border-b border-border px-5 py-3 last:border-b-0">
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">새 장학금 명칭</span>
             <span className="block truncate text-sm text-muted">{data.codes.length ? '속성은 포털에서 선택' : '없음'}</span></span>
           {state('CODES', codes.length)}
         </li>
         {data.completion && (
-          <li className="flex items-center gap-4 px-6 py-4">
-            <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">취업특강 이수 자료</span>
+          <li className="flex items-center gap-4 px-5 py-3">
+            <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">취업특강 이수 자료</span>
               <span className="block truncate text-sm text-muted">{data.completion.sender} · 이수 {data.completion.done.toLocaleString('ko-KR')}명</span></span>
             {state('COMPLETIONS', completion?.count ?? 0)}
           </li>
         )}
       </ul>
+      </div>
 
       {(open.length > 0 || data.codes.length > 0) && (
         <Fold label="보낼 줄 고르기">

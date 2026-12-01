@@ -54,7 +54,7 @@ export function TasksView() {
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="ios-title">업무함</h1>
-        <span className="tabular text-sm text-muted">{data.works.length}</span>
+        <span className="tabular text-sm font-semibold text-accent">업무 {data.works.length}건</span>
         <div className="ml-auto flex items-center gap-2">
           <Segmented label="보기" value={layout} onChange={setLayout} options={[{ id: 'board', label: '보드' }, { id: 'table', label: '표' }]} />
           {canWork && <Button variant="outline" className="hidden sm:inline-flex" onPress={() => setView('assistant')}><Icon name="chat" size={16} />AI와 만들기</Button>}
@@ -116,7 +116,7 @@ export function TasksView() {
 function Column({ label, count, progress, children }: { label: string; count: number; progress: Progress | 'draft'; children: ReactNode }) {
   return (
     <section aria-label={label} className="flex w-[280px] shrink-0 flex-col gap-2 rounded-2xl bg-block-strong/60 p-2">
-      <h2 className="flex h-8 items-center gap-2 px-2 text-[13px] font-medium"><ProgressDot progress={progress} />{label}<span className="tabular text-muted">{count}</span></h2>
+      <h2 className="flex h-8 items-center gap-2 px-2 text-[13px] font-medium"><ProgressDot progress={progress} />{label}<span className="tabular font-semibold text-accent">{count}건</span></h2>
       {children}
     </section>
   );
@@ -248,7 +248,7 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
         <hr className="my-6 border-border" />
 
         <section aria-label="할 일">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">할 일<span className="tabular text-sm font-normal text-muted">{done}/{tasks.length}</span></h2>
+          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">할 일<span className="tabular text-sm font-semibold text-accent">{tasks.length}건 중 {done}건 완료</span></h2>
           <ul>
             {sorted.map(task => (
               <li key={task.id} className="flex min-h-10 items-center gap-2.5 rounded-lg px-1.5 transition-colors hover:bg-block">
@@ -269,7 +269,7 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
 
         {events.length > 0 && (
           <section aria-label="일정" className="mt-8">
-            <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">일정<span className="tabular text-sm font-normal text-muted">{events.length}</span></h2>
+            <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">일정<span className="tabular text-sm font-semibold text-accent">{events.length}건</span></h2>
             <ul>
               {events.map(event => (
                 <li key={event.id} className="flex min-h-10 items-center gap-3 px-1.5 text-sm">

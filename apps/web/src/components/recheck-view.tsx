@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from 'react';
-import { Empty, Hero, Icon, won } from './ui';
+import { Empty, Hero, Icon, ListHead, won } from './ui';
 import { portalLink, useLinked } from './linked';
+import { SyncBar } from './sync-bar';
 
 /*
  * National-aid amounts that changed after other scholarships were paid
@@ -19,30 +20,33 @@ type Row = {
 type Rechecked = { rows: Row[]; resolved: string[]; total_excess: number; term: string };
 
 export function RecheckView() {
-  const { data, problem } = useLinked<Rechecked>('/api/backend/buddy/recheck');
+  const { data, problem, reload, syncedAt } = useLinked<Rechecked>('/api/backend/buddy/recheck');
   const [open, setOpen] = useState<string | null>(null);
   if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
 
-  if (!data.rows.length) return <Hero label="장학금 회수" title="재처리" value="없음" />;
+  if (!data.rows.length) return <div className="mx-auto max-w-[1440px]"><Hero title="재처리" value="없음" /><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>;
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <Hero label="장학금 회수" title="재처리" value={won(data.total_excess)}
-        aside={<a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털에서 처리하기<Icon name="chevron" size={14} /></a>}>
+        aside={<a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털에서 처리하기<Icon name="chevron" size={14} /></a>}>
         <b>{data.rows.length}명</b> · 등록금 범위 초과
       </Hero>
+      <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} count={`${data.rows.length}명`} />
 
-      <ul className="overflow-hidden ios-card">
+      <div className="overflow-hidden ios-card">
+        <ListHead cols={[['학생', 'flex-1'], ['회수 금액', 'w-32 text-right'], ['', 'w-[14px]']]} />
+        <ul>
         {data.rows.map(row => {
           const shown = open === row.student_no;
           return (
             <li key={row.student_no} className="border-b border-border last:border-b-0">
-              <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : row.student_no)} className="flex w-full items-center gap-4 px-6 py-4 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block">
+              <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : row.student_no)} className="flex w-full items-center gap-4 px-5 py-2.5 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold">{row.name}</span>
+                  <span className="block truncate text-[15px] font-semibold">{row.name}</span>
                   <span className="tabular block truncate text-sm text-muted">{row.student_no} · {row.dept}</span>
                 </span>
-                <span className="tabular shrink-0 text-[17px] font-semibold">{won(row.excess)}</span>
+                <span className="tabular w-32 shrink-0 text-right text-[15px] font-semibold text-danger">{won(row.excess)}</span>
                 <Icon name="chevron" size={14} className={`shrink-0 text-muted transition-transform ${shown ? 'rotate-90' : ''}`} />
               </button>
               {shown && (
@@ -56,7 +60,8 @@ export function RecheckView() {
             </li>
           );
         })}
-      </ul>
+        </ul>
+      </div>
     </div>
   );
 }

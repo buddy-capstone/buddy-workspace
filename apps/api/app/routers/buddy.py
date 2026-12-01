@@ -6,6 +6,7 @@ BUDDY reaches portal data only through ``app.link.reads``. The files in
 import base64
 import binascii
 import sqlite3
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Response
@@ -355,15 +356,21 @@ def today(db: Db, user: Office):
     nothing left. A line never carries a student's name, a grade or a reason."""
     year, items = demo_year(db), []
 
-    def add(key: str, label: str, value: str, note: str, tone: str, action: str) -> None:
-        items.append({"key": key, "view": VIEWS[key], "label": label, "value": value, "note": note, "tone": tone, "action": action})
+    # When each job is due: the unit's own work cards say so (BUDDY's records, not the university's).
+    works = {work.get("id"): work.get("dueDate") for work in workspace.load(db, user)["records"]["works"]}
+    now = date.fromisoformat(demo_today(db))
+
+    def add(key: str, label: str, value: str, note: str, tone: str, action: str, due: str | None = None) -> None:
+        due = due or works.get(WORKS.get(key, ""))
+        items.append({"key": key, "view": VIEWS[key], "label": label, "value": value, "note": note, "tone": tone, "action": action,
+                      "group": GROUPS[key], "due": due, "days_left": (date.fromisoformat(due) - now).days if due else None})
 
     sent = inbox.mine(db, user)
     board = deadline_board(db, user)
     nearest = board["nearest"]
     if nearest and board["urgent"]:
         add("deadline", f"{nearest['title']} 지급 기한", f"{nearest['days_left']}일 남음",
-            nearest["blockers"][0] if nearest["blockers"] else f"{nearest['id']} · {nearest['stage_label']}", "must", "확인하기")
+            nearest["blockers"][0] if nearest["blockers"] else f"{nearest['id']} · {nearest['stage_label']}", "must", "확인하기", nearest["deadline"])
     else:
         add("deadline", "지급 기한", "여유 있음", "7일 안 기한 없음", "done", "보기")
 
@@ -396,7 +403,7 @@ def today(db: Db, user: Office):
 
     changed = rechecked(db, user)
     if changed["rows"]:
-        add("recheck", "장학금 회수", f"{changed['total_excess']:,}원", f"{len(changed['rows'])}명 · 등록금 범위 초과", "must", "확인하기")
+        add("recheck", "장학금 회수", f"{changed['total_excess']:,}원", f"{len(changed['rows'])}명 · 등록금 범위 초과", "must", "확인하기", demo_today(db))
     else:
         add("recheck", "장학금 회수", "없음", "초과 없음", "done", "보기")
 
@@ -436,6 +443,9 @@ def today(db: Db, user: Office):
                       "recent": [{"title": item["title"], "status": item["status"], "row_count": item["row_count"]} for item in sent[:6]]}}
 
 
+GROUPS = {"deadline": "지급", "voucher": "지급", "recheck": "지급", "accounts": "지급", "tie": "대상자", "roster": "대상자", "semester": "설정"}
+WORKS = {"tie": "work-seed-regional", "roster": "work-seed-roster", "voucher": "work-seed-voucher", "accounts": "work-seed-accounts",
+         "semester": "work-seed-semester"}
 VIEWS = {"deadline": "deadlines", "tie": "regional", "roster": "roster", "recheck": "recheck", "voucher": "voucher",
          "semester": "semester", "accounts": "accounts"}
 

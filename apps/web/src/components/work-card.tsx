@@ -147,7 +147,7 @@ export function CardFields({ value, onPatch, today, documents, membersExtra, che
               const member = memberById(id);
               if (!member) return null;
               return (
-                <span key={id} className="flex h-7 items-center gap-1.5 rounded-full bg-block py-0.5 pl-0.5 pr-1 text-[13px]">
+                <span key={id} className="flex h-7 items-center gap-1.5 rounded-lg bg-block py-0.5 pl-0.5 pr-1 text-[13px]">
                   <Avatar name={member.name} size={22} accent={id === value.ownerId} />
                   <span className="font-medium">{member.name}</span>
                   <span className="text-xs text-muted">{member.team}</span>
@@ -228,7 +228,7 @@ export function AttachButton({ label = '파일 추가', onFiles }: { label?: str
 function StructureList({ icon, title, items, onRemove, onAdd, addLabel }: { icon: ReactNode; title: string; items: { key: string; title: string; meta?: string }[]; onRemove: (key: string) => void; onAdd?: (text: string) => void; addLabel?: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-block p-1.5">
-      <div className="flex h-8 items-center gap-2 px-2 text-[13px] font-medium">{icon}{title}<span className="tabular ml-auto text-xs text-muted">{items.length}</span></div>
+      <div className="flex h-8 items-center gap-2 px-2 text-[13px] font-medium">{icon}{title}<span className="tabular ml-auto text-xs font-semibold text-accent">{items.length}건</span></div>
       <ul className="flex flex-col gap-1">
         {items.map(item => (
           <li key={item.key} className="flex items-center gap-1 rounded-lg bg-surface py-1.5 pl-2.5 pr-1">
@@ -343,7 +343,7 @@ export function WorkCardSummary({ plan, action }: { plan: ActionPlan; action?: {
       <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-md bg-accent text-[10px] font-semibold text-accent-foreground">b</span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-sm font-semibold ${plan.status === 'discarded' ? 'text-muted line-through' : ''}`}>{plan.title || '이름 없는 업무'}</span>
-        <span className="tabular block truncate text-xs text-muted">{WORK_KIND_LABELS[plan.kind]}{plan.dueDate ? ` · ${formatDay(plan.dueDate)}` : ''} · 할 일 {plan.tasks.length} · 일정 {plan.events.length} · 문서 {plan.files.length}</span>
+        <span className="tabular block truncate text-xs text-muted">{WORK_KIND_LABELS[plan.kind]}{plan.dueDate ? ` · ${formatDay(plan.dueDate)}` : ''} · 할 일 {plan.tasks.length}건 · 일정 {plan.events.length}건 · 문서 {plan.files.length}</span>
       </span>
       {action
         ? <Button size="sm" variant="outline" onPress={action.run}>{action.label}</Button>

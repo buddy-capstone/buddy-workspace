@@ -31,7 +31,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 }
 
 function More({ label, onPress }: { label: string; onPress: () => void }) {
-  return <button type="button" onClick={onPress} className="flex h-8 items-center gap-1 rounded-full px-3 text-[13px] text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">{label}<Icon name="chevron" size={14} /></button>;
+  return <button type="button" onClick={onPress} className="flex h-8 items-center gap-1 rounded-lg px-3 text-[13px] text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">{label}<Icon name="chevron" size={14} /></button>;
 }
 
 /** One row of numbers in a single box, split by lines. */
@@ -42,7 +42,7 @@ function Figures({ items }: { items: { label: string; value: number; onPress: ()
         <button key={item.label} type="button" onClick={item.onPress} aria-label={`${item.label} ${item.value}건`}
           className="flex flex-col gap-1 border-border px-5 py-4 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(n+3)]:border-t sm:[&+&]:border-l">
           <span className="text-xs text-muted">{item.label}</span>
-          <span className={`tabular text-[28px] font-semibold leading-none ${item.value ? '' : 'text-muted/50'}`}>{item.value}</span>
+          <span className={`tabular text-[26px] font-semibold leading-none ${item.value ? 'text-accent' : 'text-muted/50'}`}>{item.value}<span className="ml-0.5 text-sm font-medium">건</span></span>
         </button>
       ))}
     </nav>
@@ -62,7 +62,7 @@ function TodayBlock({ onOpen }: { onOpen: (view: ViewId) => void }) {
         {must.slice(0, 2).map(item => (
           <li key={item.key} className="flex items-center gap-4 border-b border-border px-6 py-4">
             <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{item.label} <span className="tabular">{item.value}</span></span><span className="block truncate text-sm text-muted">{item.note}</span></span>
-            <button type="button" onClick={() => onOpen(item.view)} className="h-10 shrink-0 rounded-[12px] bg-accent px-4 text-sm font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/40">{item.action}</button>
+            <button type="button" onClick={() => onOpen(item.view)} className="h-10 shrink-0 rounded-xl border border-accent bg-surface px-4 text-sm font-semibold text-accent outline-none transition-opacity hover:bg-[var(--toss-blue-50)] focus-visible:ring-2 focus-visible:ring-accent/40">{item.action}</button>
           </li>
         ))}
       </ul>
@@ -108,7 +108,7 @@ export function HomeView() {
   };
   const group = (label: string, tasks: TaskCard[]) => tasks.length > 0 && (
     <li key={label}>
-      <p className="tabular flex h-8 items-center gap-2 bg-block px-5 text-xs font-medium text-muted">{label}<span>{tasks.length}</span></p>
+      <p className={`group-head tabular ${label.includes('지난') ? 'group-head--late' : ''}`}>{label} <b>{tasks.length}건</b></p>
       <ul className="divide-y divide-border/70">{tasks.slice(0, LIMIT).map(taskRow)}</ul>
     </li>
   );
@@ -144,10 +144,10 @@ export function HomeView() {
           <Section title="내 할 일" action={<More label="업무함" onPress={go('tasks')} />}>
             {mine.length ? (
               <ul>
-                {group('지남', overdue)}
-                {group('오늘', dueToday)}
-                {group('이번 주', thisWeek)}
-                {group('이후', later.slice(0, 4))}
+                {group('기한이 지난 일', overdue)}
+                {group('오늘 마감인 일', dueToday)}
+                {group('이번 주에 마감인 일', thisWeek)}
+                {group('그 뒤에 할 일', later.slice(0, 4))}
               </ul>
             ) : <p className="px-5 py-8 text-sm text-muted">남은 할 일이 없어요</p>}
           </Section>

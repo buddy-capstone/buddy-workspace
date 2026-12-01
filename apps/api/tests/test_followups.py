@@ -214,6 +214,8 @@ def test_today_lists_counts_without_names(client):
     assert items["deadline"]["value"] == "4일 남음" and "결재 중" in items["deadline"]["note"]
     assert [item["tone"] for item in body.json()["items"]] == sorted((item["tone"] for item in items.values()), key=["must", "ready", "done"].index)
     assert set(body.json()["inbox"]) == {"pending", "imported", "returned", "recent"}
+    assert (items["deadline"]["due"], items["deadline"]["days_left"], items["deadline"]["group"]) == ("2026-03-20", 4, "지급")
+    assert items["recheck"]["days_left"] == 0 and items["tie"]["due"] is None and items["tie"]["group"] == "대상자"   # no work card yet: no due date
     names = {row[0] for row in query(client, "SELECT name FROM portal_students")}
     assert not any(name in body.text for name in names)
 

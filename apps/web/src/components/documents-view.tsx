@@ -175,7 +175,7 @@ export function DocumentsView() {
   });
 
   const title = place.kind === 'recent' ? '최근 문서' : null;
-  const railItem = (active: boolean) => `flex h-9 w-full items-center gap-2.5 rounded-full px-3 text-left text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${active ? 'bg-stat text-accent' : 'text-foreground/80 hover:bg-block'}`;
+  const railItem = (active: boolean) => `flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${active ? 'bg-stat text-accent' : 'text-foreground/80 hover:bg-block'}`;
 
   return (
     <div data-view="documents" className="flex flex-col overflow-hidden rounded-3xl bg-surface shadow-soft md:h-[calc(100dvh-72px)]">
@@ -186,7 +186,7 @@ export function DocumentsView() {
         <label className="relative min-w-0 flex-1">
           <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-[15px] text-muted" />
           <input aria-label="문서 검색" type="search" placeholder={current ? `${current.name}에서 검색` : '드라이브에서 검색'} value={query} onChange={event => { setQuery(event.target.value); setSelected(null); }}
-            className="h-12 w-full rounded-full border border-transparent bg-block pl-12 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20" />
+            className="h-12 w-full rounded-lg border border-transparent bg-block pl-12 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20" />
         </label>
         <Segmented label="보기" value={layout} onChange={setLayout} options={[{ id: 'grid', label: '카드' }, { id: 'list', label: '목록' }]} />
         <Button isIconOnly variant={details ? 'secondary' : 'ghost'} aria-label="세부 정보" aria-pressed={details} className="hidden xl:inline-flex" onPress={() => setDetails(!details)}><Icon name="details" size={18} /></Button>
@@ -220,11 +220,11 @@ export function DocumentsView() {
           {/* Breadcrumb */}
           <div className="flex min-h-14 flex-wrap items-center gap-1 px-4 pt-2">
             {title ? <h1 className="px-2 text-xl font-medium">{title}</h1> : <>
-              <button type="button" onClick={() => go(null)} className={`rounded-full px-2.5 py-1 text-xl outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent ${current ? 'text-muted' : 'font-medium'}`}>내 드라이브</button>
+              <button type="button" onClick={() => go(null)} className={`rounded-lg px-2.5 py-1 text-xl outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent ${current ? 'text-muted' : 'font-medium'}`}>내 드라이브</button>
               {pathOf(folderId).map((folder, index, list) => (
                 <span key={folder.id} className="flex min-w-0 items-center gap-1">
                   <Icon name="chevron" size={14} className="text-muted" />
-                  <button type="button" onClick={() => go(folder.id)} className={`max-w-64 truncate rounded-full px-2.5 py-1 text-xl outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent ${index === list.length - 1 ? 'font-medium' : 'text-muted'}`}>{folder.name}</button>
+                  <button type="button" onClick={() => go(folder.id)} className={`max-w-64 truncate rounded-lg px-2.5 py-1 text-xl outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent ${index === list.length - 1 ? 'font-medium' : 'text-muted'}`}>{folder.name}</button>
                 </span>
               ))}
               {current && <ItemMenu label={`${current.name} 메뉴`} items={folderMenu(current).filter(item => item.id !== 'open')} />}
@@ -380,7 +380,7 @@ function Tree({ folder, depth, folderId, expanded, childrenOf, dropFolder, folde
   const active = folderId === folder.id;
   return (
     <>
-      <div {...folderDrop(folder.id)} className={`flex h-9 items-center gap-0.5 rounded-full pr-3 text-[13px] font-medium transition-colors ${active ? 'bg-stat text-accent' : 'text-foreground/80 hover:bg-block'} ${dropFolder === folder.id ? 'ring-2 ring-accent' : ''}`} style={{ paddingLeft: 4 + depth * 14 }}>
+      <div {...folderDrop(folder.id)} className={`flex h-9 items-center gap-0.5 rounded-lg pr-3 text-[13px] font-medium transition-colors ${active ? 'bg-stat text-accent' : 'text-foreground/80 hover:bg-block'} ${dropFolder === folder.id ? 'ring-2 ring-accent' : ''}`} style={{ paddingLeft: 4 + depth * 14 }}>
         <button type="button" aria-label={isOpen ? `${folder.name} 접기` : `${folder.name} 펼치기`} onClick={() => onToggle(folder.id)} className={`grid size-6 shrink-0 place-items-center rounded-full text-muted outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent ${children.length ? '' : 'invisible'}`}>
           <Icon name="chevron" size={14} className={isOpen ? 'rotate-90' : ''} />
         </button>
@@ -421,7 +421,7 @@ function FileDetails({ document, versions, path, onOpen, onSelect, onDownload }:
           <ul className="flex flex-col">
             {versions.map(version => (
               <li key={version.id}>
-                <button type="button" onClick={() => onSelect(version.id)} className={`flex h-9 w-full items-center justify-between rounded-full px-3 text-[13px] transition-colors hover:bg-stat ${version.id === document.id ? 'font-semibold text-accent' : ''}`}>
+                <button type="button" onClick={() => onSelect(version.id)} className={`flex h-9 w-full items-center justify-between rounded-lg px-3 text-[13px] transition-colors hover:bg-stat ${version.id === document.id ? 'font-semibold text-accent' : ''}`}>
                   <span className="tabular">v{version.version}{version.isLatest ? ' · 최신' : ''}</span><span className="tabular text-xs text-muted">{formatDateTime(version.createdAt)}</span>
                 </button>
               </li>
