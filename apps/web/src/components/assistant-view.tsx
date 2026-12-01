@@ -83,7 +83,7 @@ export function AssistantView() {
             {chat.length > 0 && (
               <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="자주 쓰는 질문">
                 {prompts.map(prompt => (
-                  <button key={prompt} type="button" disabled={busy} onClick={() => void submit(prompt)} className="flex h-8 shrink-0 items-center rounded-full bg-block px-3 text-[13px] text-foreground/80 outline-none transition-colors hover:bg-[var(--toss-blue-50)] hover:text-accent focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50">{prompt}</button>
+                  <button key={prompt} type="button" disabled={busy} onClick={() => void submit(prompt)} className="flex h-8 shrink-0 items-center rounded-lg bg-block px-3 text-[13px] text-foreground/80 outline-none transition-colors hover:bg-[var(--toss-blue-50)] hover:text-accent focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50">{prompt}</button>
                 ))}
               </div>
             )}
@@ -104,7 +104,7 @@ export function AssistantView() {
               <textarea aria-label="메시지" rows={1} maxLength={500} value={text} placeholder="받은 업무나 질문"
                 onChange={event => setText(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); } }}
-                className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] bg-block px-4 py-2.5 text-[15px] outline-none transition-colors [field-sizing:content] placeholder:text-muted focus:bg-surface focus:ring-2 focus:ring-accent/30" />
+                className="max-h-40 min-h-11 flex-1 resize-none rounded-2xl bg-block px-4 py-2.5 text-[15px] outline-none transition-colors [field-sizing:content] placeholder:text-muted focus:bg-surface focus:ring-2 focus:ring-accent/30" />
               <Button type="submit" isIconOnly variant="primary" aria-label="보내기" isDisabled={busy || (!text.trim() && !files.length)} className="shrink-0"><Icon name="send" size={18} /></Button>
             </div>
           </form>
@@ -117,7 +117,7 @@ export function AssistantView() {
 
 function Starters({ label, items, onPick }: { label: string; items: string[]; onPick: (value: string) => void }) {
   return (
-    <div className="max-w-[520px] overflow-hidden rounded-[20px] bg-bubble">
+    <div className="max-w-[520px] overflow-hidden rounded-3xl bg-bubble">
       <p className="px-4 pb-1 pt-3 text-xs font-medium text-muted">{label}</p>
       <ul className="pb-1.5">
         {items.map(item => (
@@ -138,9 +138,9 @@ function Mine({ message }: { message: ChatMessage }) {
       <time className="tabular shrink-0 pb-0.5 text-[11px] text-foreground/50">{timeOf(message.at)}</time>
       <div className="flex max-w-[78%] flex-col items-end gap-1">
         {message.files?.map(name => (
-          <span key={name} className="flex items-center gap-2 rounded-[20px] rounded-br-md bg-bubble px-3 py-2 text-[13px]"><FileGlyph extension={name.slice(name.lastIndexOf('.') + 1)} size={22} /><span className="max-w-56 truncate font-medium">{name}</span></span>
+          <span key={name} className="flex items-center gap-2 rounded-3xl rounded-br-md bg-bubble px-3 py-2 text-[13px]"><FileGlyph extension={name.slice(name.lastIndexOf('.') + 1)} size={22} /><span className="max-w-56 truncate font-medium">{name}</span></span>
         ))}
-        {message.text && <p className="whitespace-pre-wrap rounded-[20px] rounded-br-md bg-accent px-3.5 py-2 text-[15px] leading-relaxed text-accent-foreground">{message.text}</p>}
+        {message.text && <p className="whitespace-pre-wrap rounded-3xl rounded-br-md bg-accent px-3.5 py-2 text-[15px] leading-relaxed text-accent-foreground">{message.text}</p>}
       </div>
     </div>
   );
@@ -165,7 +165,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         {showName && <span className="text-xs font-medium text-foreground/70">BUDDY AI</span>}
         <div className="flex max-w-full items-end gap-1.5">
-          <div className="min-w-0 max-w-[520px] rounded-[20px] rounded-bl-md bg-bubble px-3.5 py-2 text-[15px] leading-relaxed">
+          <div className="min-w-0 max-w-[520px] rounded-3xl rounded-bl-md bg-bubble px-3.5 py-2 text-[15px] leading-relaxed">
             <p className={reply?.intent === 'refuse' ? 'font-medium' : ''}>{message.text}</p>
             {reply && reply.lines.length > 0 && (
               <ul className="mt-1 flex flex-col gap-0.5">
@@ -179,7 +179,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
         {reply?.blocks && reply.blocks.length > 0 && <AnswerBlocks blocks={reply.blocks} />}
 
         {reply && reply.items.length > 0 && (
-          <ul className="w-full max-w-[520px] overflow-hidden rounded-[20px] bg-bubble py-1">
+          <ul className="w-full max-w-[520px] overflow-hidden rounded-3xl bg-bubble py-1">
             {reply.items.map(item => (
               <li key={`${item.kind}-${item.id}`}>
                 <button type="button" onClick={() => go(item)} className="flex min-h-11 w-full items-center gap-3 px-3.5 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat">
@@ -210,7 +210,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
         {isLast && reply && reply.suggestions.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {reply.suggestions.map(suggestion => (
-              <button key={suggestion} type="button" onClick={() => onAsk(suggestion)} className="flex h-8 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-medium text-foreground/80 outline-none transition-colors hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">
+              <button key={suggestion} type="button" onClick={() => onAsk(suggestion)} className="flex h-8 items-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-foreground/80 outline-none transition-colors hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">
                 {suggestion}
               </button>
             ))}

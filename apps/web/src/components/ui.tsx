@@ -126,44 +126,48 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
 }
 
 /**
- * Head of a screen: what it is, the one figure it is about, and a line saying what the figure means.
- * `aside` holds the screen's main action; `facts` are the few supporting numbers.
+ * Head of a screen: its name, and one line under it carrying the figure it is about and what that figure means.
+ * `aside` holds the screen's main action. It sits on the page, not in a card.
  */
-export function Hero({ label, title, value, children, aside, facts }: { label?: string; title: string; value?: ReactNode; children?: ReactNode; aside?: ReactNode; facts?: [string, string][] }) {
+export function Hero({ title, value, children, aside }: { label?: string; title: string; value?: ReactNode; children?: ReactNode; aside?: ReactNode; facts?: [string, string][] }) {
   return (
-    <section className="mb-4 overflow-hidden ios-card">
-      <div className="flex flex-wrap items-end justify-between gap-4 px-6 pb-5 pt-6">
-        <div className="min-w-0">
-          {label && <p className="truncate text-[13px] font-medium text-muted">{label}</p>}
-          <h1 className="mt-0.5 text-[17px] font-semibold leading-snug">{title}</h1>
-          {value !== undefined && <p className="hero-value mt-3">{value}</p>}
-          {children && <p className="hero-note">{children}</p>}
-        </div>
-        {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
+    <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-[#dfe3e8] pb-4">
+      <div className="min-w-0">
+        <h1 className="text-[22px] font-bold leading-snug tracking-[-0.02em]">{title}</h1>
+        {(value !== undefined || children) && (
+          <p className="hero-line mt-1.5 text-[15px] text-muted">
+            {value !== undefined && <span className="tabular font-semibold text-foreground">{value}</span>}
+            {value !== undefined && children ? <span className="mx-1.5">·</span> : null}
+            {children}
+          </p>
+        )}
       </div>
-      {facts && facts.length > 0 && (
-        <dl className="grid grid-cols-2 border-t border-border md:grid-cols-4">
-          {facts.map(([name, fact]) => (
-            <div key={name} className="flex flex-col gap-0.5 px-6 py-3.5">
-              <dt className="text-xs text-muted">{name}</dt><dd className="tabular text-[15px] font-semibold">{fact}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
+      {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
+    </header>
   );
 }
 
-/** Detail that is not needed to finish the job: closed until asked for, behind a small grey line. */
+/** A small outlined word saying where a row stands: 확인 (red) asks for a look, 대기 (blue) has nothing to check, grey is finished. */
+export function Badge({ tone, children }: { tone: 'check' | 'wait' | 'done'; children: ReactNode }) {
+  return <span className={`badge badge--${tone}`}>{children}</span>;
+}
+
+/** Column names over a list, as a quiet grey band. `cols` are [label, extra classes]. */
+export function ListHead({ cols }: { cols: [string, string?][] }) {
+  return <div className="list-head">{cols.map(([label, extra]) => <span key={label} className={extra ?? ''}>{label}</span>)}</div>;
+}
+
+/** Detail that is not needed to finish the job: closed until asked for, in an outlined box of its own with a bar to open it. */
 export function Fold({ label, children, defaultOpen = false }: { label: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="mb-4">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted outline-none hover:text-foreground focus-visible:underline">
-        {label}<Icon name="chevron" size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+    <section className="fold mb-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="fold__bar outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
+        <span className="min-w-0 truncate">{label}</span>
+        <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-accent">{open ? '접기' : '펼치기'}<Icon name="chevron" size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></span>
       </button>
-      {open && <div className="mt-2">{children}</div>}
-    </div>
+      {open && <div className="fold__body">{children}</div>}
+    </section>
   );
 }
 
@@ -190,16 +194,16 @@ export function Meta({ items }: { items: ReactNode[] }) {
 export function Segmented<T extends string>({ value, options, onChange, label, variant = 'pill' }: { value: T; options: { id: T; label: string; count?: number; disabled?: boolean }[]; onChange: (id: T) => void; label: string; variant?: 'pill' | 'underline' }) {
   const pill = variant === 'pill';
   return (
-    <div role="group" aria-label={label} className={`inline-flex w-fit max-w-full self-start overflow-x-auto [scrollbar-width:none] ${pill ? 'gap-1 rounded-full bg-block-strong p-0.5' : 'gap-2'}`}>
+    <div role="group" aria-label={label} className={`inline-flex w-fit max-w-full self-start overflow-x-auto [scrollbar-width:none] ${pill ? 'gap-1 rounded-lg bg-block-strong p-0.5' : 'gap-2'}`}>
       {options.map(option => {
         const active = value === option.id;
         const tone = option.disabled ? 'text-control-hover' : 'text-foreground';
-        const shape = pill ? `h-7 rounded-full px-3.5 text-[13px] ${active ? 'bg-surface font-semibold shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]' : 'font-medium'}` : `h-10 rounded-[4px] border-b-2 px-3 text-sm font-medium ${active ? 'border-accent' : 'border-transparent text-muted'}`;
+        const shape = pill ? `h-7 rounded-lg px-3.5 text-[13px] ${active ? 'bg-surface font-semibold shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]' : 'font-medium'}` : `h-10 rounded-[4px] border-b-2 px-3 text-sm font-medium ${active ? 'border-accent' : 'border-transparent text-muted'}`;
         return (
           <button key={option.id} type="button" aria-pressed={active} disabled={option.disabled} onClick={() => onChange(option.id)}
             className={`flex items-center gap-1.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed ${shape} ${tone}`}>
             {option.label}
-            {option.count != null && <span className="tabular text-xs">{option.count}</span>}
+            {option.count != null && <span className="tabular text-xs font-semibold text-accent">{option.count.toLocaleString('ko-KR')}</span>}
           </button>
         );
       })}
@@ -275,7 +279,7 @@ export function SearchField({ label, placeholder, value, onChange, className }: 
   return (
     <label className={`relative block ${className ?? ''}`}>
       <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-[13px] text-muted" />
-      <input aria-label={label} type="search" placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} className={`${inputClass} rounded-full pl-11`} />
+      <input aria-label={label} type="search" placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} className={`${inputClass} rounded-lg pl-11`} />
     </label>
   );
 }

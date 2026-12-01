@@ -48,6 +48,9 @@ type Voucher = {
   pay_types: { label: string; count: number; amount: number }[]; approvals: { role: string; name: string; state: string }[];
   attachments: string[]; payees: Row[];
   note: string; edoc_no: string; deadline: string; editable: boolean; cancellable: boolean; from_buddy: boolean;
+  program: string; category: string;
+  budget: { unit: string; account: string; item: string; amount: number | null; this: number; spent: number; left: number | null };
+  entries: { debit: { item: string; amount: number; note: string }[]; credit: { item: string; amount: number; note: string }[] };
   basis_options: { value: string; label: string }[]; checks: string[];
 };
 type VoucherEdit = { title: string; summary: string; note: string; edoc_no: string | null; funds_received_on: string | null; award_ids: number[] };
@@ -609,8 +612,9 @@ function VoucherForm({ voucher, banner, busy, onClose, onSave, onSubmit, onCance
   const keptRows = voucher.payees.filter(row => kept.includes(Number(row.id)));
   const amount = keptRows.reduce((sum, row) => sum + Number(row.amount), 0);
   const payeeColumns: Column[] = [
-    { key: "student_no", label: "학번", kind: "text" }, { key: "name", label: "성명", kind: "text" }, { key: "dept", label: "학과", kind: "text" },
-    { key: "amount", label: "지급액", kind: "money" }, { key: "pay_type", label: "지급구분", kind: "center" }, { key: "account", label: "계좌", kind: "center" },
+    { key: "target", label: "입금처구분", kind: "center" }, { key: "bank", label: "은행명", kind: "text" }, { key: "account", label: "계좌/카드번호", kind: "center" },
+    { key: "holder", label: "예금주", kind: "text" }, { key: "amount", label: "입금액", kind: "money" }, { key: "memo", label: "메모", kind: "text" },
+    { key: "name", label: "지출처", kind: "text" }, { key: "used_on", label: "사용일자", kind: "center" },
   ];
   const save = () => onSave({ title, summary, note, edoc_no: edoc || null, funds_received_on: funds || null, award_ids: kept });
   return (
@@ -641,6 +645,8 @@ function VoucherForm({ voucher, banner, busy, onClose, onSave, onSubmit, onCance
             <thead><tr><th>구 분</th><th colSpan={3}>내 역</th></tr></thead>
             <tbody>
               <tr><th>결의번호</th><td>{voucher.id}</td><th>결의일자</th><td>{voucher.drafted_on}</td></tr>
+              <tr><th>신청자</th><td>{voucher.drafter}</td><th>결의부서</th><td>{voucher.unit}</td></tr>
+              <tr><th>사 업</th><td>{voucher.program}</td><th>회계구분</th><td>{voucher.fund}</td></tr>
               <tr><th>결의제목</th><td colSpan={3}>{edit ? <input className={styles.formInput} aria-label="결의제목" value={title} maxLength={60} onChange={event => setTitle(event.target.value)} /> : voucher.title}</td></tr>
               <tr><th>결의과목</th><td>(항) {voucher.account.hang} &gt; (목) {voucher.account.mok}</td><th>학년도/학기</th><td>{voucher.term}</td></tr>
               <tr><th>적 요</th><td colSpan={3}>{edit ? <input className={styles.formInput} aria-label="적요" value={summary} maxLength={120} onChange={event => setSummary(event.target.value)} /> : voucher.summary}</td></tr>
@@ -651,6 +657,31 @@ function VoucherForm({ voucher, banner, busy, onClose, onSave, onSubmit, onCance
                 ? <select className={styles.formInput} aria-label="근거 공문" value={edoc} onChange={event => setEdoc(event.target.value)}><option value="">첨부 안 함</option>{voucher.basis_options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                 : voucher.basis.doc_no ? `${voucher.basis.doc_no}  ${voucher.basis.title} (${voucher.basis.dated_on}) · ${voucher.basis.status}` : "첨부된 공문이 없습니다."}</td></tr>
               <tr><th>비 고</th><td colSpan={3}>{edit ? <textarea className={styles.formInput} aria-label="비고" rows={2} maxLength={300} value={note} onChange={event => setNote(event.target.value)} /> : voucher.note || "-"}</td></tr>
+            </tbody>
+          </table>
+          <table className={styles.form}>
+            <thead><tr><th>예산부서</th><th>계정과목</th><th>세목</th><th>예산액</th><th>금회집행액</th><th>집행누계액</th><th>예산잔액</th></tr></thead>
+            <tbody>
+              <tr><td>{voucher.budget.unit}</td><td>{voucher.budget.account}</td><td>{voucher.budget.item}</td>
+                <td className={styles.right}>{voucher.budget.amount === null ? "-" : money(voucher.budget.amount)}</td><td className={styles.right}>{money(voucher.budget.this)}</td>
+                <td className={styles.right}>{money(voucher.budget.spent)}</td><td className={styles.right}>{voucher.budget.left === null ? "-" : money(voucher.budget.left)}</td></tr>
+            </tbody>
+          </table>
+          <table className={styles.form}>
+            <thead>
+              <tr><th colSpan={3}>차 변</th><th colSpan={3}>대 변</th></tr>
+              <tr><th>세목</th><th>금액</th><th>비고</th><th>세목</th><th>금액</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              {voucher.entries.credit.map((credit, index) => {
+                const debit = voucher.entries.debit[index];
+                return (
+                  <tr key={index}>
+                    <td>{debit?.item ?? ""}</td><td className={styles.right}>{debit ? money(debit.amount) : ""}</td><td>{debit?.note ?? ""}</td>
+                    <td>{credit.item}</td><td className={styles.right}>{money(credit.amount)}</td><td>{credit.note}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <div className={styles.closing}>
@@ -664,7 +695,7 @@ function VoucherForm({ voucher, banner, busy, onClose, onSave, onSubmit, onCance
             {voucher.checks.length ? <><strong>상신 전에 해결할 것</strong>{voucher.checks.map(check => <span key={check}>· {check}</span>)}</> : <strong>상신할 수 있습니다. 상신하면 팀장 결재 후 재무팀에서 확인합니다.</strong>}
           </div>
         )}
-        <p className={styles.listTitle} style={{ margin: "12px 0 4px" }}>지급 대상자 명세 · 총 <strong>{money(edit ? kept.length : voucher.headcount)}</strong> 명{edit && " · 체크를 풀고 저장하면 이 결의에서 빠집니다"}</p>
+        <p className={styles.listTitle} style={{ margin: "12px 0 4px" }}>입금처 명세 · 총 <strong>{money(edit ? kept.length : voucher.headcount)}</strong> 명{edit && " · 체크를 풀고 저장하면 이 결의에서 빠집니다"}</p>
         <div className={styles.attachBody}>
           <Grid columns={payeeColumns} rows={voucher.payees.map(row => ({ ...row, _id: row.id }))} offset={0} selected={edit ? kept : undefined} onSelect={setKept} />
         </div>

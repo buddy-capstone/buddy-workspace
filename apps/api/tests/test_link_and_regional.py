@@ -262,6 +262,11 @@ def test_payment_voucher_form(client):
     assert form["account"] == {"hang": "학생경비", "mok": "교외장학금"} and form["fund"] == "비등록금회계"
     assert form["amount"] == sum(payee["amount"] for payee in form["payees"]) and form["headcount"] == len(form["payees"])
     assert sum(item["amount"] for item in form["pay_types"]) == form["amount"]
+    # The fields the office's own voucher has: project, budget line, both sides of the entry, where each payment goes.
+    assert form["program"] and form["budget"]["this"] == form["amount"] and form["budget"]["spent"] >= form["amount"]
+    assert sum(item["amount"] for item in form["entries"]["credit"]) == sum(item["amount"] for item in form["entries"]["debit"]) == form["amount"]
+    assert {"target", "bank", "account", "holder", "memo", "used_on"} <= set(form["payees"][0])
+    assert all(payee["account"] in ("-", "미등록") or payee["account"].startswith("***-***-") for payee in form["payees"])
     assert form["amount_korean"] == korean_amount(form["amount"]) and not any("***" in str(payee) for payee in form["payees"])
     confirmed = client.get("/api/v1/portal/resolutions/R2026-1-001", headers=OFFICER).json()
     assert confirmed["basis"]["doc_no"] and [item["state"] for item in confirmed["approvals"]][:3] == ["결재", "결재", "결재"]

@@ -20,13 +20,14 @@ export type LinkEvent = { id: number; kind: 'ACCOUNT_REGISTERED' | 'AID_AMOUNT_C
 
 const POLL_MS = 8000;
 
-export function useLinked<T>(path: string): { data: T | null; problem: string | null; reload: () => Promise<void>; changedAt: number } {
+export function useLinked<T>(path: string): { data: T | null; problem: string | null; reload: () => Promise<void>; changedAt: number; syncedAt: number | null } {
   const [data, setData] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [changedAt, setChangedAt] = useState(0);
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
   const cursor = useRef<number | null>(null);
 
-  const reload = useCallback(() => api<T>(path).then(next => { setData(next); setProblem(null); }).catch((caught: Error) => setProblem(caught.message)), [path]);
+  const reload = useCallback(() => api<T>(path).then(next => { setData(next); setProblem(null); setSyncedAt(Date.now()); }).catch((caught: Error) => setProblem(caught.message)), [path]);
 
   useEffect(() => {
     void reload();
@@ -45,7 +46,7 @@ export function useLinked<T>(path: string): { data: T | null; problem: string | 
     return () => { window.removeEventListener('focus', onFocus); window.clearInterval(timer); };
   }, [reload]);
 
-  return { data, problem, reload, changedAt };
+  return { data, problem, reload, changedAt, syncedAt };
 }
 
 /** Opens a menu of the mock portal in a new tab. */

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { Button, toast } from '@heroui/react';
-import { Empty, Fold, Hero, Icon, Segmented } from './ui';
+import { Empty, Fold, Hero, Icon, ListHead, Segmented } from './ui';
 import { useLinked } from './linked';
+import { SyncBar } from './sync-bar';
 
 /*
  * Students who cannot be paid because the portal has no account for them
@@ -18,7 +19,7 @@ type Tracked = { total: number; payees: number; with_foundation: number; groups:
 type Audience = 'office' | 'student';
 
 export function AccountsView() {
-  const { data, problem } = useLinked<Tracked>('/api/backend/buddy/accounts');
+  const { data, problem, reload, syncedAt } = useLinked<Tracked>('/api/backend/buddy/accounts');
   const [openDept, setOpenDept] = useState<string | null>(null);
   const [audience, setAudience] = useState<Audience>('office');
 
@@ -27,22 +28,26 @@ export function AccountsView() {
 
   if (!group) {
     return (
-      <div className="mx-auto max-w-[760px]">
+      <div className="mx-auto max-w-[1440px]">
         <Hero label="포털에 계좌 없음" title="계좌 미입력" value={`${data.total}명`}>
           {data.total ? <>{data.groups.length}개 학과{data.deadline && <> · 지급 기한까지 <b>{data.deadline.days_left}일</b></>}</> : '없음'}
         </Hero>
+        <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} count={`${data.total}명`} />
         {data.groups.length > 0 && (
-          <ul className="overflow-hidden ios-card">
+          <div className="overflow-hidden ios-card">
+            <ListHead cols={[['학과 · 미입력 인원', 'flex-1'], [`재단 계좌 있음 ${data.with_foundation}명`, 'text-right']]} />
+            <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
             {data.groups.map(item => (
-              <li key={item.dept} className="border-b border-border last:border-b-0">
-                <button type="button" onClick={() => { setOpenDept(item.dept); setAudience('office'); }} className="flex w-full items-center gap-4 px-6 py-3.5 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block">
-                  <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{item.dept}</span>
-                  <span className="tabular shrink-0 text-[16px] font-semibold">{item.count}명</span>
+              <li key={item.dept} className="border-b border-r border-border">
+                <button type="button" onClick={() => { setOpenDept(item.dept); setAudience('office'); }} className="flex w-full items-center gap-3 px-5 py-2.5 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block">
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.dept}</span>
+                  <span className="tabular shrink-0 text-right text-[15px] font-semibold text-danger">{item.count}명</span>
                   <Icon name="chevron" size={14} className="shrink-0 text-muted" />
                 </button>
               </li>
             ))}
-          </ul>
+            </ul>
+          </div>
         )}
       </div>
     );
@@ -50,7 +55,7 @@ export function AccountsView() {
 
   const text = group.notices[audience];
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <button type="button" onClick={() => setOpenDept(null)} className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted outline-none hover:text-foreground focus-visible:underline">
         <Icon name="back" size={16} />학과 목록
       </button>
@@ -62,15 +67,15 @@ export function AccountsView() {
       <section className="mb-4 overflow-hidden ios-card text-sm">
         <div className="flex items-center justify-between gap-3 px-6 py-3">
           <span className="text-[13px] font-medium text-muted">받는 쪽</span>
-          <Segmented label="받는 쪽" value={audience} onChange={setAudience} options={[{ id: 'office', label: '학과 사무실' }, { id: 'student', label: '학생' }]} />
+          <Segmented variant="underline" label="받는 쪽" value={audience} onChange={setAudience} options={[{ id: 'office', label: '학과 사무실' }, { id: 'student', label: '학생' }]} />
         </div>
         <pre className="whitespace-pre-wrap border-t border-border px-6 py-4 font-sans leading-relaxed text-foreground">{text}</pre>
       </section>
 
       <Fold label={`학생 ${group.count}명 보기`}>
-        <ul className="overflow-hidden ios-card text-sm">
+        <ul className="grid overflow-hidden ios-card text-sm sm:grid-cols-2 xl:grid-cols-3">
           {group.students.map(student => (
-            <li key={student.student_no} className="flex items-center gap-4 border-b border-border px-6 py-2.5 last:border-b-0">
+            <li key={student.student_no} className="flex items-center gap-3 border-b border-r border-border px-5 py-2">
               <span className="tabular w-24 text-muted">{student.student_no}</span>
               <span className="min-w-0 flex-1 truncate">{student.name}</span>
               <span className="text-muted">{student.has_foundation_account ? '재단 계좌 있음' : ''}</span>

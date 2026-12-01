@@ -663,6 +663,9 @@ def my_account(db, user, params, page, size):
 
 # ------------------------------------------------------------------ 지출결의서
 DIGITS = "영일이삼사오육칠팔구"
+PAY_TARGETS = {"CASH": "개인계좌", "TUITION_WAIVER": "등록금 감면", "LOAN_REPAY": "대출상환 가상계좌"}
+# The other side of the entry, by how the money leaves. The office's real chart of accounts is not known; these are assumptions.
+CREDIT_ITEMS = {"CASH": "보통예금", "TUITION_WAIVER": "등록금수입", "LOAN_REPAY": "보통예금"}
 
 
 def korean_amount(amount: int) -> str:
@@ -682,18 +685,28 @@ def korean_amount(amount: int) -> str:
 def resolution_form(db: sqlite3.Connection, user: sqlite3.Row, resolution_id: str) -> dict | None:
     """The payment voucher (지출결의서) of one resolution with its list of payees."""
     row = db.execute("""
-        SELECT r.*, c.name AS scholarship, c.origin, c.unit_id, u.name AS unit, t.year, t.semester,
+        SELECT r.*, c.name AS scholarship, c.origin, c.category, c.unit_id, u.name AS unit, t.year, t.semester,
                e.title AS edoc_title, e.status AS edoc_status, e.dated_on AS edoc_dated_on
         FROM portal_resolutions r JOIN portal_scholarship_codes c ON c.code = r.scholarship_code
         JOIN portal_units u ON u.id = c.unit_id JOIN portal_terms t ON t.id = r.term_id
         LEFT JOIN portal_edocs e ON e.doc_no = r.edoc_no WHERE r.id = ?""", (resolution_id,)).fetchone()
     if row is None or (user["role"] == "UNIT_STAFF" and row["unit_id"] != user["unit_id"]):
         return None
-    payees = [dict(item) for item in db.execute(f"""
+    # Where each payment goes. Account numbers are the masked ones the portal keeps; a full number exists nowhere.
+    payees = [dict(item) for item in db.execute("""
         SELECT a.id, a.student_no, s.name, d.name AS dept, a.amount, a.pay_type,
-               CASE WHEN a.pay_type = 'TUITION_WAIVER' THEN '-' WHEN {writes.READY} THEN '등록' ELSE '미등록' END AS account
+               CASE a.pay_type WHEN 'CASH' THEN COALESCE(b.bank, '') WHEN 'LOAN_REPAY' THEN COALESCE(l.lender, '') ELSE '' END AS bank,
+               CASE a.pay_type WHEN 'CASH' THEN COALESCE(b.account_masked, '미등록')
+                               WHEN 'LOAN_REPAY' THEN COALESCE(l.virtual_account_masked, '미등록') ELSE '-' END AS account,
+               CASE a.pay_type WHEN 'CASH' THEN s.name WHEN 'LOAN_REPAY' THEN COALESCE(l.lender, '') ELSE '머전대학교' END AS holder
         FROM portal_awards a JOIN portal_students s ON s.student_no = a.student_no JOIN portal_departments d ON d.id = s.dept_id
+        LEFT JOIN portal_bank_accounts b ON b.student_no = a.student_no
+        LEFT JOIN portal_loans l ON l.student_no = a.student_no AND l.term_id = a.term_id
         WHERE a.resolution_id = ? ORDER BY d.name, a.student_no""", (resolution_id,))]
+    for payee in payees:
+        payee["target"] = PAY_TARGETS[payee["pay_type"]]
+        payee["memo"] = f"{payee['student_no']} {payee['dept']}"
+        payee["used_on"] = row["paid_on"] or ""
     by_type: dict[str, list[int]] = {}
     for payee in payees:
         entry = by_type.setdefault(payee["pay_type"], [0, 0])
@@ -714,7 +727,19 @@ def resolution_form(db: sqlite3.Connection, user: sqlite3.Row, resolution_id: st
     signers = [("담당", drafter["name"] if drafter else ""), ("팀장", manager["name"] if manager else ""),
                ("재무팀", finance["name"] if finance else ""), ("결재권자", "")]
     internal = row["origin"] == "INTERNAL"
+    # Budget of the unit for this scholarship in the fiscal year, and what vouchers have drawn on it so far.
+    budget = db.execute("SELECT SUM(amount) FROM portal_budgets WHERE fiscal_year = ? AND unit_id = ? AND (scholarship_code = ? OR scholarship_code IS NULL)",
+                        (row["year"], row["unit_id"], row["scholarship_code"])).fetchone()[0]
+    spent = db.execute("SELECT COALESCE(SUM(r.total_amount), 0) FROM portal_resolutions r JOIN portal_terms t ON t.id = r.term_id "
+                       "WHERE t.year = ? AND r.scholarship_code = ? AND r.status <> 'DRAFT' AND r.id <> ?",
+                       (row["year"], row["scholarship_code"], resolution_id)).fetchone()[0] + row["total_amount"]
+    account_name = "교내장학금" if internal else "교외장학금"
     return {
+        "program": f"{row['year']}학년도 장학사업", "category": row["category"],
+        "budget": {"unit": row["unit"], "account": account_name, "item": row["scholarship"], "amount": budget,
+                   "this": row["total_amount"], "spent": spent, "left": budget - spent if budget is not None else None},
+        "entries": {"debit": [{"item": account_name, "amount": row["total_amount"], "note": row["scholarship"]}],
+                    "credit": [{"item": CREDIT_ITEMS[key], "amount": amount, "note": PAY_TYPES[key]} for key, (_, amount) in sorted(by_type.items())]},
         "id": row["id"], "status": RESOLUTION_STATUS[row["status"]],
         "fiscal_year": row["year"], "term": f"{row['year']}학년도 {row['semester']}학기",
         "accounting": "교비회계", "fund": "등록금회계" if internal else "비등록금회계",

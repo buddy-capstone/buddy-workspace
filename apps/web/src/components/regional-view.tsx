@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
 import { Checkbox, Dialog, Fold, Hero, Icon, Segmented, Switch, inputClass, won } from './ui';
 import { whoDoes } from '@/lib/core/types.ts';
+import { SyncBar } from './sync-bar';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -80,6 +81,7 @@ export function RegionalView() {
   const [budget, setBudget] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
   const [group, setGroup] = useState<Group>('target');
   const [picked, setPicked] = useState<string[]>([]);
   const [open, setOpen] = useState<Row | null>(null);
@@ -107,6 +109,7 @@ export function RegionalView() {
       };
       const next = await api<Result>('/api/backend/buddy/regional/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       setResult(next);
+      setSyncedAt(Date.now());
       setPicked([]);
       sendKey.current = null;
       setGroup(next.summary.tie ? 'tie' : next.summary.qualified ? 'target' : 'all');
@@ -176,14 +179,14 @@ export function RegionalView() {
   const linked = result?.source.interfaces?.find(item => item.interface === 'R4');
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <Hero label="한국장학재단 지역인재장학금" title="지역인재 선별"
         value={summary ? (summary.budget === null || summary.committed === null ? `기준 충족 ${summary.qualified}명` : `지급 가능 ${summary.payable}명`) : busy ? '선별하는 중' : '대상자를 골라 드려요'}
         aside={!summary
           ? <Button variant="primary" size="lg" isDisabled={busy} onPress={() => void run()}>{busy ? '선별 중' : '선별 실행'}</Button>
           : linkedRun && seat.canSend && !alreadySent
             ? <Button variant="primary" size="lg" isDisabled={!canExport} onPress={() => setConfirming(true)}><Icon name="send" size={16} />{canExport ? `${roster.length}명 ` : ''}포털로 보내기</Button>
-            : linkedRun && alreadySent ? <a href={INBOX_URL} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>
+            : linkedRun && alreadySent ? <a href={INBOX_URL} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>
               : !linkedRun && <Button variant="primary" size="lg" isDisabled={!canExport} onPress={exportRoster}><Icon name="download" size={16} />업로드 파일 받기</Button>}>
         {summary
           ? alreadySent ? <b>{SENT_LABELS[sent[0].status]}</b>
@@ -192,6 +195,7 @@ export function RegionalView() {
                 : <>기준 충족 {summary.qualified}명 중 예산 <b>{won(summary.budget)}</b>으로</>
           : busy ? '고교 성적을 읽는 중' : '신입생 고교 성적 기준'}
       </Hero>
+      {mode === 'link' && <SyncBar at={syncedAt} onRefresh={run} count={summary ? `성적 ${summary.subject_rows.toLocaleString('ko-KR')}행` : undefined} />}
 
       {summary && ties.length > 0 && !alreadySent && (
         <section className="mb-4 overflow-hidden ios-card">
@@ -216,7 +220,7 @@ export function RegionalView() {
         </p>
 
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <Segmented label="결과 구분" value={group} onChange={setGroup} options={[
+          <Segmented variant="underline" label="결과 구분" value={group} onChange={setGroup} options={[
             { id: 'target', label: '대상', count: summary.funded + result.rows.filter(row => row.status === 'QUALIFIED').length },
             { id: 'tie', label: '동률', count: summary.tie }, { id: 'waitlist', label: '예비', count: summary.waitlist },
             { id: 'excluded', label: '제외', count: summary.excluded_grade + summary.excluded_region + summary.excluded_income },

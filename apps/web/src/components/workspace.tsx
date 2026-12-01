@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type Key } from 'react';
+import { useRef, useState, type Key, type ReactNode } from 'react';
 import { Alert, Button, Dropdown, Kbd, Spinner, Toast, toast } from '@heroui/react';
 import { COMMON_VIEWS, memberById, roleInfo, SCHOLARSHIP_TASKS, type ViewId } from '@/lib/core/roles.ts';
 import { INBOX_FOLDER_ID } from '@/lib/documents.ts';
@@ -93,10 +93,10 @@ function Shell() {
     const item = NAV[id];
     const active = view === id || (id === 'scholarship' && inTask);
     const count = badges[id] ?? 0;
-    return (
+    const button = (
       <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => setView(id)}
         aria-label={collapsed ? `${item.label}${count > 0 ? ` ${count}건` : ''}` : undefined} title={collapsed ? item.label : undefined}
-        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'bg-[var(--toss-blue-50)] font-semibold text-accent' : 'text-[#4e5968] hover:bg-block'}`}>
+        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'border border-[#b6d3fb] bg-surface font-semibold text-accent' : 'text-[#4e5968] hover:bg-block'}`}>
         <Icon name={item.icon} size={18} />
         {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {count > 0 && (collapsed
@@ -104,6 +104,8 @@ function Shell() {
           : <span className="tabular text-xs font-semibold text-accent">{count}</span>)}
       </button>
     );
+    // Hovering 장학금 offers its jobs right away, without opening the list first.
+    return id === 'scholarship' ? <TaskFlyout key={id}>{button}</TaskFlyout> : button;
   };
   const pad = collapsed ? 'items-center px-4' : 'px-5';
 
@@ -158,7 +160,7 @@ function Shell() {
         </div>
       </header>
 
-      <main id="main" className={fullBleed ? 'w-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-28 pt-5 md:px-10 md:pb-10 md:pt-8'}>
+      <main id="main" className={fullBleed ? 'w-full' : 'mx-auto w-full max-w-[1520px] px-4 pb-28 pt-5 md:px-10 md:pb-10 md:pt-8'}>
         {view === 'home' && <HomeView />}
         {view === 'assistant' && <AssistantView />}
         {view === 'tasks' && <TasksView />}
@@ -182,16 +184,16 @@ function Shell() {
       </main>
 
       {canWork && view !== 'assistant' && <div className="fixed bottom-24 right-4 z-30 md:hidden"><NewMenu floating /></div>}
-      <nav aria-label="주 메뉴" className="fixed inset-x-3 bottom-3 z-30 grid auto-cols-fr grid-flow-col rounded-full bg-surface/85 p-1 shadow-nav backdrop-blur-xl md:hidden">
+      <nav aria-label="주 메뉴" className="fixed inset-x-3 bottom-3 z-30 grid auto-cols-fr grid-flow-col rounded-lg bg-surface/85 p-1 shadow-nav backdrop-blur-xl md:hidden">
         {tabItems.map(id => (
           <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}
-            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none ${view === id ? 'bg-stat text-accent' : 'text-foreground'}`}>
+            className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium outline-none ${view === id ? 'bg-stat text-accent' : 'text-foreground'}`}>
             <Icon name={NAV[id].icon} size={18} />{NAV[id].label}
             {(badges[id] ?? 0) > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 size-2 rounded-full bg-accent" />}
           </button>
         ))}
         {all.length > 5 && (
-          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none ${tabItems.includes(view) ? 'text-foreground' : 'bg-stat text-accent'}`}>
+          <button type="button" onClick={() => setMenuOpen(true)} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium outline-none ${tabItems.includes(view) ? 'text-foreground' : 'bg-stat text-accent'}`}>
             <Icon name="grid" size={18} />전체
           </button>
         )}
@@ -209,6 +211,29 @@ function Shell() {
       <SearchPalette />
       <PlanDialog />
       <InviteDialog />
+    </div>
+  );
+}
+
+/** A small menu that floats beside its trigger while the pointer is over either: the scholarship jobs, one press away. */
+function TaskFlyout({ children }: { children: ReactNode }) {
+  const { view, views, setView } = useWorkspace();
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const tasks = SCHOLARSHIP_TASKS.filter(id => views.includes(id));
+  return (
+    <div onMouseEnter={event => { const box = event.currentTarget.getBoundingClientRect(); setAt({ top: box.top - 6, left: box.right }); }} onMouseLeave={() => setAt(null)}>
+      {children}
+      {at && tasks.length > 0 && (
+        <div className="fixed z-40 pl-3" style={{ top: at.top, left: at.left }}>
+          <div role="menu" aria-label="장학금 업무" className="relative w-44 rounded-3xl bg-surface p-1.5 shadow-[0_10px_32px_rgb(0_27_55/0.16)]">
+            <span aria-hidden="true" className="absolute -left-1.5 top-5 size-3 rotate-45 rounded-[2px] bg-surface" />
+            {tasks.map(id => (
+              <button key={id} type="button" role="menuitem" onClick={() => { setAt(null); setView(id); }}
+                className={`relative flex h-10 w-full items-center justify-center rounded-lg text-sm outline-none transition-colors hover:bg-block focus-visible:bg-block ${view === id ? 'font-semibold text-accent' : 'font-medium'}`}>{NAV[id].label}</button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -337,7 +362,7 @@ function SearchPalette() {
         <input aria-label="검색어" autoFocus type="search" value={text} placeholder="업무 · 문서 · 폴더" maxLength={200}
           onChange={event => setText(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { if (hits[0]) run(hits[0]); else if (canAsk) ask(); } }}
-          className="h-11 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
+          className="h-11 w-full rounded-lg border border-border bg-surface pl-11 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20" />
       </label>
       <ul className="mt-3 flex flex-col">
         {hits.map(hit => (

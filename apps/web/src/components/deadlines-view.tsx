@@ -1,7 +1,8 @@
 "use client";
 
-import { Empty, Fold, Hero, Icon, won } from './ui';
+import { Badge, Empty, Fold, Hero, Icon, ListHead, won } from './ui';
 import { portalLink, useLinked } from './linked';
+import { SyncBar } from './sync-bar';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -23,14 +24,14 @@ const left = (row: Row) => (row.days_left === null ? '기한 없음' : row.overd
 
 function Line({ row }: { row: Row }) {
   return (
-    <li className="flex items-center gap-4 border-b border-border px-6 py-3.5 last:border-b-0">
+    <li className="flex items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold">{row.title}</span>
         <span className="tabular block truncate text-sm text-muted">{row.id} · {row.headcount}명 · {won(row.total_amount)}{row.deadline && ` · ${short(row.deadline)}까지`}</span>
       </span>
-      <span className="shrink-0 text-right">
-        <span className={`tabular block text-[15px] font-semibold ${row.urgent ? 'text-danger' : ''}`}>{row.done ? row.stage_label : left(row)}</span>
-        {!row.done && <span className="block text-sm text-muted">{row.stage_label}</span>}
+      <span className="flex w-28 shrink-0 flex-col items-end gap-1.5">
+        <span className={`tabular text-[15px] font-semibold ${row.urgent ? 'text-danger' : ''}`}>{row.done ? '' : left(row)}</span>
+        <Badge tone={row.done ? 'done' : row.blockers.length || row.urgent ? 'check' : 'wait'}>{row.stage_label}</Badge>
       </span>
     </li>
   );
@@ -38,27 +39,28 @@ function Line({ row }: { row: Row }) {
 
 export function DeadlinesView() {
   const { setView } = useWorkspace();
-  const { data, problem } = useLinked<Board>('/api/backend/buddy/deadlines');
+  const { data, problem, reload, syncedAt } = useLinked<Board>('/api/backend/buddy/deadlines');
   if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
   const nearest = data.nearest;
   const open = data.rows.filter(row => !row.done && row.id !== nearest?.id);
   const done = data.rows.filter(row => row.done);
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <Hero label="입금 후 3주" title={nearest ? nearest.title : '지급 기한'} value={nearest ? left(nearest) : '여유 있음'}
-        aside={nearest && <a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-[14px] bg-accent px-5 text-[15px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 지출결의 열기<Icon name="chevron" size={14} /></a>}>
+        aside={nearest && <a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 지출결의 열기<Icon name="chevron" size={14} /></a>}>
         {nearest ? <>{short(nearest.deadline)}까지 · {nearest.headcount}명 · {nearest.stage_label}</> : '7일 안 기한 없음'}
       </Hero>
+      <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} count={`결의 ${data.rows.length}건`} />
 
       {nearest && nearest.blockers.length > 0 && (
-        <section className="mb-4 ios-card px-6 py-4">
-          <p className="text-[13px] font-medium text-danger">막힌 이유</p>
+        <section className="mb-4 ios-card border-l-2 !border-l-danger px-5 py-3">
+          <p className="text-[13px] font-semibold text-danger">막힌 이유</p>
           {nearest.blockers.map(reason => <p key={reason} className="mt-1 text-[15px] font-semibold">{reason}</p>)}
         </section>
       )}
 
-      {open.length > 0 && <ul className="mb-4 overflow-hidden ios-card">{open.map(row => <Line key={row.id} row={row} />)}</ul>}
+      {open.length > 0 && <div className="mb-4 overflow-hidden ios-card"><ListHead cols={[['결의', 'flex-1'], ['기한 · 단계', 'w-28 text-right']]} /><ul>{open.map(row => <Line key={row.id} row={row} />)}</ul></div>}
 
       {data.waiting.length > 0 && (
         <ul className="mb-4 overflow-hidden ios-card">
@@ -68,7 +70,7 @@ export function DeadlinesView() {
                 <span className="block truncate text-[15px] font-semibold">아직 결의 전 · {item.scholarship} {item.pay_label}</span>
                 <span className="block truncate text-sm text-muted">{item.count}명 · {won(item.total_amount)}{item.not_ready > 0 && <span className="text-warning"> · {item.hold} {item.not_ready}명</span>}</span>
               </span>
-              <button type="button" onClick={() => setView('voucher')} className="h-10 shrink-0 rounded-[12px] bg-[var(--toss-blue-50)] px-4 text-sm font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">초안 만들기</button>
+              <button type="button" onClick={() => setView('voucher')} className="h-10 shrink-0 rounded-xl border border-[#b6d3fb] bg-surface px-4 text-sm font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">초안 만들기</button>
             </li>
           ))}
         </ul>

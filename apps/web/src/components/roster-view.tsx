@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
-import { Checkbox, Dialog, Empty, Fold, Hero, Icon, Segmented, inputClass, won } from './ui';
+import { Badge, Checkbox, Dialog, Empty, Fold, Hero, Icon, Segmented, inputClass, won } from './ui';
+import { SyncBar } from './sync-bar';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -21,7 +22,8 @@ type Row = { line_no: number; student_no: string; name: string; dept: string; am
 type Detail = Omit<Listed, 'sent'> & { term: string; file_name: string; suggested_code: string | null; rows: Row[]; return_note: string; codes: { code: string; name: string }[] };
 type Group = 'all' | 'OK' | 'REVIEW' | 'ERROR';
 
-const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털에서 가져오기 대기', IMPORTED: '포털로 넘김', RETURNED: '포털에서 돌려보냄' };
+const SENT_LABELS: Record<Sent['status'], string> = { PENDING: '포털 대기', IMPORTED: '완료', RETURNED: '반려' };
+const needsLook = (item: Listed) => item.summary.over_budget > 0 || item.summary.errors + item.summary.review > 0;
 const TONE: Record<Row['status'], string> = { OK: 'text-muted', REVIEW: 'text-warning', ERROR: 'text-danger' };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -40,9 +42,10 @@ export function RosterView() {
   const [group, setGroup] = useState<Group>('all');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
   const sendKey = useRef<string | null>(null);
 
-  const load = useCallback(() => api<{ rosters: Listed[] }>('/api/backend/buddy/rosters').then(next => { setList(next.rosters); setProblem(null); })
+  const load = useCallback(() => api<{ rosters: Listed[] }>('/api/backend/buddy/rosters').then(next => { setList(next.rosters); setProblem(null); setSyncedAt(Date.now()); })
     .catch((caught: Error) => setProblem(caught.message)), []);
   useEffect(() => {
     void load();
@@ -91,33 +94,43 @@ export function RosterView() {
     const ok = list.reduce((sum, item) => sum + item.summary.ok, 0);
     const todo = list.reduce((sum, item) => sum + item.summary.errors + item.summary.review, 0);
     return (
-      <div className="mx-auto max-w-[760px]">
+      <div className="mx-auto max-w-[1440px]">
         <Hero label="다른 부서가 보낸 추천 명단" title="명단 검증" value={todo ? `확인할 행 ${todo}건` : `${ok}명 등재 준비됨`}>
           {list.length}개 부서 · {total}명 중 <b>{ok}명</b> 등재 가능
         </Hero>
+        <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={load} count={`명단 ${list.length}개`} />
         {!list.length ? <Empty icon="inbox">받은 추천 명단이 없어요</Empty> : (
-          <ul className="overflow-hidden ios-card">
-            {list.map(item => {
-              const issue = item.summary.over_budget ? `예산 ${won(item.summary.over_budget)} 초과`
-                : item.summary.errors + item.summary.review ? `확인할 행 ${item.summary.errors + item.summary.review}건` : '문제 없음';
-              return (
-                <li key={item.doc_no} className="border-b border-border last:border-b-0">
-                  <button type="button" onClick={() => void open(item.doc_no)} className="flex w-full items-center gap-4 px-5 py-4 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--toss-blue-50)] text-accent"><Icon name="users" size={18} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[16px] font-semibold">{item.sender}</span>
-                      <span className="block truncate text-sm text-muted">{item.hint}{item.scholarship && ` → ${item.scholarship}`}</span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="tabular block text-[16px] font-semibold">{item.summary.ok}명 · {won(item.summary.ok_amount)}</span>
-                      <span className={`block text-sm ${item.sent ? 'text-accent' : item.summary.over_budget || item.summary.errors ? 'text-danger' : item.summary.review ? 'text-warning' : 'text-muted'}`}>{item.sent ? SENT_LABELS[item.sent.status] : issue}</span>
-                    </span>
-                    <Icon name="chevron" size={14} className="shrink-0 text-muted" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="overflow-x-auto ios-card">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[13px]">
+                  {['부서', '적어 보낸 이름', '맞춘 장학금', '명단', '등재 가능', '금액', '확인할 행', '상태'].map((label, index) => (
+                    <th key={label} className={`h-10 px-4 font-normal ${index >= 3 && index <= 6 ? 'text-right' : index === 7 ? 'text-center' : ''}`}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map(item => {
+                  const rows = item.summary.errors + item.summary.review;
+                  const state = item.sent ? (item.sent.status === 'RETURNED' ? ['check', '반려'] : item.sent.status === 'IMPORTED' ? ['done', '완료'] : ['wait', '포털 대기'])
+                    : needsLook(item) ? ['check', '확인'] : ['wait', '대기'];
+                  return (
+                    <tr key={item.doc_no} tabIndex={0} onClick={() => void open(item.doc_no)} onKeyDown={event => { if (event.key === 'Enter') void open(item.doc_no); }}
+                      className="cursor-pointer border-b border-border outline-none last:border-b-0 hover:bg-block focus-visible:bg-block">
+                      <td className="px-4 py-3 text-[15px] font-semibold">{item.sender}</td>
+                      <td className="px-4 py-3 text-muted">{item.hint}</td>
+                      <td className="px-4 py-3">{item.scholarship ?? <span className="text-danger">고르기</span>}</td>
+                      <td className="tabular px-4 py-3 text-right text-muted">{item.summary.rows}명</td>
+                      <td className="tabular px-4 py-3 text-right font-semibold">{item.summary.ok}명</td>
+                      <td className="tabular px-4 py-3 text-right">{won(item.summary.ok_amount)}</td>
+                      <td className={`tabular px-4 py-3 text-right font-semibold ${item.summary.over_budget || rows ? 'text-danger' : 'text-muted'}`}>{item.summary.over_budget ? '예산 초과' : rows ? `${rows}건` : '-'}</td>
+                      <td className="px-4 py-3 text-center"><Badge tone={state[0] as 'check' | 'wait' | 'done'}>{state[1]}</Badge></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     );
@@ -146,7 +159,7 @@ export function RosterView() {
   );
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div className="mx-auto max-w-[1440px]">
       <button type="button" onClick={() => { setDetail(null); void load(); }} className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted outline-none hover:text-foreground focus-visible:underline">
         <Icon name="back" size={16} />명단 목록
       </button>
@@ -159,6 +172,7 @@ export function RosterView() {
           : sent ? <>이 명단은 <b>{SENT_LABELS[sent.status]}</b>{sent.note && ` · ${sent.note}`}</>
             : issues.length ? <>확인할 행 <b>{issues.length}건</b></> : <>확인할 행 없음</>}
       </Hero>
+      <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={() => open(detail.doc_no, detail.code ?? undefined).then(() => setSyncedAt(Date.now()))} count={`${detail.rows.length}명`} />
 
       {issues.length > 0 && (
         <section className="mb-4">
@@ -190,7 +204,7 @@ export function RosterView() {
             </select>
           </label>
           <div className="mb-3">
-            <Segmented label="행 구분" value={group} onChange={setGroup} options={[
+            <Segmented variant="underline" label="행 구분" value={group} onChange={setGroup} options={[
               { id: 'all', label: '전체', count: counts.all }, { id: 'OK', label: '등재 가능', count: counts.OK },
               { id: 'REVIEW', label: '확인 필요', count: counts.REVIEW }, { id: 'ERROR', label: '돌려보낼 행', count: counts.ERROR },
             ]} />
