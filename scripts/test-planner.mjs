@@ -35,7 +35,7 @@ test('planner: scholarship request becomes folders, cards, events and a checklis
   assert.equal(plan.dueDate, '2026-11-28');
   assert.equal(plan.headcount, 10);
   assert.ok(plan.title.includes('공모전 입상 학과추천 장학금'));
-  assert.deepEqual(plan.checklist, ['추천 명단', '수상 증빙', '지급요청서']);
+  assert.deepEqual(plan.checklist, ['추천 명단', '근거 공문']);
   assert.equal(plan.tasks.length, 6);
   assert.equal(plan.events[0].date, '2026-11-28');
   assert.equal(plan.status, 'draft');
@@ -44,7 +44,7 @@ test('planner: scholarship request becomes folders, cards, events and a checklis
 
 test('planner: meeting keeps the time; tasks before today are moved to today', () => {
   const plan = draftPlan('내일 오후 3시 장학위원회 회의 잡아줘', TODAY, NOW);
-  assert.equal(plan.kind, 'scholarship'); // "장학" wins over "회의": scholarship rules come first
+  assert.equal(plan.kind, 'meeting'); // a meeting about scholarships is still a meeting
   const meeting = draftPlan('내일 오후 3시 부서 주간 회의 잡아줘', TODAY, NOW);
   assert.equal(meeting.kind, 'meeting');
   assert.equal(meeting.events[0].time, '15:00');
@@ -81,4 +81,18 @@ test('applyPlan: applying the same plan twice yields the same ids (no duplicates
   assert.equal(first.folders[0].parentId, null);
   assert.ok(first.folders.slice(1).every(folder => folder.parentId === first.folders[0].id));
   assert.ok(first.tasks.every(task => task.workId === first.work.id));
+});
+
+test('planFromSpec: a card the assistant designed counts back from the due date and stays a draft', async () => {
+  const { planFromSpec } = await import('../apps/web/src/lib/core/planner.ts');
+  const spec = { title: '교내 경진대회 수상 장학금', kind: 'scholarship', due_date: '2026-11-30', description: '', folders: ['추천 명단'], checklist: ['근거 공문'],
+    tasks: [{ title: '추천 명단 접수', days_before_due: 14 }, { title: '포털로 보내기', days_before_due: null }, { title: '지난 일', days_before_due: 100 }],
+    events: [{ title: '접수 마감', days_before_due: 14, kind: 'deadline' }] };
+  const plan = planFromSpec(spec, '경진대회 장학금 업무', TODAY, NOW, ['due', 'documents'], 'SCHOLARSHIP_OFFICER');
+  assert.equal(plan.status, 'draft');
+  assert.equal(plan.source, 'ai');
+  assert.deepEqual(plan.tasks.map(task => task.dueDate), ['2026-11-16', '2026-11-30', TODAY]);
+  assert.equal(plan.events[0].date, '2026-11-16');
+  const open = planFromSpec({ ...spec, due_date: null }, '', TODAY, NOW, ['due'], 'STAFF');
+  assert.deepEqual([open.events.length, open.tasks[0].dueDate, open.unresolved.length], [0, null, 1]);
 });

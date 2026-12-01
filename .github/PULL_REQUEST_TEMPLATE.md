@@ -6,7 +6,7 @@
 
 - [ ] Web lint / typecheck / production build
 - [ ] API Ruff / pytest / package build
-- [ ] DB 변경은 migration으로 기록하고 local reset으로 검증
+- [ ] 데모 DB 스키마·생성 스크립트를 바꿨다면 다시 생성해 검증
 - [ ] 합성자료만 사용하며 secret와 실제 학생자료를 포함하지 않음
 
 ## 리뷰 참고

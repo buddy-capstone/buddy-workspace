@@ -1,7 +1,7 @@
 # Shared contracts
 
-현재 `work-profile.ts`에 합성 장학 WorkProfile 미리보기의 `DocumentType`, `PreviewRequest`, `PreviewResponse` 타입이 있습니다. 웹의 `@buddy/contracts`는 `apps/web/tsconfig.json`의 경로 별칭으로 이 파일을 참조합니다. 독립 package.json이나 자동 생성 코드는 아직 없습니다.
+웹(TypeScript)과 API(Python)가 함께 쓰는 입출력 타입을 두는 곳입니다. 지금은 비어 있습니다.
 
-서버 런타임 검증은 `apps/api/app/routers/work_profiles.py`의 Pydantic 모델이 담당합니다. 계약을 바꿀 때 TypeScript·Python 모델·연결 검사를 함께 맞추고 웹/서버/AI 담당자가 검토합니다.
+포털 연계 인터페이스(읽기 R1~R7, 업로드 초안 W1~W2, 변동 알림 E1~E4)를 구현할 때 그 타입을 여기에 둡니다. 목록은 [docs/planning/21](../../docs/planning/21_포털연동_데모세계_설계안_2026-12-01.md)의 §7에 있습니다.
 
-문서함·AI 패널·작성·폴더·일정의 화면 전용 타입은 `apps/web/src/lib/`에 있습니다. 이들은 서버 저장 계약이나 인증·권한 증명이 아닙니다. [현재 구현·검증](../../docs/workspace.md)을 참고합니다.
+계약을 바꿀 때는 TypeScript 타입, API의 Pydantic 모델, 연결 검사(`scripts/test-connected.mjs`)를 함께 맞추고 서버·AI 담당이 같이 검토합니다.

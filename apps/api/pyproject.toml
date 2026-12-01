@@ -1,7 +1,7 @@
 [project]
 name = "api"
 version = "0.1.0"
-description = "Add your description here"
+description = "BUDDY demo API (synthetic data only)"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -34,7 +34,6 @@ target-version = "py314"
 [tool.ruff.lint.per-file-ignores]
 # Windows bind mounts expose modules as executable; they are imported, not shell scripts.
 "app/**/*.py" = ["EXE002"]
-"src/**/*.py" = ["EXE002"]
 "tests/**/*.py" = ["EXE002"]
 
 [tool.uv.build-backend]

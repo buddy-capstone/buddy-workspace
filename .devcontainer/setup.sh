@@ -13,4 +13,3 @@ export PATH="$HOME/.local/bin:$PATH"
 pnpm install --frozen-lockfile
 uv sync --project apps/api --locked
 pnpm env:init
-# Supabase starts separately: pnpm db:start (Docker required).

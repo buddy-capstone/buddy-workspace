@@ -40,4 +40,4 @@ try {
   console.error(`Environment initialization failed (${error.code ?? 'unknown'}).`);
   process.exit(1);
 }
-console.log('Dependencies and local environment files are ready. Database start/reset is separate.');
+console.log('Dependencies and local environment files are ready.');

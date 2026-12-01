@@ -1,186 +1,85 @@
-# BUDDY · User-Controlled AI Administrative Workspace
+# BUDDY · 포털 옆에서 돕는 AI 행정업무 워크스페이스
 
-문서·업무 워크스페이스 위에서 대학 장학 업무를 처리하는 3인 캡스톤입니다. 업무를 한 줄로 설명하면 폴더·업무 카드·일정 계획을 만들어 보여주고, 사람이 승인하면 생성합니다. 장학 모듈은 학생지원팀 담당자가 추천 명단과 증빙을 등록하면 서류 검토, 규칙 판정, 명단 확정, 결재 결과 기록, 재무팀 전달용 모의 지급명세 내보내기까지 이어집니다. 결재와 지급은 프로그램 밖에서 합니다.
+대학 장학 업무는 학교 통합정보시스템(포털) 안에서 손으로 이뤄집니다. BUDDY는 포털을 바꾸지 않고 그 옆에서 준비와 확인 작업(원자료 선별, 명단 검증, 누락 추적, 기한 관리)을 대신해 주는 3인 캡스톤 프로젝트입니다.
 
-**합성자료 데모입니다.** 로그인, 서버 인가, 서버 DB, 실제 AI 호출, 실제 결재·지급은 없습니다. 계획 만들기와 문서 분류·추출은 로컬 규칙 코드이고, 데이터는 브라우저에만 저장됩니다. 역할 전환은 화면 미리보기입니다.
+**전부 가상 대학 "머전대학교" 안에서 도는 데모입니다.** 실제 학교 시스템과 연동하지 않습니다. 포털을 본뜬 모의 포털, BUDDY, 둘이 함께 보는 가짜 데이터 DB를 직접 만들어 "연동됐다면 이렇게 일한다"를 보여 줍니다.
 
-- 현재 화면·사용법·구현 범위: [docs/workspace.md](docs/workspace.md)
-- 기획 기준(기능명세·상태·보안): `docs/planning/`
-- 웹 코드 안내: [apps/web/README.md](apps/web/README.md)
+## 지금 상태 (2026-12-01)
 
-**선택 기능 · 로컬 Ollama 에이전트(기본 꺼짐):** AI 채팅에서 "Ollama"를 고르면 이 PC의 Ollama 모델이 도구 호출로 서버에 고정된 합성 신청 5건(SCH-001~005)을 조회·검토하고 보완 업무 초안을 만듭니다. 초안은 확인 후 저장할 때만 로컬 API(SQLite)에 남고, 결재·지급·발송은 하지 않습니다. 설치·실행·한계는 [docs/ollama-agent.md](docs/ollama-agent.md)를 봅니다.
+| 부분 | 상태 |
+|---|---|
+| 공통 업무 공간(홈, AI 채팅, 업무 카드, 캘린더, 문서 드라이브) | 동작. 데모 DB에 부서 단위로 저장되어 같은 부서 계정이 함께 본다 |
+| 부서 명단 검증 | 동작. BUDDY가 타 부서 명단 7개를 검사하고 코드를 제안, 포털 "기타 장학생 등재"에서 담당자가 저장 |
+| AI 채팅 | 동작. `apps/api/.env`에 `OPENAI_API_KEY`가 있으면 OpenAI 모델이 질문을 이해해 기능을 고르고, 없으면 기본 규칙으로 답한다. 모델에는 건수와 합계만 가고 학생 정보는 가지 않는다 |
+| 데모 DB(가상 "머전대학교"의 가짜 데이터) | 만들어짐. `pnpm.cmd demo:build`로 생성, 검증 64개 통과 |
+| 로그인 | BUDDY는 "머전대학교 포털 계정으로 계속하기"로 들어간다. 교직원 계정만, 비밀번호 없는 시연용(인증 아님). API가 켜져 있어야 한다 |
+| 모의 포털(`/portal`) | 계정 고르기, 역할별 메뉴, 조회 화면 15개, 지출결의서 양식, BUDDY 연계함·장학생 생성·일괄 등록·교직원 계정 추가 |
+| 연계 읽기(BUDDY가 포털 자료를 가져옴) | 동작. 장학 담당 계정만, 읽은 건수를 기록 |
+| 지역인재 선별(BUDDY의 학생지원팀 메뉴) | 동작. 포털 연계 방식과 엑셀·CSV 파일 방식 |
+| BUDDY → 포털 | 동작. 선별 명단을 포털 연계함에 올리고, 포털에서 담당자가 가져오기 → 저장 → 일괄 등록 |
+| 지출결의 | 동작. BUDDY가 결의서 초안을 쓰고, 포털에서 담당자가 확인·수정·저장·상신. 결재와 재무팀 지급은 만들지 않음 |
+| 계좌 미입력 | 동작. 학과별 묶음과 안내 문안 초안. 학생이 포털에 계좌를 입력하면 목록에서 빠짐 |
+| 재처리 | 동작. 국가장학금 금액이 바뀌어 등록금 범위를 넘은 학생의 초과액·계산식·회수 제안. 금액 수정과 마이너스 결의는 포털에서 사람이 |
+| 지급 기한 | 동작. 결의별 기한(입금 후 3주), 진행 단계, 막힌 이유 |
+| 학기 설정 | 동작. 학과명 매핑·새 장학금 명칭·이수 자료의 초안을 포털로 보내고, 포털에서 담당자가 저장 |
+| 변동 알림 | 동작. 포털의 계좌 입력·금액 수정·결의 상신이 BUDDY 화면에 반영됨 |
+| 결재·지급 처리, 실제 인증, 실제 AI, 실제 포털 연동 | **없음.** 만들지 않았다 |
 
-## 상세 설명서 · 여기부터 읽기
+- 설계와 구현 순서: [docs/planning/21_포털연동_데모세계_설계안_2026-12-01.md](docs/planning/21_포털연동_데모세계_설계안_2026-12-01.md)
+- 근거가 된 인터뷰: [docs/planning/20_장학담당자_인터뷰_정리.md](docs/planning/20_장학담당자_인터뷰_정리.md)
+- 지금 화면의 사용법과 한계: [docs/workspace.md](docs/workspace.md)
+- 설치·실행·협업: [docs/guides/development.md](docs/guides/development.md)
 
-팀원 모두 VS Code Codex로 개발합니다. [전체 설명서 목차](docs/guides/README.md)에서 현재 상태와 읽는 순서를 확인합니다.
+## 구성
 
-1. [팀원 PC 설치·실행 검증](docs/guides/team-pc-setup.md): Windows 최초 설치부터 Codex·웹/API/DB·첫 PR까지
-2. [무료 Preview 및 Vercel](docs/guides/preview-and-vercel.md): 현재 공유 URL, 무료 운영, 보류 사유와 향후 배포 절차
-3. [실제 서비스 기능 개발](docs/guides/service-development.md): 로그인·인가·DB·AI·규칙·승인·평가의 단계별 설계
-4. [개발 위치·실행·연결·Codex](docs/guides/development-and-codex.md): 매일 무엇을 켜는지, Git 반영과 인수인계
+| 위치 | 내용 |
+|---|---|
+| `apps/web` | Next.js 16 / React 19 / TypeScript / Tailwind 4 / HeroUI 3. BUDDY 화면(`/`)과 모의 포털(`/portal`) |
+| `apps/api` | FastAPI / Python 3.14 / uv. 데모 DB(SQLite)의 스키마·생성·검증(`app/demo`)이 있다. 모의 포털 API(`/api/v1/portal`), 연계 읽기(`/api/v1/link`), 지역인재 선별(`/api/v1/buddy`)이 있다 |
+| `packages/contracts` | 웹과 API가 함께 쓰는 타입. 지금은 비어 있음 |
+| `scripts` | 설치·진단 스크립트와 웹 로직 테스트 |
+| `docs` | 기획(`planning`), 개발 안내(`guides`), 화면 조사(`research`), 현재 화면 설명(`workspace.md`) |
+| `.devcontainer`, `.github`, `.vscode` | 개발 컨테이너, CI와 PR 양식, 편집기 작업 |
 
-루트 [AGENTS.md](AGENTS.md)에 Codex 공통 작업 지침을 기록합니다. 개인 인증·사용 한도·대화 이력은 각자 관리합니다.
+## 빠른 시작 · Windows PowerShell
 
-## 구성과 버전
-
-- `apps/web`: Next.js 16.3.8 / React 19.2.8 / TypeScript / Tailwind 4
-- `apps/api`: FastAPI / Python 3.14 / uv 0.12.17
-- 루트 pnpm workspace: pnpm 12.9.1 / Node 24.21.0
-- `supabase`: CLI 2.119.0 / migration / 합성 seed
-- `packages/contracts`: 합성 WorkProfile 공유 타입 계약
-- `tests/fixtures/synthetic`: 합성 fixture
-- `.devcontainer`, `.github`: 개발환경 / CI / PR 규칙
-
-## 새 팀원 설치 · Windows PowerShell
-
-Git, Node 24.21.0, Python 3.14, uv 0.12.17, pnpm 12.9.1을 준비합니다.
-DB와 Dev Container에는 Docker Desktop(WSL2 backend)이 추가로 필요합니다.
-Docker는 이 저장소가 자동 설치하지 않습니다.
+Git, Node 24, Python 3.14, pnpm 12.9.1, uv 0.12.17이 필요합니다. Docker는 필요 없습니다.
 
 ```powershell
 git clone https://github.com/buddy-capstone/buddy-workspace.git
 cd buddy-workspace
-git switch main
-git switch -c feat/your-name-your-task
 npm.cmd install --global pnpm@12.9.1
 python -m pip install --user uv==0.12.17
-pnpm.cmd env:setup
-pnpm.cmd env:doctor
+pnpm.cmd env:setup      # 의존성 설치, 없는 환경파일만 생성
+pnpm.cmd env:doctor     # 진단만 함
+pnpm.cmd dev:web        # http://localhost:3000
+pnpm.cmd demo:build     # 데모 DB 만들기 (처음 한 번)
+pnpm.cmd dev:api        # http://localhost:8000/docs
+# 모의 포털: http://localhost:3000/portal (API와 웹을 둘 다 켜야 함)
 ```
 
-`env:setup`은 고정 의존성을 설치하고 없는 환경파일만 예제에서 생성합니다.
-기존 환경파일은 보존하며 Docker 설치나 DB reset은 하지 않습니다.
-설치 없이 환경파일만 준비하려면 `pnpm.cmd env:init`을 사용합니다.
-Linux/컨테이너에서는 `pnpm.cmd` 대신 `pnpm`, `Copy-Item` 대신 `cp`를 씁니다.
-실행 정책을 변경하지 않아도 Windows에서는 `pnpm.cmd`로 실행할 수 있습니다.
-
-## 실행
-
-서로 다른 터미널에서 루트 기준으로 실행합니다.
-
-```powershell
-pnpm.cmd dev:web
-pnpm.cmd dev:api
-```
-
-웹: http://localhost:3000 · API: http://localhost:8000/docs
-
-```powershell
-Invoke-RestMethod http://localhost:8000/health
-```
-
-정상 결과는 `status: ok`입니다. API는 DB가 없어도 실행할 수 있습니다.
-`uv run --project apps/api api`도 API 패키지 진입점으로 사용할 수 있습니다.
-세 서비스를 켠 뒤 `pnpm.cmd env:doctor --live`로 웹/API/Studio를 함께 확인할 수 있습니다.
-VS Code의 Terminal → Run Task에서도 BUDDY 설치·진단·앱 실행 작업을 선택할 수 있습니다.
-
-## 환경변수
-
-루트 `.env.example`은 항목 목록입니다. 실제 로딩 경로는 다음과 같습니다.
-
-| 위치 | 항목 | 동작 |
-|---|---|---|
-| `apps/web/.env.local` | `API_INTERNAL_BASE_URL` | Next 서버 전용 FastAPI 주소; 브라우저는 같은 origin의 `/api/backend` 사용 |
-| `apps/api/.env` | `APP_ENV`, `DATA_MODE`, `API_CORS_ORIGINS` | Settings에서 로딩; synthetic 이외의 데이터 모드는 거부 |
-| `apps/api/.env` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 향후 DB 연동 예약 항목; 현재 Settings/서비스에서 DB 연결에 사용하지 않음 |
-
-CORS는 JSON 배열을 사용합니다. 서버 키는 `NEXT_PUBLIC_*`에 넣지 않습니다.
-모든 실제 환경 파일은 Git에서 제외하며 `.env.example`만 추적 가능합니다.
-
-## Supabase · Docker 준비 후
-
-Docker Desktop을 설치하고 WSL2 backend로 실행한 뒤 `docker version`으로
-Client와 Server를 확인합니다. VS Code Dev Containers 확장도 설치합니다.
-
-```powershell
-pnpm.cmd db:start
-pnpm.cmd db:status
-# 본인 로컬 합성 DB를 재생성합니다. 기존 로컬 데이터가 삭제됩니다.
-pnpm.cmd db:reset
-pnpm.cmd db:test
-pnpm.cmd exec supabase migration list --local
-pnpm.cmd db:stop
-```
-
-Studio: http://localhost:54323. `demo_organizations`에 합성 기관 1개가 생성되는지
-확인합니다. 사용자 역할에는 접근 권한을 아직 부여하지 않았습니다.
-`db:test`는 로컬 DB의 합성 seed, RLS, 사용자 접근 거부와 비합성 행 거부를
-검증하며 변경을 rollback합니다. 선택 Analytics는 Logflare 초기화 오류 때문에 비활성화했습니다.
-seed 중복 방지 검증은 `pnpm.cmd db:test --replay-seed`로 실행합니다.
-PowerShell에서 SQL을 직접 파이프로 보내면 한글 인코딩이 바뀔 수 있으므로
-이 UTF-8 전송 스크립트를 사용합니다.
-필요한 로컬 키는 로컬 환경 파일에만 입력하고 출력 결과를 PR에 붙이지 않습니다.
-
-DB 변경은 `pnpm.cmd exec supabase migration new change_name`으로 파일을 만들고
-SQL 수정 후 본인 로컬 DB에서 reset으로 검증합니다. Dashboard 변경만 남기지 않습니다.
-다른 팀원의 DB나 원격 DB를 reset하지 않습니다.
+Linux와 Dev Container에서는 `pnpm.cmd` 대신 `pnpm`을 씁니다.
 
 ## 검증
 
 ```powershell
-pnpm.cmd lint:web
+pnpm.cmd test:web        # 웹 로직 테스트
 pnpm.cmd typecheck:web
+pnpm.cmd lint:web
 pnpm.cmd build:web
 pnpm.cmd lint:api
 pnpm.cmd test:api
-pnpm.cmd build:api
+pnpm.cmd test:connected  # build:web 뒤에. 웹 프록시 → API 연결 검사
+pnpm.cmd demo:build      # 데모 DB를 처음부터 다시 만들고 검증
+pnpm.cmd demo:verify     # 데모 DB 검증만
 ```
 
-웹 typecheck는 먼저 Next route 타입을 생성하므로 새 clone에서도 실행 가능합니다.
-웹 폰트는 내려받지 않고 시스템 글꼴(Windows: Segoe UI·맑은 고딕, macOS: SF·Apple SD Gothic Neo)을 씁니다. 폰트 CDN 접근 없이 build할 수 있습니다. 의존성 최초 설치에는 별도 네트워크가 필요합니다.
-API 테스트는 health, 허용·거부 CORS, 합성자료 모드 제한을 확인합니다.
-추가로 합성 WorkProfile 입력·응답을 검사합니다. `pnpm.cmd build:web` 후 `pnpm.cmd test:connected`는
-실제 웹 프록시 → API 성공·입력 거부·API 중단을 검사합니다. 3107/8107 테스트 포트가 비어 있어야 합니다.
-pytest에서 기존 Starlette/HTTPX 의존성의 deprecation 경고가 발생할 수 있습니다.
+CI는 PR과 main push에서 웹 검사와 API 검사를 돌립니다.
 
-루트 `pnpm-lock.yaml`과 `apps/api/uv.lock`이 설치 기준입니다.
-기존 `apps/web/pnpm-lock.yaml`과 workspace 파일은 초기 자료로 보존하며,
-현재 설치에는 루트 설정을 사용합니다. 앱 디렉터리에서 별도 lockfile을 갱신하지 않습니다.
+## 지키는 것
 
-## Dev Container · Codespaces
+- 합성자료만 씁니다. 실제 학생자료, 실제 학교 이름·로고, secret을 저장소에 넣지 않습니다.
+- AI는 분류·추출·요약·초안만 합니다. 선별·금액·판정은 결정적 코드가 계산하고, 확정은 사람이 포털에서 합니다.
+- 구현하지 않은 것(포털 연동, 로그인, 실제 AI)을 구현한 것처럼 설명하지 않습니다.
 
-VS Code에서 **Dev Containers: Reopen in Container**를 실행합니다.
-Codespaces는 최신 main 또는 본인 기능 브랜치에서 생성하면 같은 `.devcontainer/devcontainer.json`을 사용합니다.
-초기 설치 후 로컬 컨테이너는 위의 실행·검증 명령을 사용합니다. Codespaces는 시작 시 웹·API를 자동 실행합니다. DB는 별도로 시작합니다.
-컨테이너의 node_modules, API .venv, Next build 캐시는 전용 Docker 볼륨에
-저장하므로 Windows의 기존 의존성과 섞이지 않습니다.
-컨테이너 내부 전체 검증 명령은 `bash .devcontainer/verify.sh`입니다.
-내부 Docker의 독립 DB 검증은 `bash .devcontainer/verify-db.sh`이며,
-이 내부 로컬 합성 DB를 reset한 뒤 검증하고 중지합니다. Windows DB에는 영향을 주지 않습니다.
-Dev Container Feature의 버전과 digest는 `devcontainer-lock.json`으로 기록합니다.
-첫 생성은 Python 소스 빌드와 이미지 다운로드로 시간이 걸릴 수 있습니다.
-포트 3000 / 8000 / 54321 / 54323을 전달합니다. 현재 승인된 합성 Codespace의 웹 3000만 공개하며 API/DB는 private입니다.
-웹은 Next 서버의 고정 프록시로 FastAPI를 호출합니다. 브라우저 직접 다른 origin 호출을 추가할 때만 해당 CORS 정책을 별도 검토합니다.
-실제 연결·공유·재시작 절차는 [연결 기록](docs/connected-development.md)과 [상세 운영 설명서](docs/guides/development-and-codex.md)를 따릅니다.
-
-## 3인 협업 · GitHub · Preview
-
-각자 clone 또는 Codespace를 사용하고 `feat/<이름>-<작업>` 브랜치에서 작업합니다.
-main을 직접 수정하지 않습니다. 작은 PR을 올리고 web/api/database CI 통과 후 merge합니다.
-현재 개인 환경을 검증한 개발자는 전지민(`aksen1351`)이며 두 팀원은 저장소 참여를 완료했습니다.
-두 팀원의 PC는 각자 검증해야 합니다. 팀 기능 PR은 다른 영역 담당자 1명이 리뷰합니다.
-GitHub에서는 작성자가 자신의 PR을 승인할 수 없고, 현재 무료 private 저장소에서는 리뷰 규칙을 수동 운영합니다.
-
-- CODEOWNERS 기본 담당자는 `@aksen1351`, 프런트는 Write 권한을 확인한 `@slavehyeon`입니다.
-  서버 담당은 Write 권한을 확인한 `@b0h3m3`이며 DB·공유 계약·환경 설정은 서버/AI가 함께 검토합니다.
-  자동 리뷰 요청과 강제 여부는 요금제 기능에 따라 달라지므로 현재는 리뷰어를 수동 지정합니다.
-- 팀 규칙은 main 직접 push 금지, CI(`web`, `api`, `database`) 성공, 다른 영역 리뷰입니다.
-  저장소 파일만으로 보호 규칙이 활성화되지는 않습니다.
-  현재 비공개 저장소의 요금제에서는 보호 규칙 API가 403을 반환하므로 적용하지 못했습니다.
-  지금은 PR의 세 CI 결과를 확인한 뒤 merge하고, 요금제 또는 공개 범위 변경은 별도로 결정합니다.
-- Codespaces 합성 웹 공유와 웹/API 응답은 검증됐습니다. 사용 후 Stop하며 현재 중지 후 24시간 보존 설정이므로 먼저 push합니다.
-- Vercel 자동 Preview는 무료 방침으로 보류했습니다. 향후 조건이 충족되면 Root Directory `apps/web`,
-  서버 env `API_INTERNAL_BASE_URL`과 별도 배포 API를 사용합니다. localhost:8000은 배포 API 주소가 아닙니다.
-  [상세 Vercel 설명서](docs/guides/preview-and-vercel.md)를 먼저 확인합니다.
-
-CI는 PR 및 main/bootstrap push에서 고정 설치·웹 검증·API 검증과
-Docker 기반 로컬 DB 시작·reset·`db:test`를 실행합니다. DB 변경 PR은 검증 결과를 제출합니다.
-
-작업 종료 전 `git status`, `git diff --check`와 변경 내용을 확인하고 합성자료 여부를 검토합니다.
-bootstrap은 main에 병합됐습니다. 새 작업은 최신 main 기준 기능 브랜치에서 commit/push하고 PR로 반영합니다.
-
-개발자료 원칙: [합성자료 정책](docs/security/synthetic-data.md)
-최종 검증 기록: [bootstrap 검증](docs/bootstrap-validation.md)
-팀 역할·온보딩·리뷰 규칙: [팀 협업 운영](docs/team-workflow.md)
-사용자와 Codex의 다음 단계: [단계별 진행표](docs/user-actions.md)
-진행 상황: [비공개 BUDDY 개발 보드](https://github.com/orgs/buddy-capstone/projects/1)
+작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.

@@ -1,11 +1,36 @@
 # BUDDY API
 
-루트 README의 설치·실행·검증 절차를 사용합니다.
-실행: `uv run --project apps/api uvicorn app.main:app --app-dir apps/api --reload`
-환경 파일: `apps/api/.env`. `/health`는 DB 없이 `{ "status": "ok" }`를 반환합니다.
-설치 패키지는 `app`을 포함합니다. 기존 `src/api` 초기 샘플은 보존되어 있지만
-현재 패키지 진입점은 `app.cli:main`입니다.
+FastAPI 앱입니다. 데모 DB(가상 "머전대학교"의 가짜 데이터)의 스키마·생성·검증이 `app/demo`에 있고, 모의 포털의 조회 API가 `/api/v1/portal`에, BUDDY가 포털 자료를 읽는 연계 계층이 `/api/v1/link`에, 지역인재 선별이 `/api/v1/buddy`에 있습니다. BUDDY가 명단을 포털 연계함에 올리는 것은 `POST /api/v1/link/inbox`(`app/link/inbox.py`)이고, 포털에서 사람이 누르는 가져오기·저장·일괄 등록·계정 추가는 `app/portal/writes.py`에 있습니다. BUDDY 쪽 코드는 `portal_*` 표에 쓰지 않습니다. 설계는 [docs/planning/21](../../docs/planning/21_포털연동_데모세계_설계안_2026-12-01.md)의 §5~§10을 봅니다.
 
-현재 업무 endpoint는 `POST /work-profiles/preview`입니다. role `intake`/`review`, 문서 종류 `application`/`enrollment`/`transcript`, ai_mode `metadata_only`/`read_organize`를 검증하고 고정 합성 초안을 반환합니다. 웹은 업무 설정 메뉴에서 Next의 고정 프록시로 이 endpoint와 health를 호출합니다.
+## 실행 (저장소 맨 위에서)
 
-문서함·오른쪽 AI 패널·작성·폴더·일정은 브라우저의 합성 템플릿입니다. 범용 요청이나 파일을 이 API에 전달해 실제 AI 분석·업로드·저장을 하는 구조는 아직 없습니다. 로그인·DB 업무 저장·승인 실행·과금도 후속 범위입니다. [워크스페이스 기록](../../docs/workspace.md)을 확인합니다.
+```powershell
+pnpm.cmd dev:api    # http://localhost:8000/docs
+pnpm.cmd lint:api
+pnpm.cmd test:api
+pnpm.cmd build:api
+pnpm.cmd demo:build    # apps/api/.data/demo.sqlite3 를 처음부터 다시 만들고 검증
+pnpm.cmd demo:verify   # 검증만
+```
+
+- 환경파일은 `apps/api/.env`입니다. `DATA_MODE`는 `synthetic`만 허용합니다.
+- 스마트 앱 컨트롤이 켜진 Windows에서는 `uv run --project apps/api python -m pytest apps/api/tests -q`처럼 `python -m`으로 실행합니다.
+
+## 코드 위치
+
+```
+app/
+├─ main.py        앱과 CORS
+├─ cli.py         패키지 진입점(`uv run --project apps/api api`)
+├─ core/          config(환경 설정), db(데모 DB 연결), errors(공통 오류 규격)
+├─ routers/       경로: health, portal, buddy(link와 buddy)
+├─ demo/          데모 DB: schema(표 정의), generate(생성), verify(검증 64개)
+├─ portal/        모의 포털 조회 화면 정의(조건·열·쿼리·부서 범위), 지출결의서
+├─ link/          연계 읽기 R1~R8, 연계함 W1~W3, 변동 알림 E1~E4. BUDDY가 포털 자료에 닿는 유일한 곳
+├─ buddy/         BUDDY 기능: regional(지역인재 선별 규칙), files(엑셀·CSV 읽기). portal_* 표를 직접 조회하지 않음
+├─ models/        요청·응답 모델이 들어갈 자리
+└─ services/      포털 연계 계층과 규칙이 들어갈 자리
+tests/            pytest
+```
+
+DB 파일은 Git에 넣지 않습니다. 새로 받은 저장소에서는 `demo:build`를 먼저 돌립니다. 다시 만들면 화면에서 바꾼 내용은 사라집니다. 같은 씨앗값이면 항상 같은 DB가 나옵니다.
