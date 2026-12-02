@@ -9,6 +9,23 @@ export const DOC_KIND_LABELS: Record<DocKind, string> = {
   ROSTER: '명단', OFFICIAL: '공문·안내', MEETING: '회의 자료', REPORT: '보고서', GENERAL: '일반 문서',
 };
 
+/** Kinds in the order the documents screen lists them. */
+export const DOC_KINDS: DocKind[] = ['ROSTER', 'OFFICIAL', 'MEETING', 'REPORT', 'GENERAL'];
+
+/** File formats people tell apart at a glance: writing, tables, PDF, pictures, the rest. */
+export type FormatGroup = 'doc' | 'sheet' | 'pdf' | 'image' | 'other';
+export const FORMAT_GROUPS: { id: FormatGroup; label: string; extensions: string[] }[] = [
+  { id: 'doc', label: '문서', extensions: ['txt', 'hwp', 'hwpx', 'doc', 'docx'] },
+  { id: 'sheet', label: '표', extensions: ['csv', 'xls', 'xlsx'] },
+  { id: 'pdf', label: 'PDF', extensions: ['pdf'] },
+  { id: 'image', label: '이미지', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] },
+  { id: 'other', label: '기타', extensions: [] },
+];
+export function formatGroupOf(extension: string): FormatGroup {
+  const ext = extension.toLowerCase();
+  return FORMAT_GROUPS.find(group => group.extensions.includes(ext))?.id ?? 'other';
+}
+
 export interface DocRecord {
   id: string;
   name: string;
