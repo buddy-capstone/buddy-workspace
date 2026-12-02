@@ -22,3 +22,7 @@ Thumbs.db
 .vercel/
 # Generated demo database (rebuilt from the seed script).
 apps/api/.data/
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
