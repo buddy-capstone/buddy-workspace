@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.buddy import (
     accounts,
     deadlines,
+    drafts,
     files,
     recheck,
     regional,
@@ -231,18 +232,29 @@ def checked_roster(db: sqlite3.Connection, user: sqlite3.Row, doc: dict, documen
     aid = {row["student_no"]: row for row in reads.tuition_aid(db, user["id"])}
     # Rosters that arrived earlier: a student named there too needs a person's look.
     earlier = [item for item in documents if (item["dated_on"], item["doc_no"]) < (doc["dated_on"], doc["doc_no"])]
-    elsewhere = {row["student_no"] for item in earlier
+    elsewhere = {row["student_no"]: item["sender"] for item in earlier
                  for row in reads.document_rows(db, user["id"], unit_id=user["unit_id"], doc_no=item["doc_no"]) or []}
     already = reads.awarded(db, user["id"], code=chosen["code"]) if chosen else set()
     checked = roster.check(rows, students=students, aid=aid, tuition_bound=bool(chosen and chosen["tuition_bound"]),
-                           already=already, elsewhere=elsewhere)
+                           already=already, elsewhere=elsewhere, dept_names=dept_names(db, user))
     budget = next((line for line in budgets if line["unit_id"] == doc["sender_unit_id"]), None)
+    summary = roster.summarize(checked, budget)
     return {"doc_no": doc["doc_no"], "title": doc["title"], "sender": doc["sender"], "dated_on": doc["dated_on"],
             "hint": doc["scholarship_hint"] or "", "file_name": doc["attachment_name"],
             "suggested_code": suggestion["code"] if suggestion else None,
             "code": chosen["code"] if chosen else None, "scholarship": chosen["name"] if chosen else None,
-            "summary": roster.summarize(checked, budget), "rows": checked,
-            "return_note": roster.return_note(doc["sender"], doc["title"], checked)}
+            "summary": summary, "rows": checked,
+            "return_note": roster.return_note(doc["sender"], doc["title"], checked, remaining=summary["remaining"])}
+
+
+def dept_names(db: sqlite3.Connection, user: sqlite3.Row) -> dict[str, set[str]]:
+    """Every name a department may be written under: its own and the one before or after a reorganisation."""
+    names: dict[str, set[str]] = {}
+    for reorg in reads.settings(db, user["id"])["reorgs"]:
+        pair = {reorg["old_dept"], reorg["new_dept"]}
+        for name in pair:
+            names.setdefault(name, {name}).update(pair)
+    return names
 
 
 @buddy_router.get("/rosters")
@@ -287,9 +299,86 @@ def missing_accounts(db: Db, user: Office):
     nearest = deadline_board(db, user)["nearest"]
     term = reads.current_term(db)
     tracked = accounts.track(missing, payees)
+    until = nearest["deadline"] if nearest else None
     for group in tracked["groups"]:
-        group["notices"] = accounts.notices(group, term_label=term_label(term), deadline=nearest["deadline"] if nearest else None)
+        group["notices"] = {"office": drafts.account_office(group, term_label=term_label(term), deadline=until),
+                            "student": drafts.account_student(group, term_label=term_label(term), deadline=until)}
     return {**tracked, "term": term, "deadline": {"id": nearest["id"], "date": nearest["deadline"], "days_left": nearest["days_left"]} if nearest else None}
+
+
+# ------------------------------------------------------------------ drafts made from live portal data
+DraftKind = Literal["roster-return", "account-office", "account-student", "recheck-student", "deadline-request"]
+DraftRef = Annotated[str, Query(min_length=1, max_length=80)]
+
+
+def make_draft(db: sqlite3.Connection, user: sqlite3.Row, kind: str, ref: str, *, code: str | None = None,
+               keep: set[int] | None = None) -> dict:
+    """The draft as the portal's data stands now. Each kind reads what it needs through the link layer."""
+    term = reads.current_term(db)
+    if kind == "roster-return":
+        documents = [doc for doc in reads.received_documents(db, user["id"], unit_id=user["unit_id"]) if doc["kind"] == "ROSTER"]
+        doc = next((item for item in documents if item["doc_no"] == ref), None)
+        if doc is None:
+            raise ApiError(404, "DOCUMENT_NOT_FOUND", "문서를 찾을 수 없습니다.")
+        found = checked_roster(db, user, doc, documents, reads.scholarship_codes(db, user["id"]),
+                               reads.budgets(db, user["id"], fiscal_year=demo_year(db)), code)
+        remaining = found["summary"]["remaining"]
+        body = roster.return_note(doc["sender"], doc["title"], found["rows"], keep=keep, remaining=remaining)
+        back = roster.returned(found["rows"], keep)
+        facts = [[(row["line_no"], row["status"], row["reason"]) for row in found["rows"]], sorted(keep) if keep is not None else None, remaining]
+        return drafts.made(kind, ref, title=f"{doc['sender']} 회신 · {len(back)}명", to=doc["sender"], body=body, facts=facts,
+                           sources=["R1", "R2", "R5", "R7"], checks=[] if body else ["돌려보낼 행이 없습니다"])
+    if kind in ("account-office", "account-student"):
+        group = next((item for item in missing_accounts(db, user)["groups"] if item["dept"] == ref), None)
+        if group is None:
+            group = {"dept": ref, "count": 0, "payees": 0, "with_foundation": 0, "students": []}
+        nearest = deadline_board(db, user)["nearest"]
+        return drafts.account_draft(kind, group, term_label=term_label(term), deadline=nearest["deadline"] if nearest else None)
+    if kind == "recheck-student":
+        row = next((item for item in rechecked(db, user)["rows"] if item["student_no"] == ref), None)
+        if row is None:
+            raise ApiError(404, "NOTHING_TO_RECOVER", "회수할 금액이 없습니다. 포털에서 이미 고쳤을 수 있습니다.")
+        return drafts.recheck_draft(row, term_label=term_label(term))
+    row = next((item for item in deadline_board(db, user)["rows"] if item["id"] == ref), None)
+    if row is None:
+        raise ApiError(404, "RESOLUTION_NOT_FOUND", "결의를 찾을 수 없습니다.")
+    return drafts.deadline_draft(row, today=demo_today(db))
+
+
+def keep_lines(value: str | None) -> set[int] | None:
+    if value is None:
+        return None
+    return {int(item) for item in value.split(",") if item}
+
+
+@buddy_router.get("/drafts/{kind}")
+def draft_now(kind: DraftKind, ref: DraftRef, db: Db, user: Office, code: Annotated[str | None, Query(pattern=r"^[A-Z]\d{3}$")] = None,
+              keep: Annotated[str | None, Query(max_length=4000, pattern=r"^[0-9,]*$")] = None):
+    """A draft made now from the portal's data, with the edit a person kept for it (if any) and whether that edit is older."""
+    return drafts.with_kept(db, user, make_draft(db, user, kind, ref, code=code, keep=keep_lines(keep)))
+
+
+class DraftEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ref: str = Field(min_length=1, max_length=80)
+    body: str = Field(max_length=drafts.MAX_BODY)
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{16}$")
+
+
+class DraftRefBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ref: str = Field(min_length=1, max_length=80)
+
+
+@buddy_router.post("/drafts/{kind}/save")
+def draft_save(kind: DraftKind, body: DraftEdit, db: Db, user: Office):
+    return {"saved": drafts.keep(db, user, kind, body.ref, body=body.body, made_from=body.fingerprint)}
+
+
+@buddy_router.post("/drafts/{kind}/reset")
+def draft_reset(kind: DraftKind, body: DraftRefBody, db: Db, user: Office):
+    drafts.forget(db, user, kind, body.ref)
+    return {"saved": None}
 
 
 # ------------------------------------------------------------------ feature 4: amounts that changed after payment

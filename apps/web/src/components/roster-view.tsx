@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, toast } from '@heroui/react';
 import { Badge, Checkbox, Dialog, Empty, Fold, Hero, Icon, Segmented, inputClass, won } from './ui';
 import { SyncBar } from './sync-bar';
+import { DraftPanel } from './draft-panel';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -12,13 +13,14 @@ import { useWorkspace } from './workspace-context';
  * scholarship code. Here a person confirms the code, picks the rows (all that
  * pass by default, rows marked for review only if ticked), and sends them to
  * the portal's inbox. Listing them is done in the portal; returning rows to the
- * unit is done through the portal's documents, with the note drafted here.
+ * unit is done through the portal's documents, with the note drafted here: the
+ * API writes it from the rows as they stand and the rows ticked (DraftPanel).
  */
 
 type Summary = { rows: number; ok: number; review: number; errors: number; ok_amount: number; budget: number | null; remaining: number | null; over_budget: number };
 type Sent = { id: number; status: 'PENDING' | 'IMPORTED' | 'RETURNED'; row_count: number; note: string };
 type Listed = { doc_no: string; title: string; sender: string; dated_on: string; hint: string; code: string | null; scholarship: string | null; summary: Summary; sent: Sent | null };
-type Row = { line_no: number; student_no: string; name: string; dept: string; amount: number | null; note: string; status: 'OK' | 'REVIEW' | 'ERROR'; status_label: string; reason: string; instruction: boolean };
+type Row = { line_no: number; student_no: string; name: string; dept: string; amount: number | null; note: string; status: 'OK' | 'REVIEW' | 'ERROR'; status_label: string; reason: string; detail: string; fix: string; instruction: boolean };
 type Detail = Omit<Listed, 'sent'> & { term: string; file_name: string; suggested_code: string | null; rows: Row[]; return_note: string; codes: { code: string; name: string }[] };
 type Group = 'all' | 'OK' | 'REVIEW' | 'ERROR';
 
@@ -43,6 +45,7 @@ export function RosterView() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
+  const [drafting, setDrafting] = useState(false);
   const sendKey = useRef<string | null>(null);
 
   const load = useCallback(() => api<{ rosters: Listed[] }>('/api/backend/buddy/rosters').then(next => { setList(next.rosters); setProblem(null); setSyncedAt(Date.now()); })
@@ -69,6 +72,8 @@ export function RosterView() {
   const chosenAmount = chosen.reduce((sum, row) => sum + (row.amount ?? 0), 0);
   const over = detail?.summary.remaining != null ? Math.max(0, chosenAmount - detail.summary.remaining) : 0;
   const sent = list?.find(item => item.doc_no === detail?.doc_no)?.sent ?? null;
+  // Rows that do not go to the portal: errors, and anything left unticked. The unit hears about these.
+  const returning = detail?.rows.filter(row => row.status === 'ERROR' || !picked.includes(row.line_no)).length ?? 0;
 
   const toggle = (line: number, on: boolean) => { sendKey.current = null; setPicked(current => (on ? [...current, line] : current.filter(item => item !== line))); };
   const send = async () => {
@@ -113,7 +118,7 @@ export function RosterView() {
                 {list.map(item => {
                   const rows = item.summary.errors + item.summary.review;
                   const state = item.sent ? (item.sent.status === 'RETURNED' ? ['check', '반려'] : item.sent.status === 'IMPORTED' ? ['done', '완료'] : ['wait', '포털 대기'])
-                    : needsLook(item) ? ['check', '확인'] : ['wait', '대기'];
+                    : needsLook(item) ? ['check', '확인 필요'] : ['wait', '대기'];
                   return (
                     <tr key={item.doc_no} tabIndex={0} onClick={() => void open(item.doc_no)} onKeyDown={event => { if (event.key === 'Enter') void open(item.doc_no); }}
                       className="cursor-pointer border-b border-border outline-none last:border-b-0 hover:bg-block focus-visible:bg-block">
@@ -146,10 +151,10 @@ export function RosterView() {
         <tbody>
           {rows.map(row => (
             <tr key={row.line_no} className="border-b border-border last:border-b-0">
-              <td className="w-12 px-4 py-2">{row.status !== 'ERROR' && <Checkbox label={`${row.student_no} 선택`} hideLabel checked={picked.includes(row.line_no)} onChange={on => toggle(row.line_no, on)} />}</td>
+              <td className="w-12 px-4 py-2">{row.status === 'ERROR' ? <Checkbox label={`${row.student_no} 오류라 보낼 수 없음`} hideLabel checked={false} disabled onChange={() => {}} /> : <Checkbox label={`${row.student_no} 선택`} hideLabel checked={picked.includes(row.line_no)} onChange={on => toggle(row.line_no, on)} />}</td>
               <td className="px-2 py-2.5"><span className="font-medium">{row.name}</span><span className="tabular ml-2 text-muted">{row.student_no}</span></td>
               <td className="tabular px-3 py-2.5 text-right">{row.amount ? won(row.amount) : '-'}</td>
-              <td className={`px-4 py-2.5 font-medium ${TONE[row.status]}`}><span title={row.reason}>{(row.reason || row.status_label).split(' (')[0]}</span>{row.instruction && <span className="ml-2 text-xs font-normal text-muted">비고 지시 무시</span>}</td>
+              <td className={`px-4 py-2.5 font-medium ${TONE[row.status]}`}>{row.reason || row.status_label}{row.detail && <span className="tabular ml-2 text-xs font-normal text-muted">{row.detail}</span>}{row.instruction && <span className="ml-2 text-xs font-normal text-muted">비고 지시 무시</span>}</td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={4} className="px-3 py-8 text-center text-muted">해당하는 행이 없어요</td></tr>}
@@ -176,23 +181,22 @@ export function RosterView() {
 
       {issues.length > 0 && (
         <section className="mb-4">
-          <h2 className="mb-2 px-2 text-[13px] font-medium text-muted">확인할 행 · 체크하면 포함</h2>
+          <h2 className="mb-2 px-2 text-[13px] font-medium text-muted">{issues.some(row => row.status !== 'ERROR') ? '확인할 행 · 체크하면 포함' : '확인할 행 · 오류라 보낼 수 없음'}</h2>
           {table(issues)}
         </section>
       )}
 
-      {detail.return_note && (
-        <section className="overflow-hidden ios-card text-sm">
-          <h2 className="flex items-center justify-between px-5 py-3.5 text-[15px] font-semibold">부서에 돌려보낼 문안 초안
-            <Button size="sm" variant="secondary" onPress={() => void navigator.clipboard.writeText(detail.return_note).then(() => toast.success('문안을 복사했어요'))}>복사</Button>
-          </h2>
-          <div className="border-t border-border px-3 pt-2">
-            <Fold label="문안 보기">
-              <pre className="whitespace-pre-wrap px-2 pb-2 font-sans leading-relaxed text-foreground">{detail.return_note}</pre>
-            </Fold>
-          </div>
+      {(returning > 0 || over > 0) && (
+        <section className="flex items-center gap-3 ios-card px-5 py-3">
+          <Icon name="file" size={18} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{detail.sender} 회신 초안</span>
+            <span className="block text-[13px] text-muted">돌려보낼 {returning}명{over > 0 && ` · 예산 ${won(over)} 초과`}</span>
+          </span>
+          <Button size="sm" variant="primary" onPress={() => setDrafting(true)}>초안 열기</Button>
         </section>
       )}
+      {drafting && <DraftPanel kind="roster-return" refId={detail.doc_no} params={{ keep: picked.join(','), ...(detail.code ? { code: detail.code } : {}) }} onClose={() => setDrafting(false)} />}
 
       <div className="mt-4">
         <Fold defaultOpen={!detail.code} label={`전체 ${detail.rows.length}명 보기 · 장학금 명칭 바꾸기`}>
