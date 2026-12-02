@@ -96,7 +96,7 @@ function Shell() {
     const button = (
       <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => setView(id)}
         aria-label={collapsed ? `${item.label}${count > 0 ? ` ${count}건` : ''}` : undefined} title={collapsed ? item.label : undefined}
-        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-4'} ${active ? 'border border-[#b6d3fb] bg-surface font-semibold text-accent' : 'text-[#4e5968] hover:bg-block'}`}>
+        className={`group relative flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${collapsed ? 'w-10 justify-center' : 'w-full px-3'} ${active ? 'bg-stat font-semibold text-foreground' : 'font-medium text-[var(--label-strong)] hover:bg-block hover:text-foreground'}`}>
         <Icon name={item.icon} size={18} />
         {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {count > 0 && (collapsed
@@ -110,10 +110,10 @@ function Shell() {
   const pad = collapsed ? 'items-center px-4' : 'px-5';
 
   return (
-    <div className={`min-h-dvh transition-[padding] duration-300 ${collapsed ? 'md:pl-23' : 'md:pl-74'}`}>
+    <div className={`min-h-dvh transition-[padding] duration-300 ${collapsed ? 'md:pl-19' : 'md:pl-70'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">본문으로 이동</a>
 
-      <aside className={`fixed inset-y-2 left-2 z-30 hidden flex-col rounded-3xl bg-surface shadow-nav transition-[width] duration-300 md:flex ${collapsed ? 'w-19' : 'w-70'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[var(--line)] bg-surface transition-[width] duration-300 md:flex ${collapsed ? 'w-19' : 'w-70'}`}>
         <div className={`relative flex items-center gap-2 pb-5 pt-6 ${collapsed ? 'justify-center px-4' : 'px-6'}`}>
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
           {!collapsed && <strong className="whitespace-nowrap text-xl font-semibold">BUDDY</strong>}
@@ -225,8 +225,8 @@ function TaskFlyout({ children }: { children: ReactNode }) {
       {children}
       {at && tasks.length > 0 && (
         <div className="fixed z-40 pl-3" style={{ top: at.top, left: at.left }}>
-          <div role="menu" aria-label="장학금 업무" className="relative w-44 rounded-3xl bg-surface p-1.5 shadow-[0_10px_32px_rgb(0_27_55/0.16)]">
-            <span aria-hidden="true" className="absolute -left-1.5 top-5 size-3 rotate-45 rounded-[2px] bg-surface" />
+          <div role="menu" aria-label="장학금 업무" className="relative w-44 rounded-lg bg-surface p-1 shadow-nav">
+            <span aria-hidden="true" className="absolute -left-[5px] top-5 size-2.5 rotate-45 border-b border-l border-[var(--line)] bg-surface" />
             {tasks.map(id => (
               <button key={id} type="button" role="menuitem" onClick={() => { setAt(null); setView(id); }}
                 className={`relative flex h-10 w-full items-center justify-center rounded-lg text-sm outline-none transition-colors hover:bg-block focus-visible:bg-block ${view === id ? 'font-semibold text-accent' : 'font-medium'}`}>{NAV[id].label}</button>

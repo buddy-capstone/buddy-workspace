@@ -131,11 +131,11 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
  */
 export function Hero({ title, value, children, aside }: { label?: string; title: string; value?: ReactNode; children?: ReactNode; aside?: ReactNode; facts?: [string, string][] }) {
   return (
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-[#dfe3e8] pb-4">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-[var(--line)] pb-5">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-bold leading-snug tracking-[-0.02em]">{title}</h1>
+        <h1 className="ios-title">{title}</h1>
         {(value !== undefined || children) && (
-          <p className="hero-line mt-1.5 text-[15px] text-muted">
+          <p className="hero-line mt-1 text-[15px] text-muted">
             {value !== undefined && <span className="tabular font-semibold text-foreground">{value}</span>}
             {value !== undefined && children ? <span className="mx-1.5">·</span> : null}
             {children}
@@ -164,7 +164,7 @@ export function Fold({ label, children, defaultOpen = false }: { label: ReactNod
     <section className="fold mb-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="fold__bar outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
         <span className="min-w-0 truncate">{label}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-accent">{open ? '접기' : '펼치기'}<Icon name="chevron" size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></span>
+        <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-muted">{open ? '접기' : '펼치기'}<Icon name="chevron" size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></span>
       </button>
       {open && <div className="fold__body">{children}</div>}
     </section>
@@ -197,13 +197,13 @@ export function Segmented<T extends string>({ value, options, onChange, label, v
     <div role="group" aria-label={label} className={`inline-flex w-fit max-w-full self-start overflow-x-auto [scrollbar-width:none] ${pill ? 'gap-1 rounded-lg bg-block-strong p-0.5' : 'gap-2'}`}>
       {options.map(option => {
         const active = value === option.id;
-        const tone = option.disabled ? 'text-control-hover' : 'text-foreground';
-        const shape = pill ? `h-7 rounded-lg px-3.5 text-[13px] ${active ? 'bg-surface font-semibold shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]' : 'font-medium'}` : `h-10 rounded-[4px] border-b-2 px-3 text-sm font-medium ${active ? 'border-accent' : 'border-transparent text-muted'}`;
+        const tone = option.disabled ? '!text-control-hover' : active ? 'text-foreground' : '';
+        const shape = pill ? `h-7 rounded-md px-3 text-[13px] ${active ? 'bg-surface font-semibold shadow-[0_1px_3px_rgb(0_27_55/0.12)]' : 'font-medium text-muted'}` : `-mb-px h-11 border-b-2 px-3 text-sm ${active ? 'border-foreground font-semibold' : 'border-transparent font-medium text-muted hover:text-foreground'}`;
         return (
           <button key={option.id} type="button" aria-pressed={active} disabled={option.disabled} onClick={() => onChange(option.id)}
             className={`flex items-center gap-1.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed ${shape} ${tone}`}>
             {option.label}
-            {option.count != null && <span className="tabular text-xs font-semibold text-accent">{option.count.toLocaleString('ko-KR')}</span>}
+            {option.count != null && <span className={`tabular text-xs font-semibold ${active ? 'text-accent' : 'text-muted'}`}>{option.count.toLocaleString('ko-KR')}</span>}
           </button>
         );
       })}

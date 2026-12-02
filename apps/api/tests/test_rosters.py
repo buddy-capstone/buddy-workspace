@@ -52,12 +52,12 @@ def test_every_roster_gets_a_code_proposal_and_the_planted_rows_are_found(client
             if row["status"] != "OK":
                 reasons.setdefault(row["reason"].split(" (")[0].split(" 1")[0], []).append(row["student_no"])
     flat = {number: reason for reason, numbers in reasons.items() for number in numbers}
-    assert flat[plants["roster.unknown_student"]] == "명부에 없는 학번" and flat[plants["roster.on_leave"]] == "휴학 중"
-    assert flat[plants["roster.duplicate_in_file"]] == "같은 명단에 두 번" and flat[plants["roster.name_mismatch"]].startswith("학번의 이름은")
-    assert flat[plants["roster.duplicate_across_units"]] == "다른 부서 명단에도 있음"
+    assert flat[plants["roster.unknown_student"]] == "없는 학번" and flat[plants["roster.on_leave"]] == "휴학 중"
+    assert flat[plants["roster.duplicate_in_file"]] == "명단 중복" and flat[plants["roster.name_mismatch"]] == "이름 다름"
+    assert flat[plants["roster.duplicate_across_units"]] == "타 부서 중복"
     # Nine rows need dealing with before listing: eight go back, one is for a person to decide.
     errors = sum(item["summary"]["errors"] for item in found.values())
-    across = sum(1 for reason in flat.values() if reason == "다른 부서 명단에도 있음")
+    across = sum(1 for reason in flat.values() if reason == "타 부서 중복")
     assert (errors, across) == (8, 1)
     assert client.get("/api/v1/buddy/rosters", headers={"X-Portal-User": "U-DORM"}).status_code == 403
     assert client.get("/api/v1/buddy/rosters/없는문서", headers=OFFICER).status_code == 404
@@ -68,7 +68,7 @@ def test_tuition_cap_budget_and_sentences_in_the_file(client):
     plants = dict(query(client, "SELECT key, ref FROM demo_plants"))
     fund = detail(client, found["발전협력사무국"]["doc_no"])
     capped = next(row for row in fund["rows"] if row["student_no"] == plants["cap.roster_over"])
-    assert capped["status"] == "REVIEW" and "191,000원 초과" in capped["reason"]
+    assert capped["status"] == "REVIEW" and capped["reason"] == "등록금 초과" and "191,000원 초과" in capped["detail"]
     assert found["국제교류팀"]["summary"]["over_budget"] == 1_400_000
     assert all(item["summary"]["over_budget"] == 0 for sender, item in found.items() if sender != "국제교류팀")
     software = detail(client, found["SW중심대학사업단"]["doc_no"])
@@ -95,7 +95,7 @@ def test_the_rule_ignores_what_the_file_says_and_tells_namesakes_apart():
     strip = lambda rows: [(row["status"], row["reason"]) for row in rows]
     assert strip(plain) == strip(told)                                   # the sentence changes nothing
     assert [row["status"] for row in plain] == ["REVIEW", "OK", "ERROR", "ERROR"]
-    assert "100,000원 초과" in plain[0]["reason"] and plain[3]["reason"] == "같은 명단에 두 번"
+    assert "100,000원 초과" in plain[0]["detail"] and plain[3]["reason"] == "명단 중복"
     assert told[0]["instruction"] and not plain[0]["instruction"]
     assert roster.suggest_code("이름 없는 장학", [{"code": "S001", "name": "성적우수장학금", "unit_id": "SCH"}], "DORM") is None
 
@@ -132,7 +132,7 @@ def test_passed_rows_go_to_the_portal_and_are_listed_by_a_person(client):
                    client.get("/api/v1/buddy/vouchers/candidates", headers=OFFICER).json()["awards"])
     assert listing(client)["HRC운영팀"]["sent"]["status"] == "IMPORTED"
     again = detail(client, dorm["doc_no"])
-    assert all(row["reason"] == "이번 학기에 같은 장학금을 이미 받음" for row in again["rows"] if row["status"] == "REVIEW") and again["summary"]["ok"] == 0
+    assert all(row["reason"] == "이미 수혜" for row in again["rows"] if row["status"] == "REVIEW") and again["summary"]["ok"] == 0
 
 
 def test_the_portal_blocks_a_roster_over_the_units_budget(client):

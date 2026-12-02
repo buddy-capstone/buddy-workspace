@@ -46,7 +46,7 @@ export function AssistantView() {
   return (
     <div data-view="assistant" className="flex h-[calc(100dvh-112px)] flex-col md:h-dvh">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-xl md:px-8">
-        <span aria-hidden="true" className="grid size-9 place-items-center rounded-2xl bg-accent text-sm font-semibold text-accent-foreground">b.</span>
+        <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">b.</span>
         <div className="min-w-0 leading-5">
           <h1 className="text-[15px] font-semibold">BUDDY AI</h1>
           <p className="truncate text-xs text-muted">{status?.mode === 'openai' ? status.model : 'AI 꺼짐'}</p>
@@ -62,7 +62,7 @@ export function AssistantView() {
             <p className="tabular mx-auto px-3 py-1 text-xs font-medium text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
             {chat.length === 0 && (
               <div className="flex gap-2.5">
-                <Avatar name="b" size={36} accent className="rounded-2xl" />
+                <Avatar name="b" size={36} accent />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <span className="text-xs font-medium text-foreground/70">BUDDY AI</span>
                   <Starters label="물어보기" items={prompts.slice(0, 5)} onPick={value => void submit(value)} />
@@ -161,7 +161,7 @@ function Reply({ message, onAsk, isLast, showName }: { message: ChatMessage; onA
   const create = async () => { if (plan) { const result = await approvePlan(plan); if (!result.ok) toast.danger(result.error); } };
   return (
     <div className="flex gap-2.5">
-      {showName ? <Avatar name="b" size={36} accent className="rounded-2xl" /> : <span className="w-9 shrink-0" />}
+      {showName ? <Avatar name="b" size={36} accent /> : <span className="w-9 shrink-0" />}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         {showName && <span className="text-xs font-medium text-foreground/70">BUDDY AI</span>}
         <div className="flex max-w-full items-end gap-1.5">

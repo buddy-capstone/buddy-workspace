@@ -49,18 +49,18 @@ export function ScholarshipHub() {
 
   return (
     <div className="mx-auto max-w-[1440px]">
-      <h1 className="text-[22px] font-bold leading-snug tracking-[-0.02em]">장학금</h1>
-      <p className="mt-1.5 text-[15px] text-muted">
+      <h1 className="ios-title">장학금</h1>
+      <p className="mt-1 text-[15px] text-muted">
         <span className="tabular font-semibold text-foreground">남은 일 {open.length}건</span><span className="mx-1.5">·</span>
         <span className="font-semibold text-danger">확인 {must}건</span><span className="mx-1.5">·</span><span className="font-semibold text-accent">대기 {open.length - must}건</span>
-        {done.length > 0 && <><span className="mx-1.5">·</span><span className="font-semibold text-[#0e9f6e]">끝남 {done.length}건</span></>}
+        {done.length > 0 && <><span className="mx-1.5">·</span><span className="font-semibold text-[var(--success)]">끝남 {done.length}건</span></>}
       </p>
-      <div className="mt-4 border-t border-[#dfe3e8] pt-4"><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>
+      <div className="mt-4 border-t border-[var(--line)] pt-4"><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="overflow-hidden ios-card">
           <div className="border-b border-border px-3"><Segmented variant="underline" label="묶는 기준" value={mode} onChange={setMode} options={[{ id: 'due', label: '기한순' }, { id: 'kind', label: '종류별' }]} /></div>
-          <ListHead cols={[['업무', 'flex-1'], ['종류', 'hidden w-16 sm:block'], ['기한', 'w-16 text-right'], ['상태', 'w-14 text-center'], ['', 'w-32']]} />
+          <ListHead cols={[['업무', 'flex-1'], ['종류', 'hidden w-16 sm:block'], ['기한', 'w-16 text-right'], ['상태', 'w-20 text-center'], ['', 'w-32']]} />
           {sections.filter(section => section.items.length > 0).map(section => (
             <section key={section.title}>
               <h2 className={`group-head tabular ${section.late ? 'group-head--late' : ''}`}>{section.title} <b>{section.items.length}건</b></h2>
@@ -76,9 +76,9 @@ export function ScholarshipHub() {
                     </span>
                     <span className="hidden w-16 shrink-0 text-[13px] text-muted sm:block">{item.group}</span>
                     <span className={`tabular w-16 shrink-0 text-right text-[13px] font-semibold ${hot(item) ? 'text-danger' : 'text-muted'}`}>{dday(item.days_left)}</span>
-                    <span className="flex w-14 shrink-0 justify-center"><Badge tone={item.tone === 'must' ? 'check' : 'wait'}>{item.tone === 'must' ? '확인' : '대기'}</Badge></span>
+                    <span className="flex w-20 shrink-0 justify-center"><Badge tone={item.tone === 'must' ? 'check' : 'wait'}>{item.tone === 'must' ? '확인 필요' : '대기'}</Badge></span>
                     <span className="flex w-32 shrink-0 justify-end">
-                      <button type="button" onClick={() => setView(item.view)} className="h-8 rounded-md border border-accent bg-surface px-3 text-[13px] font-semibold text-accent outline-none transition-colors hover:bg-[var(--toss-blue-50)] focus-visible:ring-2 focus-visible:ring-accent/40">{item.action}</button>
+                      <button type="button" onClick={() => setView(item.view)} className={`act act--sm ${item.tone === 'must' ? 'act--soft' : 'act--grey'}`}>{item.action}</button>
                     </span>
                   </li>
                 ))}
@@ -97,9 +97,9 @@ export function ScholarshipHub() {
             {first ? (
               <>
                 <p className="mt-2 text-[17px] font-semibold leading-snug">{first.label}</p>
-                <p className="tabular text-[20px] font-bold text-danger">{first.value}</p>
+                <p className="tabular mt-0.5 text-[22px] font-semibold text-danger">{first.value}</p>
                 <p className="mt-0.5 text-[13px] text-muted">{first.group} · {first.note}</p>
-                <button type="button" onClick={() => setView(first.view)} className="mt-3 flex h-10 w-full items-center justify-center rounded-md border border-danger bg-surface text-[14px] font-semibold text-danger outline-none transition-colors hover:bg-danger/5 focus-visible:ring-2 focus-visible:ring-danger/30">{first.action}</button>
+                <button type="button" onClick={() => setView(first.view)} className="act act--wide act--primary mt-4">{first.action}</button>
               </>
             ) : <p className="mt-2 text-sm text-muted">없음</p>}
           </section>
@@ -109,8 +109,8 @@ export function ScholarshipHub() {
               <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="font-medium text-accent outline-none hover:underline focus-visible:underline">열기</a>
             </h2>
             <dl className="grid grid-cols-3 border-y border-border text-center">
-              {([['대기', data.inbox.pending, 'text-accent'], ['완료', data.inbox.imported, 'text-[#0e9f6e]'], ['반려', data.inbox.returned, 'text-danger']] as const).map(([label, count, color]) => (
-                <div key={label} className="border-r border-border py-2.5 last:border-r-0"><dt className="text-xs text-muted">{label}</dt><dd className={`tabular text-[17px] font-bold ${count ? color : 'text-muted/50'}`}>{count}<span className="ml-0.5 text-xs font-medium">건</span></dd></div>
+              {([['대기', data.inbox.pending, 'text-accent'], ['완료', data.inbox.imported, 'text-[var(--success)]'], ['반려', data.inbox.returned, 'text-danger']] as const).map(([label, count, color]) => (
+                <div key={label} className="border-r border-border py-2.5 last:border-r-0"><dt className="text-xs text-muted">{label}</dt><dd className={`tabular text-[17px] font-semibold ${count ? color : 'text-muted/50'}`}>{count}<span className="ml-0.5 text-xs font-medium">건</span></dd></div>
               ))}
             </dl>
             <ul>

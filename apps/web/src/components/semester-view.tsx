@@ -82,7 +82,7 @@ export function SemesterView() {
         aside={batch.length > 0 ? (seat.canSend
           ? <Button variant="primary" size="lg" isDisabled={busy} onPress={() => void sendAll()}><Icon name="send" size={16} />{busy ? '보내는 중' : '포털로 보내기'}</Button>
           : null)
-          : waiting > 0 && <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>}>
+          : waiting > 0 && <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="act act--lg act--soft">포털 연계함 열기<Icon name="chevron" size={14} /></a>}>
         {batch.length ? '매핑 · 새 장학금 명칭 · 이수 자료' : waiting ? '포털 연계함에서 가져오기' : '포털에 반영됨'}
       </Hero>
       <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} />

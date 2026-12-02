@@ -91,18 +91,21 @@ export function PortalSignIn({ gate }: { gate: Gate }) {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[420px]">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <span className="grid size-14 place-items-center rounded-full bg-accent text-xl font-semibold text-accent-foreground">b.</span>
-          <h1 className="ios-title">BUDDY</h1>
+        <div className="mb-8">
+          <p className="flex items-center gap-2 text-[15px] font-semibold">
+            <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">b.</span>BUDDY
+          </p>
+          <h1 className="mt-6 text-[26px] font-semibold leading-[1.35] tracking-[-0.02em]">포털 계정으로<br />장학 업무를 이어서 해요</h1>
+          <p className="mt-2 text-[15px] text-muted">머전대학교 포털 옆에서 준비와 확인을 맡아요</p>
         </div>
-        {gate.problem && <p role="alert" className="mb-3 rounded-2xl bg-surface px-4 py-3 text-sm text-danger">{gate.problem}</p>}
+        {gate.problem && <p role="alert" className="mb-3 rounded-lg bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger-soft-foreground)]">{gate.problem}</p>}
         {!picking ? (
           <div className="flex flex-col gap-3">
-            <Button variant="primary" className="h-12 w-full gap-2 text-[15px]" isDisabled={!gate.accounts.length} onPress={() => setPicking(true)}>
+            <Button variant="primary" className="h-13 w-full gap-2 text-[16px]" isDisabled={!gate.accounts.length} onPress={() => setPicking(true)}>
               <Icon name="building" size={18} />머전대학교 포털 계정으로 계속하기
             </Button>
             {!gate.accounts.length && <Button variant="secondary" className="h-11 w-full" onPress={gate.retry}>다시 연결</Button>}
-            <p className="text-center text-xs text-muted">교직원 계정 · 시연용이며 실제 인증이 아니에요</p>
+            <p className="text-[13px] text-muted">교직원 계정 · 시연용이며 실제 인증이 아니에요</p>
           </div>
         ) : (
           <section aria-label="포털 계정" className="overflow-hidden ios-card">
@@ -124,7 +127,7 @@ export function PortalSignIn({ gate }: { gate: Gate }) {
             </div>
           </section>
         )}
-        <p className="mt-6 text-center text-xs text-muted"><a href="/portal" className="font-medium text-accent outline-none focus-visible:underline">머전대학교 포털</a>에서 만든 교직원 계정이 여기에 나와요</p>
+        <p className="mt-8 border-t border-[var(--line)] pt-4 text-[13px] text-muted"><a href="/portal" className="font-medium text-accent outline-none focus-visible:underline">머전대학교 포털</a>에서 만든 교직원 계정이 여기에 나와요</p>
       </div>
     </main>
   );
