@@ -2,65 +2,77 @@
 @import "@heroui/styles";
 
 /*
- * BUDDY theme in the manner of Toss's product screens (2026-12-01): flat white
- * cards on a light gray canvas with areas told apart by face color rather than
- * shadow, one blue for actions, dark blue-gray text, large bold figures with a
- * one-line meaning under them, rounded-rectangle buttons. Blue #3182F6 and the
- * faces #FFFFFF / #F2F4F6 follow what Toss shows publicly; the gray steps are
- * chosen to sit with them. No Toss logo, typeface or asset is used.
- * The variable names keep their earlier "ios-" prefix; only the values changed.
+ * BUDDY theme (2026-12-02, "AI 티 벗기" pass). Toss's product screens set the
+ * tone: a white page, one blue for what can be pressed, solid blue for the one
+ * main action, pale-blue or grey fills for the rest, dark blue-grey text in
+ * three steps. Bithumb's desktop exchange sets the density: thin light lines,
+ * table heads as a faint grey band with grey labels, figures right-aligned in
+ * fixed-width digits, red/blue/green kept for what the state means. No
+ * coloured side bars, no outlined-everything, no blue bands. No Toss or
+ * Bithumb logo, typeface or asset is used. Variable names keep their earlier
+ * "ios-" prefix; only the values changed.
  */
 :root {
   /* Accents */
   --ios-blue: #3182f6;
+  --blue-strong: #1b64da;
   --toss-blue-50: #e8f3ff;
-  --toss-blue-100: #c9e2ff;
-  --ios-green: #03b26c;
+  --toss-blue-100: #d3e6ff;
+  --ios-green: #03a86b;
   --ios-red: #f04452;
   --ios-orange: #e8730c;
-  /* Labels */
+  /* Labels: primary, secondary, faint */
   --ios-label: #191f28;
   --ios-label-2: #6b7684;
   --ios-label-3: #b0b8c1;
-  /* Faces: canvas and cards */
+  --label-strong: #4e5968;
+  /* Faces */
   --ios-grouped: #f2f4f6;
   --ios-card: #ffffff;
-  /* Fills (translucent, so they read on white and on the canvas) */
+  /* Fills (translucent, so they read on white and on grey) */
   --ios-fill-1: rgb(0 29 58 / 0.18);
-  --ios-fill-2: rgb(0 27 55 / 0.1);
+  --ios-fill-2: rgb(0 27 55 / 0.08);
   --ios-fill-3: rgb(2 32 71 / 0.05);
-  --ios-fill-4: rgb(0 23 51 / 0.02);
-  /* Separators */
-  --ios-separator: #e5e8eb;
+  --ios-fill-4: rgb(0 23 51 / 0.025);
+  /* Separators: row lines are light, outlines a step darker */
+  --ios-separator: #eaedf0;
   --ios-separator-opaque: #d1d6db;
   /* Received message bubble */
   --ios-bubble: #f2f4f6;
 
   --accent: var(--ios-blue);
+  --accent-hover: var(--blue-strong);
   --accent-foreground: #ffffff;
+  --accent-soft-foreground: var(--blue-strong);
   --focus: var(--ios-blue);
   --foreground: var(--ios-label);
   --muted: var(--ios-label-2);
-  /* Bands that head a table, a list, a fold or a group: a pale blue, with text in a deeper blue. */
-  --band: #f0f6ff;
-  --band-text: #2f5fa8;
-  /* White page; areas are told apart by lines, not by a grey canvas. */
+  /* Heads of tables, lists and folds: a faint grey band with grey labels (Bithumb's order book). */
+  --band: #f9fafb;
+  --band-text: #6b7684;
+  /* Outline of cards, bars and panels. */
+  --line: #dce1e7;
   --background: #ffffff;
   --surface: var(--ios-card);
   --danger: var(--ios-red);
+  --danger-hover: #d22f3d;
+  --danger-soft: #fff0f1;
+  --danger-soft-hover: #ffe1e4;
+  --danger-soft-foreground: #e42939;
   --success: var(--ios-green);
   --warning: var(--ios-orange);
-  --default: var(--ios-fill-3);
-  --default-foreground: #4e5968;
+  --default: #f2f4f6;
+  --default-hover: #e5e8eb;
+  --default-foreground: var(--label-strong);
   --border: var(--ios-separator);
   --separator: var(--ios-separator);
-  /* Gray fields and blocks inside a white card. */
-  --block: var(--ios-fill-4);
-  --block-strong: var(--ios-fill-3);
+  /* Grey fields and blocks inside a white card. */
+  --block: #f9fafb;
+  --block-strong: #f2f4f6;
   /* Hover and selected rows. */
-  --stat: var(--ios-fill-3);
-  --chip: var(--ios-fill-3);
-  --radius: 0.5rem;
+  --stat: #f2f4f6;
+  --chip: #f2f4f6;
+  --radius: 0.375rem;
   /* Switch off track and checkbox ring. */
   --control-off: #d1d6db;
   --control-hover: var(--ios-label-3);
@@ -75,17 +87,17 @@
   --color-stat: var(--stat);
   --color-bubble: var(--ios-bubble);
   --color-success: var(--success);
-  /* Floating surfaces (sidebar, tab bar, toolbars) cast a wide soft shadow; cards on the canvas have none. */
-  --shadow-nav: 0 0 0 1px #e5e8eb;
+  /* Floating surfaces (menus, the mobile tab bar) get a hairline and a soft shadow; cards on the page have none. */
+  --shadow-nav: 0 0 0 1px var(--line), 0 4px 16px rgb(0 27 55 / 0.06);
   --shadow-soft: 0 2px 8px rgb(0 27 55 / 0.05);
   --shadow-knob: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.06);
   --color-control-off: var(--control-off);
   --color-control-hover: var(--control-hover);
   --color-chip: var(--chip);
-  /* Corners (2026-12-02): modest, like a desktop dialog. Panels and cards 12px, boxes inside them 8px, small controls 6px. */
-  --radius-3xl: 0.75rem;
-  --radius-2xl: 0.625rem;
-  --radius-xl: 0.5rem;
+  /* Corners: modest, on a 2px step. Panels and cards 8px, boxes and buttons inside them 6px, small controls 4px. */
+  --radius-3xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+  --radius-xl: 0.375rem;
   --radius-lg: 0.375rem;
   --radius-md: 0.25rem;
 }
@@ -97,72 +109,96 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
+  line-height: 1.5;
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
 }
+::selection { background: var(--toss-blue-100); }
 
-/* Card: white, 12px corners, a hairline outline, no shadow. */
-.ios-card { border-radius: 0.75rem; background: var(--surface); border: 1px solid #dfe3e8; }
-/* A folded part of a screen: its own outlined box with a grey bar to open it. Nothing floats loose on the page. */
-.fold { border: 1px solid #dfe3e8; border-radius: 0.75rem; background: var(--surface); overflow: hidden; }
-.fold__bar { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.75rem; height: 2.75rem; padding-inline: 1.25rem; background: var(--band); font-size: 14px; font-weight: 600; text-align: left; }
-.fold__bar:hover { background: #e3eeff; }
-.fold__body { border-top: 1px solid #dfe3e8; padding: 1rem; }
-/* The line that says a screen reads the portal: a bar of its own. */
-.sync-bar { display: flex; align-items: center; gap: 0.5rem; height: 2.75rem; padding-inline: 1rem 0.5rem; margin-bottom: 0.75rem; border: 1px solid #dfe3e8; border-radius: 0.75rem; background: var(--band); font-size: 13px; color: var(--band-text); }
-/* Head of a list: a quiet grey band naming the columns. */
-.list-head { display: flex; align-items: center; gap: 1rem; height: 2.5rem; padding-inline: 1.25rem; background: var(--band); border-bottom: 1px solid #dfe3e8; font-size: 13px; font-weight: 500; color: var(--band-text); }
-/* Status box: a small outlined word. Red asks for a look, blue is waiting, grey is finished. */
-.badge { display: inline-flex; align-items: center; height: 1.5rem; padding-inline: 0.5rem; border-radius: 0.25rem; border: 1px solid currentColor; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
-.badge { background: var(--surface); }
-/* Colour says the state, the way people expect: red needs a look or is urgent, blue is in progress or waiting, green is done. */
-.badge--check { color: var(--danger); }
-.badge--wait { color: var(--accent); }
-.badge--done { color: #0e9f6e; }
-.badge--off { color: #8b95a1; }
+/* Card: white, 8px corners, a light outline, no shadow. */
+.ios-card { border-radius: 0.5rem; background: var(--surface); border: 1px solid var(--line); }
+
+/* A folded part of a screen: an outlined box whose head row opens it. */
+.fold { border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); overflow: hidden; }
+.fold__bar { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.75rem; height: 3rem; padding-inline: 1.25rem; background: var(--surface); font-size: 15px; font-weight: 600; text-align: left; transition: background-color 100ms ease-out; }
+.fold__bar:hover { background: var(--band); }
+.fold__body { border-top: 1px solid var(--line); padding: 1rem 1.25rem; }
+
+/* The line that says a screen reads the portal: an outlined strip, grey text, a green dot when connected. */
+.sync-bar { display: flex; align-items: center; gap: 0.5rem; height: 2.75rem; padding-inline: 1rem 0.5rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); font-size: 13px; color: var(--muted); }
+
+/* Head of a list or table: column names in grey on a faint band, the way an exchange heads its order book. */
+.list-head { display: flex; align-items: center; gap: 1rem; height: 2.25rem; padding-inline: 1.25rem; background: var(--band); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--band-text); }
+.ios-card thead tr { background: var(--band); }
+.ios-card thead th { height: 2.25rem; font-size: 12px; font-weight: 500; color: var(--band-text); }
+
+/* Head of a group inside a list: says in words what the group is, the count in the state's colour. No side bar. */
+.group-head { display: flex; align-items: center; gap: 0.375rem; height: 2.25rem; padding-inline: 1.25rem; border-bottom: 1px solid var(--ios-separator); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--label-strong); }
+.group-head b { font-weight: 600; color: var(--accent); }
+.group-head--late { color: var(--danger-soft-foreground); }
+.group-head--late b { color: var(--danger); }
+
+/* Status tag: a small word on a soft fill of its colour. Red asks for a look, blue is waiting, green is done, grey is not in play. */
+.badge { display: inline-flex; align-items: center; height: 1.375rem; padding-inline: 0.375rem; border-radius: 0.25rem; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.badge--check { background: var(--danger-soft); color: var(--danger-soft-foreground); }
+.badge--wait { background: var(--toss-blue-50); color: var(--blue-strong); }
+.badge--done { background: #e6f7ef; color: #028a58; }
+.badge--off { background: var(--default); color: var(--muted); }
+
 /* Screen title. */
-.ios-title { font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--ios-label); }
-/* The one figure a screen is about: large and bold, with a short line under it that says what it means. */
-.hero-value { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
-.hero-note { margin-top: 0.375rem; font-size: 15px; color: #4e5968; }
-.hero-note b { font-weight: 600; color: var(--accent); }
-.hero-line b { font-weight: 600; color: var(--accent); }
+.ios-title { font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; color: var(--ios-label); }
+/* The one figure a screen is about, with a short line saying what it means. */
+.hero-value { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hero-note { margin-top: 0.375rem; font-size: 15px; color: var(--label-strong); }
+.hero-note b, .hero-line b { font-weight: 600; color: var(--accent); }
 
-/* Buttons: rounded rectangles. Primary is solid blue, secondary is pale blue with blue text, outline is gray with dark text. */
+/*
+ * Buttons. One solid blue for the main action, pale blue for a second action,
+ * grey for the rest, red only to delete. HeroUI's Button and the plain
+ * <button class="act"> share these looks.
+ */
 .button { border-radius: 0.375rem; font-weight: 600; }
-.button--md { height: 2.5rem; padding-inline: 1.125rem; }
-.button--sm { height: 2.25rem; padding-inline: 0.875rem; }
-.button--icon-only.button--md { width: 2.75rem; padding-inline: 0; }
+.button--md { height: 2.5rem; padding-inline: 1rem; }
+.button--sm { height: 2.25rem; padding-inline: 0.75rem; }
+.button--lg { height: 2.75rem; padding-inline: 1.25rem; font-size: 15px; }
+.button--icon-only.button--md { width: 2.5rem; padding-inline: 0; }
 .button--icon-only.button--sm { width: 2.25rem; padding-inline: 0; }
-/* Every button is white inside; its kind shows in the line and the text. */
-.button--primary { border: 1px solid var(--accent); --button-bg: var(--surface); --button-bg-hover: var(--toss-blue-50); --button-bg-pressed: var(--toss-blue-100); --button-fg: var(--accent); }
-.button--danger, .button--danger-soft { border: 1px solid var(--danger); --button-bg: var(--surface); --button-bg-hover: rgb(240 68 82 / 0.06); --button-bg-pressed: rgb(240 68 82 / 0.12); --button-fg: var(--danger); }
-.button--outline { border: 1px solid #d1d6db; --button-bg: var(--surface); --button-bg-hover: var(--ios-fill-3); --button-bg-pressed: var(--ios-fill-2); --button-fg: #4e5968; }
-.button--secondary { border: 1px solid #b6d3fb; --button-bg: var(--surface); --button-bg-hover: var(--toss-blue-50); --button-bg-pressed: var(--toss-blue-100); --button-fg: var(--accent); }
-.button--tertiary { --button-fg: #4e5968; }
-.button--ghost { --button-fg: var(--accent); }
-.menu-item { border-radius: 0.375rem; padding-inline: 0.75rem; }
-.modal__dialog:not(.modal__dialog--full) { border-radius: 0.75rem; }
+.button--primary { --button-bg: var(--accent); --button-bg-hover: var(--blue-strong); --button-bg-pressed: #1957c2; --button-fg: #ffffff; }
+.button--secondary { --button-bg: var(--toss-blue-50); --button-bg-hover: var(--toss-blue-100); --button-bg-pressed: var(--toss-blue-100); --button-fg: var(--blue-strong); }
+.button--tertiary { --button-bg: var(--default); --button-bg-hover: var(--default-hover); --button-bg-pressed: var(--default-hover); --button-fg: var(--label-strong); }
+.button--outline { border: 1px solid var(--ios-separator-opaque); --button-bg: var(--surface); --button-bg-hover: var(--band); --button-bg-pressed: var(--default); --button-fg: var(--label-strong); }
+.button--ghost { --button-bg: transparent; --button-bg-hover: var(--default); --button-bg-pressed: var(--default-hover); --button-fg: var(--label-strong); }
+.button--danger { --button-bg: var(--danger); --button-bg-hover: var(--danger-hover); --button-bg-pressed: var(--danger-hover); --button-fg: #ffffff; }
+.button--danger-soft { --button-bg: var(--danger-soft); --button-bg-hover: var(--danger-soft-hover); --button-bg-pressed: var(--danger-soft-hover); --button-fg: var(--danger-soft-foreground); }
 
-/* Grouped list rows: separators start where the text starts, like UITableView. */
+.act { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.375rem; height: 2.5rem; padding-inline: 1rem; border-radius: 0.375rem; font-size: 14px; font-weight: 600; white-space: nowrap; outline: none; transition: background-color 100ms ease-out, transform 100ms ease-out; }
+.act:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgb(49 130 246 / 0.4); }
+.act:active:not(:disabled) { transform: scale(0.98); }
+.act:disabled { opacity: 0.5; cursor: not-allowed; }
+.act--sm { height: 2rem; padding-inline: 0.75rem; font-size: 13px; border-radius: 0.25rem; }
+.act--lg { height: 2.75rem; padding-inline: 1.25rem; font-size: 15px; }
+.act--wide { width: 100%; }
+.act--primary { background: var(--accent); color: #ffffff; }
+.act--primary:hover:not(:disabled) { background: var(--blue-strong); }
+.act--soft { background: var(--toss-blue-50); color: var(--blue-strong); }
+.act--soft:hover:not(:disabled) { background: var(--toss-blue-100); }
+.act--grey { background: var(--default); color: var(--label-strong); }
+.act--grey:hover:not(:disabled) { background: var(--default-hover); }
+.act--danger { background: var(--danger); color: #ffffff; }
+.act--danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+.menu-item { border-radius: 0.375rem; padding-inline: 0.75rem; }
+.modal__dialog:not(.modal__dialog--full) { border-radius: 0.5rem; }
+
+/* Grouped list rows: separators start where the text starts. */
 .divide-y.divide-border > :not(:last-child) { border-bottom-width: 0; }
 .divide-y.divide-border > * + * { border-top-width: 0; box-shadow: inset 16px 0 0 var(--surface), inset 0 1px 0 var(--ios-separator); }
 
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* iOS-style safe areas for the mobile tab bar and sheets. */
+/* Safe areas for the mobile tab bar and sheets. */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-/* Table heads inside cards: the same grey band as list heads. */
-.ios-card thead tr { background: var(--band); }
-.ios-card thead th { height: 2.5rem; font-weight: 500; color: var(--band-text); }
-/* Head of a group inside a list: says in words what the group is and how many it holds. A blue bar marks it; red when the group is late or urgent. */
-.group-head { display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding-inline: 1.25rem; border-bottom: 1px solid #dfe3e8; border-left: 3px solid var(--accent); background: var(--band); font-size: 13px; font-weight: 600; color: var(--band-text); }
-.group-head b { font-weight: 700; color: var(--accent); }
-.group-head--late { border-left-color: var(--danger); background: #fff5f6; color: #c9303c; }
-.group-head--late b { color: var(--danger); }

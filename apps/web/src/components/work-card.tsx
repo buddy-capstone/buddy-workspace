@@ -339,7 +339,7 @@ export function WorkCardEditor({ plan, ownerId, today, onChange, onAttach, onFie
 /** A card that is no longer a draft: what it was and what became of it. */
 export function WorkCardSummary({ plan, action }: { plan: ActionPlan; action?: { label: string; run: () => void } }) {
   return (
-    <article className="flex items-center gap-3 rounded-2xl bg-surface py-3 pl-4 pr-3 text-left shadow-soft">
+    <article className="flex items-center gap-3 rounded-lg border border-[var(--line)] bg-surface py-3 pl-4 pr-3 text-left">
       <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-md bg-accent text-[10px] font-semibold text-accent-foreground">b</span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-sm font-semibold ${plan.status === 'discarded' ? 'text-muted line-through' : ''}`}>{plan.title || '이름 없는 업무'}</span>

@@ -218,7 +218,7 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
         </div>
       </div>
 
-      <article className="rounded-3xl bg-surface px-5 py-6 shadow-soft md:px-12 md:py-10">
+      <article className="ios-card px-5 py-6 md:px-12 md:py-10">
         <CommitInput label="업무 이름" value={work.title} maxLength={60} onCommit={next => void save({ title: next.trim() }, '업무 이름 변경')}
           className={`${inlineBase} -mx-2.5 w-[calc(100%+20px)] py-1 text-[28px] font-semibold leading-tight`} />
         <p className="mb-5 mt-1 flex items-center gap-2 text-[13px] text-muted">
