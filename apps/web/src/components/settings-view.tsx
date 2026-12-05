@@ -26,23 +26,24 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
     fetch('/api/backend/link/status', { cache: 'no-store' }).then(response => (response.ok ? response.json() : { interfaces: [] }))
       .then((body: { interfaces: Interface[] }) => setInterfaces(body.interfaces)).catch(() => undefined);
   }, [linked]);
+  const [tab, setTab] = useState<Tab>('profile');
   const change = (patch: Partial<Settings>) => void updateSettings({ ...settings, ...patch });
 
   return (
     <>
-      <h1 className="mb-6 ios-title">설정</h1>
+      <h1 className="mb-6 border-b-2 border-foreground pb-5 ios-title">설정</h1>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="설정 항목" className="flex gap-1 overflow-x-auto lg:sticky lg:top-8 lg:flex-col lg:self-start">
-          {TABS.map(item => (
-            <a key={item.id} href={`#settings-${item.id}`} onClick={event => { event.preventDefault(); document.getElementById(`settings-${item.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-              className="flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted outline-none transition-colors hover:bg-block-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent">
+          {TABS.filter(item => item.id !== 'link' || linked).map(item => (
+            <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => setTab(item.id)}
+              className={`flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent ${tab === item.id ? 'bg-block-strong font-semibold text-foreground' : 'font-medium text-muted hover:bg-block-strong hover:text-foreground'}`}>
               <Icon name={item.icon} size={18} />{item.label}
-            </a>
+            </button>
           ))}
         </nav>
 
         <div className="flex min-w-0 max-w-[760px] flex-col gap-6">
-          <Group id="settings-profile" title="계정">
+          <Group shown={tab === 'profile'} title="계정">
             <div className="flex items-center gap-3 px-5 py-4">
               <Avatar name={me.name} size={44} accent />
               <span className="min-w-0">
@@ -56,7 +57,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
           </Group>
 
           {linked && (
-            <Group id="settings-link" title="포털 연계">
+            <Group shown={tab === 'link'} title="포털 연계">
               {interfaces.filter(item => item.reads > 0).map(item => (
                 <Row key={item.interface} title={`${item.interface} ${item.label}`} note={item.last_at ? `마지막 ${new Date(item.last_at).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}` : undefined}>
                   <span className="tabular text-sm">{(item.last_rows ?? 0).toLocaleString('ko-KR')}건 · {item.reads.toLocaleString('ko-KR')}회</span>
@@ -65,7 +66,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
             </Group>
           )}
 
-          <Group id="settings-card" title="업무 카드">
+          <Group shown={tab === 'card'} title="업무 카드">
             <Row title="새 카드 항목" stacked>
               <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
                 {WORK_FIELDS.map(field => (
@@ -82,7 +83,7 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
             </Row>
           </Group>
 
-          <Group id="settings-ai" title="권한">
+          <Group shown={tab === 'ai'} title="권한">
             {CHOICES.filter(choice => !choice.office || linked).map(choice => (
               <Row key={choice.key} title={choice.label}>
                 <Segmented label={choice.label} value={whoDoes(settings, choice.key)} options={[{ id: 'ai', label: 'AI' }, { id: 'user', label: '사용자' }]}
@@ -91,10 +92,10 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
             ))}
           </Group>
 
-          <Group id="settings-data" title="데이터">
+          <Group shown={tab === 'data'} title="데이터">
             <Row title="저장"><span className="text-sm">부서 공용 · 데모 DB</span></Row>
             <Row title="자료"><span className="text-sm">합성자료</span></Row>
-            <Row title="초기화"><Button variant="danger-soft" onPress={onReset}>초기화</Button></Row>
+            <Row title="시연 처음으로"><Button variant="danger-soft" onPress={onReset}>되돌리기</Button></Row>
           </Group>
         </div>
       </div>
@@ -102,9 +103,10 @@ export function SettingsView({ onReset }: { onReset: () => void }) {
   );
 }
 
-function Group({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+function Group({ shown, title, children }: { shown: boolean; title: string; children: ReactNode }) {
+  if (!shown) return null;
   return (
-    <section id={id} className="scroll-mt-20">
+    <section>
       <h2 className="mb-2 text-[15px] font-semibold">{title}</h2>
       <div className="flex flex-col overflow-hidden ios-card">{children}</div>
     </section>

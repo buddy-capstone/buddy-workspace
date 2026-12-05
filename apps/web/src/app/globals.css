@@ -23,7 +23,7 @@
   --ios-orange: #e8730c;
   /* Labels: primary, secondary, faint */
   --ios-label: #191f28;
-  --ios-label-2: #6b7684;
+  --ios-label-2: #7b8593;
   --ios-label-3: #b0b8c1;
   --label-strong: #4e5968;
   /* Faces */
@@ -35,8 +35,8 @@
   --ios-fill-3: rgb(2 32 71 / 0.05);
   --ios-fill-4: rgb(0 23 51 / 0.025);
   /* Separators: row lines are light, outlines a step darker */
-  --ios-separator: #eaedf0;
-  --ios-separator-opaque: #d1d6db;
+  --ios-separator: #d5dae1;
+  --ios-separator-opaque: #aeb6c1;
   /* Received message bubble */
   --ios-bubble: #f2f4f6;
 
@@ -48,10 +48,10 @@
   --foreground: var(--ios-label);
   --muted: var(--ios-label-2);
   /* Heads of tables, lists and folds: a faint grey band with grey labels (Bithumb's order book). */
-  --band: #f9fafb;
-  --band-text: #6b7684;
+  --band: #f2f4f6;
+  --band-text: #4e5968;
   /* Outline of cards, bars and panels. */
-  --line: #dce1e7;
+  --line: #aeb6c1;
   --background: #ffffff;
   --surface: var(--ios-card);
   --danger: var(--ios-red);
@@ -121,19 +121,21 @@ body {
 /* A folded part of a screen: an outlined box whose head row opens it. */
 .fold { border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); overflow: hidden; }
 .fold__bar { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.75rem; height: 3rem; padding-inline: 1.25rem; background: var(--surface); font-size: 15px; font-weight: 600; text-align: left; transition: background-color 100ms ease-out; }
-.fold__bar:hover { background: var(--band); }
+.fold__bar:hover { background: var(--toss-blue-50); }
+.fold__hint { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; font-size: 13px; font-weight: 600; color: var(--accent); }
 .fold__body { border-top: 1px solid var(--line); padding: 1rem 1.25rem; }
 
 /* The line that says a screen reads the portal: an outlined strip, grey text, a green dot when connected. */
 .sync-bar { display: flex; align-items: center; gap: 0.5rem; height: 2.75rem; padding-inline: 1rem 0.5rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); font-size: 13px; color: var(--muted); }
 
 /* Head of a list or table: column names in grey on a faint band, the way an exchange heads its order book. */
-.list-head { display: flex; align-items: center; gap: 1rem; height: 2.25rem; padding-inline: 1.25rem; background: var(--band); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--band-text); }
+.list-head { display: flex; align-items: center; gap: 1rem; height: 2.25rem; padding-inline: 1.25rem; background: var(--band); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--band-text); }
 .ios-card thead tr { background: var(--band); }
-.ios-card thead th { height: 2.25rem; font-size: 12px; font-weight: 500; color: var(--band-text); }
+.ios-card thead tr, .fold thead tr { border-bottom: 1px solid var(--line); }
+.ios-card thead th, .fold thead th { height: 2.25rem; background: var(--band); font-size: 12px; font-weight: 600; color: var(--band-text); }
 
 /* Head of a group inside a list: says in words what the group is, the count in the state's colour. No side bar. */
-.group-head { display: flex; align-items: center; gap: 0.375rem; height: 2.25rem; padding-inline: 1.25rem; border-bottom: 1px solid var(--ios-separator); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--label-strong); }
+.group-head { display: flex; align-items: center; gap: 0.375rem; height: 2.25rem; padding-inline: 1.25rem; border-bottom: 1px solid var(--ios-separator); border-top: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--label-strong); }
 .group-head b { font-weight: 600; color: var(--accent); }
 .group-head--late { color: var(--danger-soft-foreground); }
 .group-head--late b { color: var(--danger); }
@@ -160,10 +162,10 @@ body {
 .button { border-radius: 0.375rem; font-weight: 600; }
 .button--md { height: 2.5rem; padding-inline: 1rem; }
 .button--sm { height: 2.25rem; padding-inline: 0.75rem; }
-.button--lg { height: 2.75rem; padding-inline: 1.25rem; font-size: 15px; }
+.button--lg { height: 3rem; padding-inline: 1.5rem; font-size: 16px; }
 .button--icon-only.button--md { width: 2.5rem; padding-inline: 0; }
 .button--icon-only.button--sm { width: 2.25rem; padding-inline: 0; }
-.button--primary { --button-bg: var(--accent); --button-bg-hover: var(--blue-strong); --button-bg-pressed: #1957c2; --button-fg: #ffffff; }
+.button--primary { box-shadow: 0 1px 2px rgb(27 100 218 / 0.35); --button-bg: var(--accent); --button-bg-hover: var(--blue-strong); --button-bg-pressed: #1957c2; --button-fg: #ffffff; }
 .button--secondary { --button-bg: var(--toss-blue-50); --button-bg-hover: var(--toss-blue-100); --button-bg-pressed: var(--toss-blue-100); --button-fg: var(--blue-strong); }
 .button--tertiary { --button-bg: var(--default); --button-bg-hover: var(--default-hover); --button-bg-pressed: var(--default-hover); --button-fg: var(--label-strong); }
 .button--outline { border: 1px solid var(--ios-separator-opaque); --button-bg: var(--surface); --button-bg-hover: var(--band); --button-bg-pressed: var(--default); --button-fg: var(--label-strong); }
@@ -171,18 +173,18 @@ body {
 .button--danger { --button-bg: var(--danger); --button-bg-hover: var(--danger-hover); --button-bg-pressed: var(--danger-hover); --button-fg: #ffffff; }
 .button--danger-soft { --button-bg: var(--danger-soft); --button-bg-hover: var(--danger-soft-hover); --button-bg-pressed: var(--danger-soft-hover); --button-fg: var(--danger-soft-foreground); }
 
-.act { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.375rem; height: 2.5rem; padding-inline: 1rem; border-radius: 0.375rem; font-size: 14px; font-weight: 600; white-space: nowrap; outline: none; transition: background-color 100ms ease-out, transform 100ms ease-out; }
+.act { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.375rem; height: 2.5rem; padding-inline: 1rem; border-radius: 0.375rem; font-size: 15px; font-weight: 600; white-space: nowrap; outline: none; transition: background-color 100ms ease-out, transform 100ms ease-out; }
 .act:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgb(49 130 246 / 0.4); }
 .act:active:not(:disabled) { transform: scale(0.98); }
 .act:disabled { opacity: 0.5; cursor: not-allowed; }
 .act--sm { height: 2rem; padding-inline: 0.75rem; font-size: 13px; border-radius: 0.25rem; }
-.act--lg { height: 2.75rem; padding-inline: 1.25rem; font-size: 15px; }
+.act--lg { height: 3rem; padding-inline: 1.5rem; font-size: 16px; }
 .act--wide { width: 100%; }
-.act--primary { background: var(--accent); color: #ffffff; }
+.act--primary { background: var(--accent); color: #ffffff; box-shadow: 0 1px 2px rgb(27 100 218 / 0.35); }
 .act--primary:hover:not(:disabled) { background: var(--blue-strong); }
 .act--soft { background: var(--toss-blue-50); color: var(--blue-strong); }
 .act--soft:hover:not(:disabled) { background: var(--toss-blue-100); }
-.act--grey { background: var(--default); color: var(--label-strong); }
+.act--grey { background: var(--default); color: var(--ios-label); box-shadow: inset 0 0 0 1px var(--ios-separator); }
 .act--grey:hover:not(:disabled) { background: var(--default-hover); }
 .act--danger { background: var(--danger); color: #ffffff; }
 .act--danger:hover:not(:disabled) { background: var(--danger-hover); }

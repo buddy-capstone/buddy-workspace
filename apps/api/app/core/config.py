@@ -18,3 +18,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     openai_base_url: str = "https://api.openai.com/v1"
+    # Claude works the same way. With both keys set, AI_PROVIDER picks one ("auto" takes OpenAI first).
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    ai_provider: Literal["auto", "openai", "anthropic"] = "auto"

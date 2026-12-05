@@ -2,20 +2,30 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from '@heroui/react';
-import { answer, type Answer, type AnswerBlock } from '@/lib/core/assistant.ts';
+import { answer, type Answer, type AnswerBlock, type CardSpec } from '@/lib/core/assistant.ts';
+import { alive, applyOps, workspaceIndex, type Op, type Tags } from '@/lib/core/ops.ts';
 import { suggestFolder } from '@/lib/core/filing.ts';
 import { applyPlan, blankPlan, draftPlan, fileIntoFolders, planFromSpec, revisePlan, type ActionPlan } from '@/lib/core/planner.ts';
 import { MEMBERS, roleInfo, type Department, type Member, type Seat, type ViewId } from '@/lib/core/roles.ts';
-import { whoDoes, type AuditEvent, type CalendarEvent, type EventKind, type Folder, type RoleCode, type Settings, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
+import { whoDoes, type AuditEvent, type CalendarEvent, type EventKind, type Folder, type RoleCode, type Settings, type TaskCard, type TaskStatus, type Work, type WorkTool } from '@/lib/core/types.ts';
 import { INBOX_FOLDER_ID, readUpload, type DocKind, type DocRecord } from '@/lib/documents.ts';
 import { DEMO_DATE } from '@/lib/core/seed.ts';
-import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type WorkspaceData } from '@/lib/store.ts';
+import { loadWorkspace, saveChanges, type Changes, type WorkspaceData } from '@/lib/store.ts';
 
 type Result = { ok: true } | { ok: false; error: string };
 type UploadTarget = { folderId: string | null; workId: string | null };
 type Meta = { settings?: Settings };
 type Recheck = { rows: { student_no: string; card_title: string }[]; resolved: string[] };
-export interface ChatMessage { id: string; from: 'user' | 'assistant'; text: string; at: string; answer?: Answer; planId?: string; files?: string[] }
+/** What the server read from a notice: the reading, a card design and the tool that fits. */
+type Intake = { kind: 'fund' | 'general'; doc_no: string | null; source: 'ai' | 'rules'; model: string | null; title: string; deadline: string | null;
+  conditions: { label: string; value: string; quote: string }[]; ignored: string[]; notes: string[]; card: CardSpec; tool: WorkTool | null; text: string };
+/** A pasted text long and formal enough to be a notice rather than a question. */
+const looksLikeNotice = (text: string) => text.length >= 120 && text.split('\n').filter(line => line.trim()).length >= 3 && /제\s*목|수\s*신|기한|까지|바랍니다|통보|요청/.test(text);
+export const GENERAL_THREAD = 'general';
+const NO_CHAT: ChatMessage[] = [];
+export interface ChatMessage { id: string; from: 'user' | 'assistant'; text: string; at: string; answer?: Answer; planId?: string; files?: string[];
+  /** Which server functions stood behind this answer and what they returned (counts only). Sent back as history, never shown. */
+  trace?: string }
 /** Where the documents screen should open: a folder, or the folder of a file with that file selected. */
 export interface DocTarget { folderId?: string | null; documentId?: string }
 export type WorkPatch = Partial<Pick<Work, 'title' | 'kind' | 'dueDate' | 'description' | 'requester' | 'requirements' | 'memberIds' | 'customFields' | 'fields' | 'closedAt'>>;
@@ -37,6 +47,16 @@ interface WorkspaceValue {
   planDraft: ActionPlan | null;
   commandOpen: boolean;
   chat: ChatMessage[];
+  /** The conversation in view: the general one or a work's own. */
+  thread: string;
+  /** Threads that have messages, by id. */
+  threads: string[];
+  openThread: (id: string) => void;
+  /** Reads a notice the link carries and puts its project draft in the chat. */
+  takeNotice: (docNo: string) => Promise<void>;
+  /** Which notice the allocation tool is working on. */
+  toolRef: string | null;
+  openTool: (ref: string | null) => void;
   /** Work the opened invite link points at. */
   invite: Work | null;
   /** An invite link was opened but its work is not in this browser's data. */
@@ -47,6 +67,9 @@ interface WorkspaceValue {
   sendChat: (text: string, files?: File[]) => Promise<void>;
   askAssistant: (text: string) => void;
   clearChat: () => void;
+  /** Puts back what one batch of the assistant's changes did. False when that batch is no longer remembered. */
+  undoOps: (undoId: string) => Promise<boolean>;
+  canUndo: (undoId: string) => boolean;
   setView: (view: ViewId) => void;
   openWork: (id: string | null) => void;
   setCommandOpen: (open: boolean) => void;
@@ -85,7 +108,7 @@ export function useWorkspace(): WorkspaceValue {
 /** One write at a time: a second action waits for the user to retry instead of racing. */
 let saving = false;
 
-const VIEW_IDS: ViewId[] = ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'audit', 'settings'];
+const VIEW_IDS: ViewId[] = ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'allocation', 'audit', 'settings'];
 const NEW_WORK = /새\s*업무|새로운|준비|시작|접수|들어왔|받았|생겼|등록해|만들어/;
 
 function merge(previous: WorkspaceData, changes: Changes, meta?: Meta): WorkspaceData {
@@ -93,7 +116,7 @@ function merge(previous: WorkspaceData, changes: Changes, meta?: Meta): Workspac
   for (const [name, records] of Object.entries(changes) as [keyof Changes, { id: string }[]][]) {
     const merged = new Map((previous[name] as { id: string }[]).map(record => [record.id, record]));
     for (const record of records) merged.set(record.id, record);
-    (next as Record<string, unknown>)[name] = [...merged.values()];
+    (next as Record<string, unknown>)[name] = alive([...merged.values()] as { id: string; deletedAt?: string | null }[]);
   }
   if (changes.audit) next.audit = [...next.audit].sort((a, b) => b.at.localeCompare(a.at));
   if (meta?.settings) next.settings = meta.settings;
@@ -110,7 +133,37 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
   const [manualDraft, setManualDraft] = useState<ActionPlan | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [chat, setChat] = useState<ChatMessage[]>([]);
+  // Conversations stay for this browser tab (sessionStorage), one set for each portal account.
+  const chatKey = `buddy:chats:${seat.account.id}`;
+  const [chats, setChats] = useState<Record<string, ChatMessage[]>>(() => {
+    try { return JSON.parse(window.sessionStorage.getItem(chatKey) ?? '{}') as Record<string, ChatMessage[]>; } catch { return {}; }
+  });
+  useEffect(() => { try { window.sessionStorage.setItem(chatKey, JSON.stringify(chats)); } catch { /* storage full or off: the chat stays in memory */ } }, [chatKey, chats]);
+  // The demo was put back (here, in the portal tab or on the command line): conversations about the old data go too.
+  // Checked on load and whenever this tab is looked at again, so a reset pressed in the portal tab empties this one.
+  useEffect(() => {
+    const check = () => {
+      fetch('/api/backend/buddy/demo/state', { cache: 'no-store' }).then(response => (response.ok ? response.json() as Promise<{ reset_at: string }> : null)).then(state => {
+        if (!state) return;
+        const seen = window.sessionStorage.getItem('buddy:reset');
+        window.sessionStorage.setItem('buddy:reset', state.reset_at);
+        if (seen === null || seen === state.reset_at) return;
+        window.sessionStorage.removeItem(chatKey);
+        window.location.hash = '#/assistant';
+        window.location.reload();
+      }).catch(() => undefined);
+    };
+    const onShow = () => { if (document.visibilityState === 'visible') check(); };
+    check();
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', onShow);
+    return () => { window.removeEventListener('focus', check); document.removeEventListener('visibilitychange', onShow); };
+  }, [chatKey]);
+  const [thread, setThread] = useState(GENERAL_THREAD);
+  const [toolRef, setToolRef] = useState<string | null>(null);
+  // What each batch of the assistant's changes replaced, kept while the page is open so it can be put back.
+  const [undos, setUndos] = useState<Record<string, Changes>>({});
+  const chat = chats[thread] ?? NO_CHAT;
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [docTarget, setDocTarget] = useState<DocTarget | null>(null);
   const [today, setToday] = useState('');
@@ -286,14 +339,66 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       setPlanId(null);
     };
 
+    const setChat = (update: (previous: ChatMessage[]) => ChatMessage[]) => setChats(all => ({ ...all, [thread]: update(all[thread] ?? []) }));
+
+    // A notice in, a project draft out. The server reads the notice; the card is drawn here in the usual way.
+    const readNotice = async (body: { text?: string; doc_no?: string; name?: string }, files: { documentId: string; name: string; text: string }[] = []) => {
+      const found = await fetch('/api/backend/buddy/intake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(response => (response.ok ? response.json() as Promise<Intake> : null)).catch(() => null);
+      if (!found) return null;
+      const at = now();
+      const base = planFromSpec(found.card, found.title, today, at, data.settings.workFields, role);
+      const plan: ActionPlan = {
+        ...base, requirements: found.card.checklist, checklist: [], fields: base.fields.includes('requirements') ? base.fields : [...base.fields, 'requirements'], tool: found.tool, brief: { docNo: found.doc_no, source: found.source, conditions: found.conditions, ignored: found.ignored },
+        files: fileIntoFolders(files, base.folders),
+      };
+      if (files.length && !plan.fields.includes('documents')) plan.fields = [...plan.fields, 'documents'];
+      await commitQuietly({ plans: [plan], audit: [audit({ action: 'plan.draft', targetType: 'plan', targetId: plan.id, summary: '프로젝트 초안 · 받은 공문', result: 'ok' }, at)] });
+      if (data.settings.planMode === 'auto' && !plan.unresolved.length) void approvePlan(plan);
+      const reply: Answer = { intent: 'plan', text: found.text, items: [], lines: found.notes, suggestions: [], source: found.source === 'ai' ? 'openai' : 'local',
+        blocks: [{ type: 'brief', source: found.source, model: found.model, conditions: found.conditions, ignored: found.ignored }] };
+      return { reply, planId: plan.id };
+    };
+
+    // The assistant's changes to the workspace: run here, where the records are; saved; remembered for one-press undo.
+    const runOps = async (ops: Op[], tags: Tags): Promise<AnswerBlock> => {
+      const at = now();
+      const result = applyOps(data, ops, tags, { at, role, ownerId: me.id });
+      if (!result.lines.length) return { type: 'done', lines: [], failed: result.failed.length ? result.failed : ['바꾼 것이 없어요'], undoId: null };
+      const saved = await commitQuietly({ ...(result.changes as Changes), audit: result.lines.slice(0, 30).map((line, index) => audit({ action: 'ai.change', targetType: 'work', targetId: 'workspace', summary: `AI: ${line}`.slice(0, 120), result: 'ok' }, at, index)) });
+      if (!saved) return { type: 'done', lines: [], failed: ['저장하지 못했어요'], undoId: null };
+      const undoId = `undo-${Date.parse(at)}`;
+      setUndos(previous => ({ ...previous, [undoId]: result.undo as Changes }));
+      return { type: 'done', lines: result.lines, failed: result.failed, undoId };
+    };
+    const undoOps = async (undoId: string) => {
+      const kept = undos[undoId];
+      if (!kept) return false;
+      const at = now();
+      if (!await commitQuietly({ ...kept, audit: [audit({ action: 'ai.undo', targetType: 'work', targetId: 'workspace', summary: 'AI가 바꾼 것 되돌림', result: 'ok' }, at)] })) return false;
+      setUndos(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => id !== undoId)));
+      return true;
+    };
+
+    const takeNotice = async (docNo: string) => {
+      if (!canWork) return;
+      const at = now();
+      const read = await readNotice({ doc_no: docNo });
+      if (!read) { toast.danger('공문을 읽지 못했어요.'); return; }
+      setChat(previous => [...previous,
+        { id: `chat-${Date.parse(at)}-u`, from: 'user', text: `공문 ${docNo}`, at },
+        { id: `chat-${Date.parse(at)}-a`, from: 'assistant', text: read.reply.text, at: now(), answer: read.reply, planId: read.planId }]);
+    };
+
     const sendChat = async (input: string, files: File[] = []) => {
-      const text = input.trim().slice(0, 500);
+      const raw = input.trim();
+      const text = raw.slice(0, 500);
       if (!text && !files.length) return;
       const at = now();
       const stamp = Date.parse(at);
-      const push = (reply: Answer, replyPlanId?: string) => setChat(previous => [...previous,
+      const push = (reply: Answer, replyPlanId?: string, trace?: string) => setChat(previous => [...previous,
         { id: `chat-${stamp}-u`, from: 'user', text, at, files: files.map(file => file.name) },
-        { id: `chat-${stamp}-a`, from: 'assistant', text: reply.text, at: now(), answer: reply, planId: replyPlanId },
+        { id: `chat-${stamp}-a`, from: 'assistant', text: reply.text, at: now(), answer: reply, planId: replyPlanId, ...(trace ? { trace } : {}) },
       ]);
       if (!canWork) { push(answer(text || '문서', data, role, today)); return; }
 
@@ -301,6 +406,13 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       const active = data.plans.find(plan => plan.id === activeId && plan.status === 'draft');
       const added = files.length ? await toInbox(files) : [];
       const fileRefs = added.map(record => ({ documentId: record.id, name: record.name, text: record.text }));
+
+      // A pasted or uploaded notice becomes a project draft with what the notice says.
+      const noticeText = [raw, ...fileRefs.map(file => file.text ?? '')].find(looksLikeNotice);
+      if (noticeText) {
+        const read = await readNotice({ text: noticeText.slice(0, 6000), name: fileRefs[0]?.name }, fileRefs);
+        if (read) { push(read.reply, read.planId); return; }
+      }
 
       // An open draft card: the sentence edits that card unless it describes another work.
       if (active && !NEW_WORK.test(text)) {
@@ -317,25 +429,39 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       // BUDDY AI on the server: a language model when a key is set, otherwise rules for the scholarship questions.
       // It answers with a sentence plus things to put on the screen; when it does not take the sentence, the rules below do.
       if (text && !fileRefs.length) {
-        const open = data.tasks.filter(task => task.status !== 'done').slice(0, 25).map(task => `할 일: ${task.title}${task.dueDate ? ` (${task.dueDate})` : ''}`);
-        const coming = data.events.filter(event => event.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15).map(event => `일정: ${event.title} (${event.date})`);
+        // In a project's own conversation the model is told which project, and sees that project's tasks.
+        const project = data.works.find(work => work.id === thread);
+        const index = workspaceIndex(data, today, project?.id ?? null);
         const served = await fetch('/api/backend/buddy/assistant', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, digest: [...open, ...coming].join(' / ').slice(0, 2800),
-            history: chat.slice(-8).map(message => ({ role: message.from, text: message.text.slice(0, 1000) })).filter(turn => turn.text) }),
-        }).then(response => (response.ok ? response.json() as Promise<{ handled: boolean; source: 'openai' | 'local'; text: string; blocks: AnswerBlock[]; suggestions: string[] }> : null)).catch(() => null);
+          body: JSON.stringify({ message: text, digest: index.text.slice(0, 8800),
+            history: chat.slice(-8).map(message => ({ role: message.from, text: `${message.text.slice(0, 1000)}${message.trace ? `\n[함수 기록]\n${message.trace.slice(0, 2800)}` : ''}` })).filter(turn => turn.text) }),
+        }).then(response => (response.ok ? response.json() as Promise<{ handled: boolean; source: 'openai' | 'local'; text: string; blocks: AnswerBlock[]; suggestions: string[]; trace?: string }> : null)).catch(() => null);
         if (served?.handled) {
           const design = served.blocks.find(block => block.type === 'plan');
-          const blocks = served.blocks.filter(block => block.type !== 'plan');
+          const blocks: AnswerBlock[] = [];
+          let noticePlan: string | undefined;
+          for (const block of served.blocks) {
+            if (block.type === 'plan') continue;
+            if (block.type === 'ops') blocks.push(await runOps(block.ops, index.tags));
+            else if (block.type === 'take_notice') {
+              const read = await readNotice({ doc_no: block.doc_no });
+              if (read) { blocks.push(...(read.reply.blocks ?? [])); noticePlan = read.planId; }
+            } else blocks.push(block);
+          }
+          // What the screen actually did goes into the record too, so the model's next turn stands on it.
+          const done = blocks.flatMap(block => (block.type === 'done' ? [...block.lines, ...block.failed.map(line => `실패: ${line}`)] : []));
+          const trace = [served.trace ?? '', ...(done.length ? [`화면 실행 결과: ${done.join(' / ')}`] : [])].filter(Boolean).join('\n');
+          if (noticePlan) { push({ intent: 'plan', text: served.text, items: [], lines: [], suggestions: served.suggestions, blocks, source: served.source }, noticePlan, trace); return; }
           if (design?.type === 'plan') {
             const plan = planFromSpec(design.spec, text, today, at, data.settings.workFields, role);
             await commitQuietly({ plans: [plan], audit: [audit({ action: 'plan.draft', targetType: 'plan', targetId: plan.id, summary: '업무 카드 초안 · AI 설계', result: 'ok' }, at)] });
             const auto = data.settings.planMode === 'auto' && !plan.unresolved.length;
-            push({ intent: 'plan', text: served.text, items: [], lines: [], suggestions: auto ? [] : ['기한을 바꿔줘', '할 일 하나 추가해줘'], blocks, source: served.source }, plan.id);
+            push({ intent: 'plan', text: served.text, items: [], lines: [], suggestions: auto ? [] : ['기한을 바꿔줘', '할 일 하나 추가해줘'], blocks, source: served.source }, plan.id, trace);
             if (auto) void approvePlan(plan);
             return;
           }
-          push({ intent: 'list', text: served.text, items: [], lines: [], suggestions: served.suggestions, blocks, source: served.source });
+          push({ intent: 'list', text: served.text, items: [], lines: [], suggestions: served.suggestions, blocks, source: served.source }, undefined, trace);
           return;
         }
       }
@@ -520,12 +646,21 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       window.history.replaceState(null, '', '#/documents');
     };
 
-    const reset = async () => { await resetWorkspace(); window.location.hash = ''; window.location.reload(); };
+    // The whole demo back to where a rehearsal starts: the mock portal's data, every unit's BUDDY workspace, and this tab's conversations.
+    const reset = async () => {
+      const done = await fetch('/api/backend/buddy/demo/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(response => response.ok).catch(() => false);
+      if (!done) { toast.danger('되돌리지 못했어요. API 서버를 확인해 주세요.'); return; }
+      for (const key of Object.keys(window.sessionStorage)) if (key.startsWith('buddy:')) window.sessionStorage.removeItem(key);
+      window.location.hash = '#/assistant'; window.location.reload();
+    };
 
     return {
       data, today, role, seat, signOut, me, department, views, view, openWorkId, planDraft, commandOpen, chat,
       invite, inviteMissing: Boolean(inviteCode) && !invite, docTarget, openInDocuments, clearDocTarget: () => setDocTarget(null),
-      sendChat, askAssistant, clearChat: () => setChat([]),
+      sendChat, askAssistant, clearChat: () => setChat(() => []), undoOps, canUndo: (undoId: string) => undoId in undos,
+      thread, threads: Object.keys(chats).filter(id => chats[id].length > 0),
+      openThread: (id: string) => { setThread(id); if (views.includes('assistant')) setView('assistant'); },
+      takeNotice, toolRef, openTool: (ref: string | null) => { setToolRef(ref); setView('allocation'); },
       setView, openWork: setOpenWorkId, setCommandOpen,
       startManual: () => { if (canWork) { setPlanId(null); setManualDraft(blankPlan(now(), data.settings.workFields)); } },
       openPlan: (id: string) => { setManualDraft(null); setPlanId(id); }, closePlan: () => { setManualDraft(null); setPlanId(null); },
@@ -534,7 +669,7 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       addTask, setTaskStatus, addEvent, setDocumentKind, uploadFiles, createFolder, renameFolder, renameDocument, moveDocuments, logDownload,
       updateSettings, reset,
     };
-  }, [data, today, role, seat, signOut, view, openWorkId, manualDraft, planId, commandOpen, chat, inviteCode, docTarget, audit, commit, commitQuietly, commitNow, guarded]);
+  }, [data, today, role, seat, signOut, view, openWorkId, manualDraft, planId, commandOpen, chat, chats, thread, toolRef, undos, inviteCode, docTarget, audit, commit, commitQuietly, commitNow, guarded]);
 
   if (!value) return <>{fallback({ error })}</>;
   return <Context.Provider value={value}>{children}</Context.Provider>;

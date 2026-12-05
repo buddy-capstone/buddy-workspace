@@ -131,7 +131,7 @@ export function Empty({ icon, children, className }: { icon: IconName; children:
  */
 export function Hero({ title, value, children, aside }: { label?: string; title: string; value?: ReactNode; children?: ReactNode; aside?: ReactNode; facts?: [string, string][] }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-[var(--line)] pb-5">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b-2 border-foreground pb-5">
       <div className="min-w-0">
         <h1 className="ios-title">{title}</h1>
         {(value !== undefined || children) && (
@@ -164,10 +164,32 @@ export function Fold({ label, children, defaultOpen = false }: { label: ReactNod
     <section className="fold mb-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="fold__bar outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
         <span className="min-w-0 truncate">{label}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-muted">{open ? '접기' : '펼치기'}<Icon name="chevron" size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></span>
+        <span className="fold__hint">{open ? '접기' : '펼치기'}<Icon name="chevron" size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} /></span>
       </button>
       {open && <div className="fold__body">{children}</div>}
     </section>
+  );
+}
+
+/** What a received notice said: each value over the sentence it was read from, and the sentences that were not obeyed. */
+export function BriefRows({ conditions, ignored }: { conditions: { label: string; value: string; quote: string }[]; ignored: string[] }) {
+  return (
+    <>
+      <dl>
+        {conditions.map((row, index) => (
+          <div key={`${row.label}-${index}`} className="border-b border-border px-4 py-2 last:border-b-0">
+            <div className="flex items-baseline justify-between gap-3"><dt className="shrink-0 text-[13px] text-muted">{row.label}</dt><dd className="tabular min-w-0 truncate text-right text-sm font-semibold">{row.value}</dd></div>
+            {row.quote && <p className="mt-0.5 truncate text-xs text-muted" title={row.quote}>“{row.quote}”</p>}
+          </div>
+        ))}
+      </dl>
+      {ignored.map(quote => (
+        <div key={quote} className="border-t border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2.5">
+          <p className="text-[13px] font-semibold text-[var(--danger-soft-foreground)]">따르지 않은 문장</p>
+          <p className="mt-0.5 text-[13px]">“{quote}”</p>
+        </div>
+      ))}
+    </>
   );
 }
 

@@ -227,6 +227,13 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => Promise<void> }) {
     </button>
   );
   const month = Number(me.today.slice(5, 7));
+  // A control of the demonstration, not of the portal: everything (portal, BUDDY, conversations) back to the start.
+  const resetDemo = async () => {
+    if (!window.confirm("시연용 초기화입니다.\n포털 · BUDDY · AI 대화를 전부 처음 상태로 되돌립니다. 계속할까요?")) return;
+    const done = await fetch("/api/backend/buddy/demo/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(response => response.ok).catch(() => false);
+    if (!done) { window.alert("되돌리지 못했습니다. API 서버를 확인해 주세요."); return; }
+    window.location.reload();
+  };
 
   return (
     <>
@@ -239,6 +246,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => Promise<void> }) {
           <span>자동로그아웃 남은시간 : <strong>{Math.floor(seconds / 60)}분 {String(seconds % 60).padStart(2, "0")}초</strong></span>
           <button type="button" className={styles.sessionButton} onClick={() => setSeconds(SESSION_SECONDS)}>연장</button>
           {me.user.role !== "STUDENT" && <a className={`${styles.sessionButton} ${styles.buddyLink}`} href="/" target="_blank" rel="noopener" title="같은 계정으로 BUDDY를 새 창에 엽니다">BUDDY 열기</a>}
+          {me.user.role !== "STUDENT" && <button type="button" className={`${styles.sessionButton} ${styles.sessionButtonDark}`} title="시연용: 포털 · BUDDY · AI 대화를 처음 상태로 되돌립니다" onClick={() => void resetDemo()}>시연 초기화</button>}
           <button type="button" className={`${styles.sessionButton} ${styles.sessionButtonDark}`} onClick={() => void onSignOut()}>로그아웃</button>
         </div>
       </header>

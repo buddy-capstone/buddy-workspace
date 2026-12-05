@@ -46,7 +46,7 @@ export function DocumentsView() {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [showOld, setShowOld] = useState(false);
   const [layout, setLayout] = useState<'list' | 'grid'>('list');
-  const [details, setDetails] = useState(true);
+  const [details, setDetails] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);

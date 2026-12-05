@@ -73,10 +73,11 @@ def test_every_read_interface_answers_and_is_logged(client):
     roster = next(row for row in documents if row["kind"] == "ROSTER")
     assert get(f"/edocs/{roster['doc_no']}/rows")["rows"]
     assert client.get("/api/v1/link/edocs/없는문서/rows", headers=OFFICER).status_code == 404
+    assert client.get("/api/v1/buddy/allocation", headers=OFFICER).status_code == 200   # R9, the fund notice
     candidates = client.get("/api/v1/buddy/vouchers/candidates", headers=OFFICER).json()
     assert len(candidates["awards"]) == 11 and not any("account" in key for key in candidates["awards"][0])
     status = {item["interface"]: item for item in get("/status")["interfaces"]}
-    assert set(status) == {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"}
+    assert set(status) == {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"}
     assert all(item["reads"] >= 1 and item["last_actor"] == "김하늘" for item in status.values())
     db = sqlite3.connect(client.db_path)
     try:

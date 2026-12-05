@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "BUDDY · 문서·업무 워크스페이스",
-  description: "업무를 설명하면 카드·일정·문서 폴더를 준비하는 합성자료 데모. 장학 업무를 접수부터 모의 지급 대사까지 처리합니다.",
+  description: "포털 옆에서 장학 담당자의 준비·확인 작업을 대신하는 합성자료 데모. 결과는 포털 연계함으로 보내고, 확정·결재·지급은 포털에서 사람이 합니다.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

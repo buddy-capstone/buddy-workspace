@@ -89,7 +89,7 @@ export function RegionalView() {
   const gradesInput = useRef<HTMLInputElement>(null);
   const infoInput = useRef<HTMLInputElement>(null);
 
-  const loadSent = useCallback(() => api<{ items: (Sent & { kind: string; doc_no: string | null })[] }>('/api/backend/link/inbox').then(list => setSent(list.items.filter(item => item.kind === 'AWARD_ROSTER' && !item.doc_no))).catch(() => undefined), []);
+  const loadSent = useCallback(() => api<{ items: (Sent & { kind: string; doc_no: string | null; code: string | null })[] }>('/api/backend/link/inbox').then(list => setSent(list.items.filter(item => item.kind === 'AWARD_ROSTER' && !item.doc_no && item.code === 'E104'))).catch(() => undefined), []);
   useEffect(() => {
     void loadSent();
     // Importing or returning happens in the portal, usually in another tab.

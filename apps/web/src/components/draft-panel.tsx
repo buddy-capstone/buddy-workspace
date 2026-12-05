@@ -14,14 +14,14 @@ import { api, useLinked } from './linked';
  * Nothing is sent from here: the text is copied into the portal or a message.
  */
 
-export type DraftKind = 'roster-return' | 'account-office' | 'account-student' | 'recheck-student' | 'deadline-request';
+export type DraftKind = 'roster-return' | 'account-office' | 'account-student' | 'recheck-student' | 'deadline-request' | 'allocation-brief';
 type Saved = { body: string; fingerprint: string; saved_at: string; saved_by: string; stale: boolean };
 type Draft = {
   kind: DraftKind; kind_label: string; ref: string; title: string; to: string; body: string; checks: string[]; sources: string[];
   fingerprint: string; saved: Saved | null; can_edit: boolean; made_at: string;
 };
 
-const SOURCES: Record<string, string> = { R1: '학적', R2: '기수혜', R3: '계좌', R5: '예산', R6: '결의', R7: '받은 명단', R8: '등록 장학생', E2: '금액 변경' };
+const SOURCES: Record<string, string> = { R1: '학적', R2: '기수혜', R3: '계좌', R5: '예산', R6: '결의', R7: '받은 명단', R8: '등록 장학생', R9: '기금 공문', E2: '금액 변경' };
 const CLOCK = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 export function DraftPanel({ kind, refId, params, onClose }: { kind: DraftKind; refId: string; params?: Record<string, string>; onClose: () => void }) {

@@ -99,7 +99,7 @@ try {
   assert.equal((await (await press(`screens/${menuOf('장학생 생성')}/actions/save`, { values })).json()).saved, 45);
   assert.equal((await (await press(`screens/${menuOf('일괄 등록')}/actions/register`, { values })).json()).registered, 45);
   assert.equal((await (await fetch(`${web}/api/backend/link/inbox`, { headers: { cookie } })).json()).items[0].status, 'IMPORTED');
-  assert.equal((await (await fetch(`${web}/api/backend/link/status`, { headers: { cookie } })).json()).interfaces.length, 8);
+  assert.equal((await (await fetch(`${web}/api/backend/link/status`, { headers: { cookie } })).json()).interfaces.length, 9);
   const admin = (await signIn('U-IT')).headers.get('set-cookie').split(';')[0];
   const refused = await fetch(`${web}/api/backend/portal/screens/${ledger.id}`, { headers: { cookie: admin } });
   assert.equal(refused.status, 403);
@@ -128,7 +128,7 @@ try {
   assert.equal(JSON.parse(tracked).total, 107);
   assert.ok(!tracked.includes('7890'));
   const todo = (await (await buddy('today')).json()).items;
-  assert.deepEqual(todo.filter(entry => entry.tone === 'must').map(entry => entry.key), ['deadline', 'roster', 'recheck']);
+  assert.deepEqual(todo.filter(entry => entry.tone === 'must').map(entry => entry.key), ['deadline', 'roster', 'recheck', 'allocation']);
   assert.equal(todo.find(entry => entry.key === 'tie').tone, 'done');
   stop(apiProcess);
   await new Promise(resolve => apiProcess.exitCode !== null ? resolve() : apiProcess.once('exit', resolve));

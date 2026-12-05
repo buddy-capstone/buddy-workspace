@@ -68,7 +68,7 @@ pnpm.cmd lint:api
 pnpm.cmd test:api
 pnpm.cmd build:api
 pnpm.cmd test:connected  # build:web 뒤에. 3107, 8107 포트가 비어 있어야 한다
-pnpm.cmd demo:verify     # 데모 DB 검증 64개
+pnpm.cmd demo:verify     # 데모 DB 검증 67개
 ```
 
 바꾼 부분과 관련된 검사만 돌린다. CI(`.github/workflows/ci.yml`)는 PR과 main push에서 `web`, `api` 두 작업을 돌린다.

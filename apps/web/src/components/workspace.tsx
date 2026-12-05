@@ -17,6 +17,7 @@ import { RecheckView } from './recheck-view';
 import { RegionalView } from './regional-view';
 import { RosterView } from './roster-view';
 import { ScholarshipHub } from './scholarship-hub';
+import { AllocationView } from './allocation-view';
 import { SemesterView } from './semester-view';
 import { SettingsView } from './settings-view';
 import { TasksView } from './tasks-view';
@@ -39,6 +40,7 @@ const NAV: Record<ViewId, { label: string; icon: IconName }> = {
   recheck: { label: '재처리', icon: 'refresh' },
   deadlines: { label: '지급 기한', icon: 'clock' },
   semester: { label: '학기 설정', icon: 'tag' },
+  allocation: { label: '긴급 배분', icon: 'database' },
   audit: { label: '이력', icon: 'history' },
   settings: { label: '설정', icon: 'settings' },
 };
@@ -179,6 +181,7 @@ function Shell() {
         {view === 'recheck' && <RecheckView />}
         {view === 'deadlines' && <DeadlinesView />}
         {view === 'semester' && <SemesterView />}
+        {view === 'allocation' && <AllocationView />}
         {view === 'audit' && <AuditView />}
         {view === 'settings' && <SettingsView onReset={() => setResetOpen(true)} />}
       </main>
@@ -319,7 +322,7 @@ function ProfileMenu({ compact = false, collapsed = false, onReset }: { compact?
           <Dropdown.Item id="portal" textValue="머전대학교 포털 열기"><Icon name="building" size={16} className="text-muted" />머전대학교 포털 열기</Dropdown.Item>
           <Dropdown.Item id="settings" textValue="설정"><Icon name="settings" size={16} className="text-muted" />설정<Kbd className="ml-auto">Ctrl ,</Kbd></Dropdown.Item>
           {views.includes('audit') ? <Dropdown.Item id="audit" textValue="이력"><Icon name="history" size={16} className="text-muted" />이력</Dropdown.Item> : null}
-          <Dropdown.Item id="reset" textValue="데모 데이터 초기화"><Icon name="reset" size={16} className="text-muted" />데모 데이터 초기화</Dropdown.Item>
+          <Dropdown.Item id="reset" textValue="시연 처음으로 되돌리기"><Icon name="reset" size={16} className="text-muted" />시연 처음으로 되돌리기</Dropdown.Item>
           <Dropdown.Item id="signout" textValue="로그아웃"><Icon name="lock" size={16} className="text-muted" />로그아웃</Dropdown.Item>
         </Dropdown.Menu>
       </Dropdown.Popover>
@@ -329,10 +332,11 @@ function ProfileMenu({ compact = false, collapsed = false, onReset }: { compact?
 
 function ResetDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { reset } = useWorkspace();
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog title="데모 데이터 초기화" open={open} onClose={onClose} size="sm"
-      footer={<><Button variant="tertiary" onPress={onClose}>취소</Button><Button variant="danger" onPress={() => void reset()}>초기화</Button></>}>
-      <p className="text-sm">우리 부서의 업무·문서·이력을 모두 지우고 처음 상태로 되돌려요. 포털 자료는 바뀌지 않아요. 되돌릴 수 없어요.</p>
+    <Dialog title="시연 처음으로 되돌리기" open={open} onClose={onClose} size="sm"
+      footer={<><Button variant="tertiary" onPress={onClose}>취소</Button><Button variant="danger" isDisabled={busy} onPress={() => { setBusy(true); void reset().finally(() => setBusy(false)); }}>{busy ? '되돌리는 중' : '되돌리기'}</Button></>}>
+      <p className="text-sm">포털 · BUDDY · AI 대화를 전부 처음 상태로 되돌려요. 모든 부서에 적용되고 되돌릴 수 없어요.</p>
     </Dialog>
   );
 }

@@ -277,6 +277,13 @@ def verify(path: Path | None = None) -> list[Check]:
             SELECT COUNT(*) FROM portal_edocs e WHERE e.kind = 'NEW_SCHOLARSHIP'
               AND NOT EXISTS (SELECT 1 FROM portal_scholarship_codes c WHERE c.name = e.scholarship_hint)""") == 2)
 
+        # The fund notice: money with a deadline and no procedure (feature 7)
+        fund = db.execute("SELECT doc_no, body, scholarship_hint, dated_on FROM portal_edocs WHERE kind = 'FUND_NOTICE'").fetchall()
+        check("fund.one_notice_with_body", len(fund) == 1 and f"{spec.FUND_AMOUNT:,}원" in fund[0][1]
+              and "2026. 4. 15." in fund[0][1] and fund[0][2] == spec.FUND_NAME and fund[0][3] < spec.DEMO_TODAY < spec.FUND_DEADLINE)
+        check("fund.name_not_registered_yet", one("SELECT COUNT(*) FROM portal_scholarship_codes WHERE name = ?", spec.FUND_NAME) == 0)
+        check("fund.only_fund_notices_keep_a_body", one("SELECT COUNT(*) FROM portal_edocs WHERE body IS NOT NULL AND kind <> 'FUND_NOTICE'") == 0)
+
         # Portal accounts
         check("users.every_role", one("SELECT COUNT(DISTINCT role) FROM portal_users") == 7)
         check("users.admin_sees_no_scholarship_menu", one("""

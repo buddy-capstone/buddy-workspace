@@ -20,6 +20,7 @@ INTERFACES = {
     "R1": "학생 기본·학적", "R2": "등록금·기수혜·국가장학금 구간", "R3": "계좌 미입력", "R4": "신입생 고교 성적 원자료",
     "R5": "장학금 명칭 코드·예산", "R6": "지출결의 상태", "R7": "받은 전자문서와 첨부 명단",
     "R8": "일괄 등록된 장학생과 근거 공문 목록",
+    "R9": "기금 배정 통보 공문의 본문",
 }
 
 
@@ -181,6 +182,27 @@ def received_documents(db: sqlite3.Connection, actor: str, *, unit_id: str) -> l
         "ORDER BY e.dated_on DESC, e.doc_no", (unit_id,))]
     log(db, "R7", actor, len(rows))
     return rows
+
+
+def fund_notices(db: sqlite3.Connection, actor: str, *, unit_id: str) -> list[dict]:
+    """R9. Fund notices the caller's unit received, with their text. The only kind of document whose body is read:
+    it tells the office how much to hand out by when, and names no student."""
+    rows = [dict(row) for row in db.execute(
+        "SELECT e.doc_no, e.title, u.name AS sender, e.sender_unit_id, e.dated_on, e.scholarship_hint, e.body "
+        "FROM portal_edocs e JOIN portal_units u ON u.id = e.sender_unit_id "
+        "WHERE e.receiver_unit_id = ? AND e.kind = 'FUND_NOTICE' AND e.body IS NOT NULL ORDER BY e.dated_on DESC, e.doc_no", (unit_id,))]
+    log(db, "R9", actor, len(rows))
+    return rows
+
+
+def awards_by_code(db: sqlite3.Connection, actor: str, *, term: str | None = None) -> dict[str, list[str]]:
+    """R2. For each student, the scholarship codes on the ledger this term. Codes only: no amounts, no accounts."""
+    found: dict[str, list[str]] = {}
+    for row in db.execute("SELECT student_no, scholarship_code FROM portal_awards WHERE term_id = ? ORDER BY student_no, scholarship_code",
+                          (term or current_term(db),)):
+        found.setdefault(row[0], []).append(row[1])
+    log(db, "R2", actor, len(found))
+    return found
 
 
 def document_rows(db: sqlite3.Connection, actor: str, *, unit_id: str, doc_no: str) -> list[dict] | None:

@@ -28,6 +28,7 @@ KINDS = {
     "account-student": "학생 안내",
     "recheck-student": "회수 안내",
     "deadline-request": "결재 요청",
+    "allocation-brief": "심의 안건",
 }
 EDIT_ROLES = {"SCHOLARSHIP_OFFICER", "NATIONAL_AID_OFFICER"}
 MAX_BODY = 20_000

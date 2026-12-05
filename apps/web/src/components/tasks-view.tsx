@@ -7,7 +7,7 @@ import type { ActionPlan } from '@/lib/core/planner.ts';
 import { memberById, roleInfo } from '@/lib/core/roles.ts';
 import { WORK_KIND_LABELS, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
 import { FileGlyph } from './file-glyph';
-import { AvatarStack, Dialog, Empty, Icon, inlineBase, inlineInput, Segmented, TaskStatusIcon } from './ui';
+import { AvatarStack, Badge, BriefRows, Dialog, Empty, Fold, Icon, inlineBase, inlineInput, Segmented, TaskStatusIcon } from './ui';
 import { AttachButton, CardFields, CommitInput, FieldMenu, newCustomField, type CardValue } from './work-card';
 import { useWorkspace } from './workspace-context';
 
@@ -115,7 +115,7 @@ export function TasksView() {
 
 function Column({ label, count, progress, children }: { label: string; count: number; progress: Progress | 'draft'; children: ReactNode }) {
   return (
-    <section aria-label={label} className="flex w-[280px] shrink-0 flex-col gap-2 rounded-2xl bg-block-strong/60 p-2">
+    <section aria-label={label} className="flex w-[280px] shrink-0 flex-col gap-2 rounded-2xl border border-[var(--line)] bg-block-strong/60 p-2">
       <h2 className="flex h-8 items-center gap-2 px-2 text-[13px] font-medium"><ProgressDot progress={progress} />{label}<span className="tabular font-semibold text-accent">{count}건</span></h2>
       {children}
     </section>
@@ -138,7 +138,7 @@ function WorkCard({ work, tasks, documents, today, onOpen }: { work: Work; tasks
   const conditions = work.requirements.length;
   return (
     <button type="button" onClick={onOpen} aria-label={`${work.title} 열기`}
-      className="flex flex-col gap-2.5 rounded-2xl bg-surface p-3.5 text-left outline-none transition-shadow hover:shadow-soft focus-visible:ring-2 focus-visible:ring-accent">
+      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-surface p-3.5 text-left outline-none transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent">
       <strong className="line-clamp-2 text-sm font-medium leading-snug">{work.title}</strong>
       <Bar done={done} total={tasks.length} />
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
@@ -166,7 +166,7 @@ function DraftCard({ plan, onOpen }: { plan: ActionPlan; onOpen: () => void }) {
 }
 
 function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBack: () => void }) {
-  const { data, today, me, setTaskStatus, addTask, updateWork, uploadFiles, openInDocuments } = useWorkspace();
+  const { data, today, me, setTaskStatus, addTask, updateWork, uploadFiles, openInDocuments, openThread, openTool, views } = useWorkspace();
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
   const [handover, setHandover] = useState(false);
@@ -226,6 +226,18 @@ function WorkPage({ work, tasks, onBack }: { work: Work; tasks: TaskCard[]; onBa
           {tasks.length > 0 && <span className="tabular">· 할 일 {done}/{tasks.length}</span>}
           {work.source === 'ai' && <span>· AI 초안으로 만듦</span>}
         </p>
+
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          {work.tool && views.includes('allocation') && <button type="button" onClick={() => openTool(work.tool!.ref)} className="act act--primary"><Icon name="database" size={16} />배분 도구 열기</button>}
+          {views.includes('assistant') && <button type="button" onClick={() => openThread(work.id)} className="act act--soft"><Icon name="chat" size={16} />AI 대화</button>}
+        </div>
+        {work.brief && (
+          <Fold label={<span className="flex items-center gap-2">공문에서 읽은 것 {work.brief.conditions.length}건
+            <Badge tone={work.brief.source === 'ai' ? 'wait' : 'done'}>{work.brief.source === 'ai' ? 'AI' : '규칙'}</Badge>
+            {work.brief.ignored.length > 0 && <Badge tone="check">따르지 않은 문장 {work.brief.ignored.length}건</Badge>}</span>}>
+            <div className="-mx-5 -my-4"><BriefRows conditions={work.brief.conditions} ignored={work.brief.ignored} /></div>
+          </Fold>
+        )}
 
         <CardFields value={value} today={today} checkable onPatch={(patch, text) => void save(patch, text)}
           membersExtra={<Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs text-muted" onPress={copyInvite}><Icon name="link" size={14} />초대 링크 복사</Button>}

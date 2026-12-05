@@ -28,7 +28,7 @@ PAY_TYPES = {"CASH": "개인계좌지급", "TUITION_WAIVER": "고지서감면", 
 AWARD_STATUS = {"CREATED": "생성", "REGISTERED": "일괄등록", "RESOLVED": "결의", "PAID": "지급완료"}
 RESOLUTION_STATUS = {"DRAFT": "작성중", "SUBMITTED": "결재중", "APPROVED": "결재완료", "PAID": "지급", "CONFIRMED": "확정"}
 EDOC_KINDS = {"PAYMENT_BASIS": "지급 품의", "ROSTER": "장학생 추천", "COMPLETION_LIST": "이수 명단",
-              "NEW_SCHOLARSHIP": "장학금 신설", "REORG_NOTICE": "학과 개편", "BUDGET_NOTICE": "예산 통보", "RAW_DATA": "자료 송부"}
+              "NEW_SCHOLARSHIP": "장학금 신설", "REORG_NOTICE": "학과 개편", "BUDGET_NOTICE": "예산 통보", "RAW_DATA": "자료 송부", "FUND_NOTICE": "기금 배정"}
 PREVIEW_ROWS = 300
 EDOC_STATUS = {"IN_PROGRESS": "결재중", "APPROVED": "결재완료"}
 STUDENT_STATUS = {"ENROLLED": "재학", "LEAVE": "휴학", "WITHDRAWN": "자퇴"}
@@ -461,13 +461,19 @@ def raw_grades(db: sqlite3.Connection, doc: sqlite3.Row, everything: bool) -> di
 def attachment(db: sqlite3.Connection, user: sqlite3.Row, doc_no: str, everything: bool = False) -> dict | None:
     """Rows of a list attached to a document the caller's unit sent or received."""
     doc = db.execute(
-        "SELECT e.doc_no, e.title, e.kind, e.dated_on, e.attachment_name, COALESCE(e.scholarship_hint, '') AS hint, u.name AS sender "
+        "SELECT e.doc_no, e.title, e.kind, e.dated_on, e.attachment_name, COALESCE(e.scholarship_hint, '') AS hint, u.name AS sender, e.body "
         "FROM portal_edocs e JOIN portal_units u ON u.id = e.sender_unit_id "
         "WHERE e.doc_no = ? AND ? IN (e.receiver_unit_id, e.sender_unit_id)", (doc_no, user["unit_id"])).fetchone()
     if doc is None or not doc["attachment_name"]:
         return None
     if doc["kind"] == "RAW_DATA":
         return raw_grades(db, doc, everything)
+    if doc["kind"] == "FUND_NOTICE":
+        # The document itself, one line per row, so it opens in the same grid as a list.
+        lines = [{"text": line} for line in (doc["body"] or "").splitlines()]
+        return {"doc_no": doc["doc_no"], "title": doc["title"], "sender": doc["sender"], "file_name": doc["attachment_name"],
+                "hint": doc["hint"], "columns": [column("text", "본문")], "rows": lines, "total": len(lines), "truncated": False,
+                "summary": count_summary(len(lines), None, "줄")}
     rows = [dict(row) for row in db.execute(
         "SELECT line_no, student_no, name, dept_name, amount, note FROM portal_edoc_rows WHERE doc_no = ? ORDER BY line_no",
         (doc_no,))]

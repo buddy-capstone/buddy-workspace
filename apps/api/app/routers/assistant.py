@@ -13,12 +13,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai import openai
-from app.buddy import assistant, regional, semester, voucher
-from app.core.config import Settings
+from app.ai import llm
+from app.buddy import allocation, assistant, regional, semester, voucher
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.link import inbox, reads
+from app.routers import allocation as fund
 from app.routers import buddy
 from app.routers.portal import User
 
@@ -27,11 +27,11 @@ router = APIRouter(prefix="/api/v1/buddy/assistant", tags=["assistant"])
 ROLE_LABELS = {"SCHOLARSHIP_OFFICER": "장학 담당", "NATIONAL_AID_OFFICER": "국가장학 담당", "TEAM_MANAGER": "팀장",
                "UNIT_STAFF": "부서 담당", "FINANCE": "재무 담당", "IT_ADMIN": "전산 관리자"}
 TABLE_ROWS = 300
-MAX_ROUNDS = 4
+MAX_ROUNDS = 6
 
-OFFICE_PROMPTS = ["지금 남은 처리 알려줘", "가장 급한 업무가 뭐야?", "등록금 범위 넘은 사람 조회", "계좌 없는 학생 학과별로 정리해줘",
+OFFICE_PROMPTS = ["포털에서 새로 온 공문 있어?", "지금 남은 처리 알려줘", "가장 급한 업무가 뭐야?", "받은 문서함 정리해줘", "등록금 범위 넘은 사람 조회", "계좌 없는 학생 학과별로 정리해줘",
                   "국가장학금 1유형 중 가상계좌 없는 사람", "부서 명단에서 확인할 행 보여줘", "지출결의서 초안 포털로 보내줘", "학기 설정 초안 포털로 보내줘"]
-COMMON_PROMPTS = ["오늘 할 일 알려줘", "이번 주 마감 뭐 있어?", "새 업무 카드 만들어줘"]
+COMMON_PROMPTS = ["오늘 할 일 알려줘", "이번 주 마감 뭐 있어?", "받은 문서함 정리해줘", "새 업무 카드 만들어줘"]
 CARD_PROMPTS = ["교내 경진대회 수상 장학금 업무가 새로 들어왔어. 4월 10일까지야", "성적우수장학금 선발 업무 카드 짜줘"]
 
 
@@ -236,7 +236,7 @@ def prepare_send(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
         note += f" {', '.join(left['held'])} 제외(예산·코드 확인)." if left["held"] else ""
         return answer(bool(ready), f"{len(ready)}개 부서 · {people}명 · {won(amount)}", note.strip() if ready else "보낼 명단이 없어요.",
                       {"rosters": len(ready), "people": people, "amount": amount, **left})
-    already = next((item for item in inbox.mine(db, user) if item["kind"] == "AWARD_ROSTER" and not item["doc_no"] and item["status"] != "RETURNED"), None)
+    already = next((item for item in inbox.mine(db, user) if item["kind"] == "AWARD_ROSTER" and item["code"] == buddy.REGIONAL_CODE and not item["doc_no"] and item["status"] != "RETURNED"), None)
     if already:
         return answer(False, f"{already['row_count']}명", "이미 포털로 보냈어요.", {})
     summary = regional_result(db, user)["summary"]
@@ -257,13 +257,94 @@ def design_work_card(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> d
             "blocks": [{"type": "plan", "spec": spec}], "say": "업무 카드 초안이에요.", "suggest": []}
 
 
-FUNCTIONS = {"get_todo": get_todo, "get_deadlines": get_deadlines, "find_students": find_students, "prepare_send": prepare_send,
+def change_workspace(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
+    """Changes to works, tasks, events, folders and documents. They are run on the user's screen, where the workspace is;
+    here they are only checked for shape. Nothing in the university system is touched."""
+    ops = assistant.clean_ops(args.get("ops"))
+    if not ops:
+        return {"model": {"error": "실행할 수 있는 항목이 없다. op와 이름표를 확인한다."}, "blocks": [], "say": "무엇을 바꿀지 알아듣지 못했어요.", "suggest": []}
+    return {"model": {"accepted": len(ops), "note": "화면에서 바로 실행되고 결과가 '실행 결과'로 보인다. 목록에 없는 이름표는 화면이 건너뛴다."},
+            "blocks": [{"type": "ops", "ops": ops}], "say": f"{len(ops)}건을 처리했어요.", "suggest": []}
+
+
+def open_screen(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
+    view = args.get("view")
+    if view not in assistant.VIEWS or (view in assistant.OFFICE_VIEWS and user["role"] not in reads.READ_ROLES):
+        return {"model": {"error": "열 수 없는 화면"}, "blocks": [], "say": "그 화면은 열 수 없어요.", "suggest": []}
+    return {"model": {"button_shown": view}, "blocks": [open_button(view, "화면 열기")], "say": "버튼을 누르면 열려요.", "suggest": []}
+
+
+def get_notices(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
+    items = [{"doc_no": item["doc_no"], "title": item["title"], "sender": item["sender"], "dated_on": item["dated_on"]} for item in fund.all_notices(db, user)]
+    say = f"기금 공문이 {len(items)}건 있어요." if items else "기금 공문이 없어요."
+    return {"model": {"notices": items, "note": "프로젝트로 만들었는지는 '업무 공간 목록'의 업무 제목으로 판단한다."}, "blocks": [], "say": say,
+            "suggest": ["이 공문을 프로젝트로 만들어줘"] if items else []}
+
+
+def pick_notice(db: sqlite3.Connection, user: sqlite3.Row, wanted: str) -> dict | None:
+    """The notice a model means. Its number may come back with the digits masked (earlier turns are scrubbed), so a
+    number that does not match is read by the part before the digits, and a lone notice needs no number at all."""
+    every = fund.all_notices(db, user)
+    exact = next((item for item in every if item["doc_no"] == wanted), None)
+    if exact or not every:
+        return exact
+    head = wanted.split("[")[0].rstrip("-0123456789 ")
+    close = [item for item in every if head and item["doc_no"].startswith(head)]
+    return close[0] if len(close) == 1 else every[0] if len(every) == 1 else None
+
+
+def make_project(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
+    notice = pick_notice(db, user, str(args.get("doc_no") or "")[:60])
+    if notice is None:
+        return {"model": {"error": "그 번호의 공문이 없다. get_notices로 번호를 확인한다."}, "blocks": [], "say": "그 공문을 찾지 못했어요.", "suggest": []}
+    return {"model": {"shown_on_screen": "공문에서 읽은 조건과 업무 카드 초안이 화면에 나온다. 사용자가 [업무 만들기]를 누르면 프로젝트가 된다.",
+                      "doc_no": notice["doc_no"], "title": notice["title"]},
+            "blocks": [{"type": "take_notice", "doc_no": notice["doc_no"]}], "say": "공문을 읽어 프로젝트 초안을 만들었어요.", "suggest": ["이 공문 어떻게 나누면 좋을까?"]}
+
+
+def get_allocation(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> dict:
+    """The plans of one fund notice as counts and totals. A criterion in words is turned into a plan by rule code."""
+    wanted = pick_notice(db, user, str(args.get("doc_no") or "")[:60]) if args.get("doc_no") else None
+    found = fund.board(db, user, wanted["doc_no"] if wanted else None, use_model=False)
+    if found is None:
+        return {"model": {"error": "기금 공문이 없다"}, "blocks": [], "say": "기금 공문이 없어요.", "suggest": []}
+    plans, note = list(found["plans"]), None
+    criteria = " ".join(str(args.get("criteria") or "").split())[:200]
+    if criteria:
+        recommended = found["recommended"]
+        start = found["chosen"] or (plans[recommended["index"]] if recommended else plans[0])
+        base = fund.spec_of(start["spec"], found["reading"], found["codes"])
+        made = allocation.spec_from_words(criteria, base, cap=fund.limits(found["reading"])[1], codes=found["codes"])
+        if made is None:
+            note = "그 기준은 규칙이 알아듣지 못했다. 배분 도구의 '기준 바꾸기'에 적어 보라고 안내한다."
+        else:
+            names = {code["code"]: code["name"] for code in found["codes"]}
+            custom = fund.plan_of(fund.people(db, user), made, found["reading"], names, plan_id="custom", label="직접 정한 기준")
+            plans = [plan for plan in plans if plan["id"] != "custom"] + [custom]
+            if user["role"] in inbox.WRITE_ROLES:
+                fund.remember(db, user, f"allocation:plan:{found['notice']['doc_no']}", {**found["kept"], "custom": custom["spec"]})
+    budget, cap = fund.limits(found["reading"])
+    recommended, timeline = found["recommended"], found["timeline"]
+    best = plans[recommended["index"]] if recommended else None
+    model = {"doc_no": found["notice"]["doc_no"], "title": found["notice"]["title"], "budget": budget, "cap_per_person": cap, "deadline": found["deadline"],
+             "start_by": timeline["start_by"] if timeline else None, "slack_working_days": timeline["slack"] if timeline else None,
+             "stage": found["progress"]["stage"], "chosen": found["chosen"]["label"] if found["chosen"] else None,
+             "recommended": {"label": best["label"], "reasons": recommended["reasons"]} if best else None,
+             "ignored_sentences": [item["quote"] for item in found["reading"]["ignored"]],
+             "plans": [allocation.digest(plan) | {"by_bracket": None} for plan in plans], **({"note": note} if note else {})}
+    say = f"배분안 {len(plans)}개를 비교했어요." + (f" 추천은 {best['label']}({best['recipients']:,}명)이에요." if best else "")
+    return {"model": model, "blocks": [{"type": "action", "kind": "tool", "ref": found["notice"]["doc_no"], "label": "배분 도구 열기"}], "say": say,
+            "suggest": ["2구간 이하 신입생만 50만원씩 주면?", "심의 안건 초안 보여줘"]}
+
+
+FUNCTIONS = {"change_workspace": change_workspace, "open_screen": open_screen, "get_notices": get_notices, "make_project": make_project,
+             "get_allocation": get_allocation, "get_todo": get_todo, "get_deadlines": get_deadlines, "find_students": find_students, "prepare_send": prepare_send,
              "design_work_card": design_work_card}
 
 
 def call(db: sqlite3.Connection, user: sqlite3.Row, name: str, args: dict, office: bool) -> dict:
     """Runs one function for this caller. Scholarship functions follow the caller's portal rights, whoever asks for them."""
-    if name not in FUNCTIONS or (not office and name != "design_work_card"):
+    if name not in FUNCTIONS or (not office and name not in assistant.COMMON):
         return {"model": {"error": "쓸 수 없는 기능"}, "blocks": [], "say": "그 기능은 쓸 수 없어요.", "suggest": []}
     try:
         return FUNCTIONS[name](db, user, args if isinstance(args, dict) else {})
@@ -275,29 +356,30 @@ def call(db: sqlite3.Connection, user: sqlite3.Row, name: str, args: dict, offic
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["user", "assistant"]
-    text: str = Field(max_length=1200)
+    text: str = Field(max_length=4000)
 
 
 class Ask(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=500)
     history: list[Turn] = Field(default_factory=list, max_length=12)
-    digest: str = Field(default="", max_length=3000)
+    digest: str = Field(default="", max_length=9000)
 
 
 def with_model(db: sqlite3.Connection, user: sqlite3.Row, body: Ask, office: bool) -> dict:
     codes = reads.scholarship_codes(db, user["id"]) if office else []
-    messages = [{"role": "system", "content": assistant.system_prompt(
-        today=buddy.demo_today(db), unit="학생지원팀" if office else "다른 부서", role=ROLE_LABELS.get(user["role"], "교직원"), office=office, codes=codes, digest=assistant.scrub(body.digest)[:3000])}]
+    messages = [{"role": "system", "content": part} for part in assistant.system_prompt(
+        today=buddy.demo_today(db), unit="학생지원팀" if office else "다른 부서", role=ROLE_LABELS.get(user["role"], "교직원"), office=office, codes=codes,
+        digest=assistant.scrub(body.digest, 9000))]
     messages += [{"role": turn.role, "content": assistant.scrub(turn.text)} for turn in body.history]
     messages.append({"role": "user", "content": assistant.scrub(body.message)})
-    tools, blocks, suggest, said = assistant.tool_specs(office), [], [], ""
+    tools, blocks, suggest, said, trace = assistant.tool_specs(office), [], [], "", []
     for _ in range(MAX_ROUNDS):
-        reply = openai.chat(messages, tools)
+        reply = llm.chat(messages, tools)
         calls = reply.get("tool_calls") or []
         if not calls:
-            return {"text": (reply.get("content") or said or "답을 만들지 못했어요.").strip(), "blocks": blocks, "suggestions": suggest}
-        messages.append({"role": "assistant", "content": reply.get("content"), "tool_calls": calls})
+            return {"text": (reply.get("content") or said or "답을 만들지 못했어요.").strip(), "blocks": blocks, "suggestions": suggest, "trace": "\n".join(trace)[:2800]}
+        messages.append({key: reply.get(key) for key in ("role", "content", "tool_calls", "_claude") if key in reply} | {"role": "assistant"})
         for item in calls:
             try:
                 args = json.loads(item["function"]["arguments"] or "{}")
@@ -305,10 +387,12 @@ def with_model(db: sqlite3.Connection, user: sqlite3.Row, body: Ask, office: boo
                 args = {}
             result = call(db, user, item.get("function", {}).get("name", ""), args, office)
             blocks += result["blocks"]
+            # What was called and what came back (counts only), so the next turn knows this answer stood on a function.
+            trace.append(f"{item.get('function', {}).get('name', '')}({json.dumps(args, ensure_ascii=False)[:300]}) → {json.dumps(result['model'], ensure_ascii=False)[:1200]}")
             suggest, said = result["suggest"], result["say"]
             # Only the counts and totals go back to the model; the rows stay between the server and the screen.
             messages.append({"role": "tool", "tool_call_id": item.get("id", ""), "content": json.dumps(result["model"], ensure_ascii=False)})
-    return {"text": said or "여기까지 준비했어요.", "blocks": blocks, "suggestions": suggest}
+    return {"text": said or "여기까지 준비했어요.", "blocks": blocks, "suggestions": suggest, "trace": "\n".join(trace)[:2800]}
 
 
 @router.post("")
@@ -318,10 +402,10 @@ def ask(body: Ask, db: Db, user: User):
         raise ApiError(403, "ASSISTANT_NOT_ALLOWED", "교직원 계정만 쓸 수 있습니다.")
     office = user["role"] in reads.READ_ROLES
     note = ""
-    if openai.configured():
+    if llm.configured():
         try:
-            return {"handled": True, "source": "openai", "model": Settings().openai_model, **with_model(db, user, body, office)}
-        except openai.ModelError:
+            return {"handled": True, "source": llm.provider(), "model": llm.model(), **with_model(db, user, body, office)}
+        except llm.ModelError:
             note = "AI 연결 실패. "
     routed = assistant.route(body.message) if office else None
     if routed is None:
@@ -378,5 +462,5 @@ def send(body: Send, db: Db, user: User):
 def status(user: User):
     """Whether a model is connected, and the questions offered as one-press prompts for this seat."""
     office = user["role"] in reads.READ_ROLES
-    return {"mode": "openai" if openai.configured() else "local", "model": Settings().openai_model if openai.configured() else None,
+    return {"mode": llm.provider() or "local", "model": llm.model(),
             "prompts": OFFICE_PROMPTS if office else COMMON_PROMPTS, "card_prompts": CARD_PROMPTS if office else []}

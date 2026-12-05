@@ -209,7 +209,7 @@ def test_today_lists_counts_without_names(client):
     assert client.get("/api/v1/buddy/today", headers={"X-Portal-User": "U-DORM"}).status_code == 403
     body = client.get("/api/v1/buddy/today", headers=OFFICER)
     items = {item["key"]: item for item in body.json()["items"]}
-    assert len(items) == 7 and all(item["action"] and item["tone"] in ("must", "ready", "done") for item in items.values())
+    assert len(items) == 8 and all(item["action"] and item["tone"] in ("must", "ready", "done") for item in items.values())
     assert items["tie"]["tone"] == "must" and "2명 중 1명" in items["tie"]["note"] and "13건" in items["roster"]["note"]
     assert items["deadline"]["value"] == "4일 남음" and "결재 중" in items["deadline"]["note"]
     assert [item["tone"] for item in body.json()["items"]] == sorted((item["tone"] for item in items.values()), key=["must", "ready", "done"].index)

@@ -307,7 +307,7 @@ def missing_accounts(db: Db, user: Office):
 
 
 # ------------------------------------------------------------------ drafts made from live portal data
-DraftKind = Literal["roster-return", "account-office", "account-student", "recheck-student", "deadline-request"]
+DraftKind = Literal["roster-return", "account-office", "account-student", "recheck-student", "deadline-request", "allocation-brief"]
 DraftRef = Annotated[str, Query(min_length=1, max_length=80)]
 
 
@@ -315,6 +315,9 @@ def make_draft(db: sqlite3.Connection, user: sqlite3.Row, kind: str, ref: str, *
                keep: set[int] | None = None) -> dict:
     """The draft as the portal's data stands now. Each kind reads what it needs through the link layer."""
     term = reads.current_term(db)
+    if kind == "allocation-brief":
+        from app.routers.allocation import brief_draft  # that module builds on this one
+        return brief_draft(db, user, ref)
     if kind == "roster-return":
         documents = [doc for doc in reads.received_documents(db, user["id"], unit_id=user["unit_id"]) if doc["kind"] == "ROSTER"]
         doc = next((item for item in documents if item["doc_no"] == ref), None)
@@ -463,7 +466,8 @@ def today(db: Db, user: Office):
     else:
         add("deadline", "지급 기한", "여유 있음", "7일 안 기한 없음", "done", "보기")
 
-    regional_sent = next((item for item in sent if item["kind"] == "AWARD_ROSTER" and not item["doc_no"] and item["status"] != "RETURNED"), None)
+    regional_sent = next((item for item in sent if item["kind"] == "AWARD_ROSTER" and item["code"] == REGIONAL_CODE and not item["doc_no"]
+                          and item["status"] != "RETURNED"), None)
     if regional_sent:
         add("tie", "지역인재 대상자 선별", f"{regional_sent['row_count']}명", "보냄", "done", "보기")
     else:
@@ -525,6 +529,11 @@ def today(db: Db, user: Office):
     else:
         add("accounts", "계좌 미입력", "없음", "없음", "done", "보기")
 
+    from app.routers.allocation import today_lines  # that module builds on this one
+    for fund in today_lines(db, user):
+        add("allocation", fund["label"], fund["value"], fund["note"], fund["tone"], fund["action"], fund["due"])
+        items[-1]["ref"] = fund["ref"]
+
     items.sort(key=lambda item: TONES[item["tone"]])
     states = [item["status"] for item in sent]
     return {"today": demo_today(db), "term": reads.current_term(db), "items": items,
@@ -532,11 +541,12 @@ def today(db: Db, user: Office):
                       "recent": [{"title": item["title"], "status": item["status"], "row_count": item["row_count"]} for item in sent[:6]]}}
 
 
-GROUPS = {"deadline": "지급", "voucher": "지급", "recheck": "지급", "accounts": "지급", "tie": "대상자", "roster": "대상자", "semester": "설정"}
+GROUPS = {"deadline": "지급", "voucher": "지급", "recheck": "지급", "accounts": "지급", "tie": "대상자", "roster": "대상자", "semester": "설정",
+          "allocation": "대상자"}
 WORKS = {"tie": "work-seed-regional", "roster": "work-seed-roster", "voucher": "work-seed-voucher", "accounts": "work-seed-accounts",
          "semester": "work-seed-semester"}
 VIEWS = {"deadline": "deadlines", "tie": "regional", "roster": "roster", "recheck": "recheck", "voucher": "voucher",
-         "semester": "semester", "accounts": "accounts"}
+         "semester": "semester", "accounts": "accounts", "allocation": "allocation"}
 
 
 # ------------------------------------------------------------------ BUDDY's own workspace records

@@ -7,6 +7,7 @@ import type { ActionPlan } from './core/planner.ts';
 import { DEFAULT_SETTINGS, type AuditEvent, type CalendarEvent, type Folder, type RoleCode, type Settings, type TaskCard, type Work } from './core/types.ts';
 import type { DocRecord } from './documents.ts';
 import { createSeed } from './core/seed.ts';
+import { alive } from './core/ops.ts';
 
 const ENDPOINT = '/api/backend/buddy/workspace';
 
@@ -50,7 +51,7 @@ export async function loadWorkspace(starter = true): Promise<WorkspaceData> {
     loaded = await call<Loaded>(ENDPOINT);
   }
   const { works, tasks, events, folders, documents, plans, audit } = loaded.records;
-  return { works, tasks, events, folders, documents, plans, audit: [...audit].sort((a, b) => b.at.localeCompare(a.at)),
+  return { works: alive(works), tasks: alive(tasks), events: alive(events), folders: alive(folders), documents: alive(documents), plans, audit: [...audit].sort((a, b) => b.at.localeCompare(a.at)),
     settings: { ...DEFAULT_SETTINGS, ...loaded.settings }, role: 'SCHOLARSHIP_OFFICER' };
 }
 

@@ -45,6 +45,8 @@ export interface DocRecord {
   uploadedBy: RoleCode;
   createdAt: string;
   synthetic: boolean;
+  /** Set when the file was deleted. Kept, not shown, so the deletion can be undone. */
+  deletedAt?: string | null;
 }
 
 /** Where files land before they belong to a work. */

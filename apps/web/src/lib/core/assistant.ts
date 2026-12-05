@@ -4,6 +4,7 @@
  * It never decides, approves, pays, deletes or sends anything: those requests
  * are refused, and new work goes through the plan → approval flow.
  */
+import type { Op } from './ops.ts';
 import { addDays, diffDays, dueLabel, formatDay, parseKoreanDate } from './dates.ts';
 import { roleInfo, type ViewId } from './roles.ts';
 import type { CalendarEvent, RoleCode, TaskCard, Work } from './types.ts';
@@ -32,11 +33,17 @@ export interface CardSpec {
 
 /** Things the assistant puts on the screen next to its sentence. Rows with names come from our own API, never from a model. */
 export type AnswerBlock =
-  | { type: 'todo'; items: { key: string; view: string; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string }[] }
+  | { type: 'todo'; items: { key: string; view: string; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string; ref?: string }[] }
   | { type: 'table'; title: string; columns: string[]; rows: (string | number)[][]; total: number; money_column: number | null }
   | { type: 'action'; kind: 'open'; view: string; label: string }
+  | { type: 'action'; kind: 'tool'; ref: string; label: string }
+  /** Workspace changes the assistant asked for (from the server), and what came of them once run (made here). */
+  | { type: 'ops'; ops: Op[] }
+  | { type: 'take_notice'; doc_no: string }
+  | { type: 'done'; lines: string[]; failed: string[]; undoId: string | null }
   | { type: 'action'; kind: 'send'; job: string; label: string; title: string; summary: string; note: string }
-  | { type: 'plan'; spec: CardSpec };
+  | { type: 'plan'; spec: CardSpec }
+  | { type: 'brief'; source: 'ai' | 'rules'; model: string | null; conditions: { label: string; value: string; quote: string }[]; ignored: string[] };
 
 export interface Answer {
   intent: 'refuse' | 'unavailable' | 'plan' | 'list' | 'summary' | 'help';

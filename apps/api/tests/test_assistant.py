@@ -46,7 +46,7 @@ def block(reply, kind):
 def test_without_a_key_the_rules_answer_the_common_questions(client):
     assert client.get(f"{URL}/status", headers=OFFICER).json()["mode"] == "local"
     todo = ask(client, "지금 내가 해야할 처리 남은게 뭐가 있어?").json()
-    assert todo["handled"] and todo["source"] == "local" and len(block(todo, "todo")["items"]) == 7 and "가장 급한 건" in todo["text"]
+    assert todo["handled"] and todo["source"] == "local" and len(block(todo, "todo")["items"]) == 8 and "가장 급한 건" in todo["text"]
     assert "지급 기한" in ask(client, "가장 급한 처리업무가 뭐야?").json()["text"]
     over = ask(client, "등록금 범위 넘은 사람 조회").json()
     assert "3명" in over["text"] and "1,525,000원" in over["text"] and block(over, "table")["total"] == 3
@@ -130,8 +130,63 @@ def test_a_model_sees_counts_only_and_names_stay_on_the_screen(client, monkeypat
     script[0] = {"content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_todo", "arguments": "{}"}}]}
     script[1] = {"content": "그 기능은 쓸 수 없어요."}
     other = ask(client, "장학 현황 알려줘", OTHER).json()
-    assert other["blocks"] == [] and "코드" not in sent[0][0]["content"]
-    assert [tool["function"]["name"] for tool in assistant.tool_specs(False)] == ["design_work_card"]
+    assert other["blocks"] == [] and not any("장학금 코드:" in message["content"] for message in sent[0] if message["role"] == "system")
+    assert [tool["function"]["name"] for tool in assistant.tool_specs(False)] == ["design_work_card", "change_workspace", "open_screen"]
+
+
+def test_the_assistant_changes_the_workspace_reads_notices_and_compares_plans_without_a_name(client, monkeypatch):
+    sent: list[list[dict]] = []
+    ops = [{"op": "add_task", "work": "W1", "title": "학과 안내문 발송", "due_date": "2026-03-25"},
+           {"op": "delete_task", "ref": "T2"}, {"op": "move_documents", "refs": ["D1", "work-999", "D2"], "to": "F3"},
+           {"op": "pay_students", "ref": "W1"}, {"op": "update_event", "ref": "E1; DROP", "date": "4월 2일"}]
+    script = [
+        {"content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_notices", "arguments": "{}"}},
+                                         {"id": "c2", "function": {"name": "make_project", "arguments": json.dumps({"doc_no": "발전협력사무국-2026-0002"})}},
+                                         {"id": "c3", "function": {"name": "get_allocation", "arguments": json.dumps({"criteria": "2구간 이하 신입생만 50만원씩"})}},
+                                         {"id": "c4", "function": {"name": "change_workspace", "arguments": json.dumps({"ops": ops})}},
+                                         {"id": "c5", "function": {"name": "open_screen", "arguments": json.dumps({"view": "allocation"})}}]},
+        {"content": "했어요."},
+    ]
+
+    def fake(messages, tools):
+        sent.append(json.loads(json.dumps(messages)))
+        return script[len(sent) - 1]
+
+    monkeypatch.setattr(openai, "configured", lambda: True)
+    monkeypatch.setattr(openai, "chat", fake)
+    reply = ask(client, "공문 확인하고 정리해줘", digest="[업무] W1 미래드림 배분 / [할 일] T2 심의 / [문서] D1 공문.pdf (F3)").json()
+    kinds = [item["type"] for item in reply["blocks"]]
+    assert kinds == ["take_notice", "action", "ops", "action"]
+    # only known operations with tags that look like tags reach the screen; the rest is dropped
+    assert reply["blocks"][2]["ops"] == [
+        {"op": "add_task", "work": "W1", "title": "학과 안내문 발송", "due_date": "2026-03-25"}, {"op": "delete_task", "ref": "T2"},
+        {"op": "move_documents", "to": "F3", "refs": ["D1", "D2"]}, {"op": "update_event"}]
+    assert reply["blocks"][1] == {"type": "action", "kind": "tool", "ref": "발전협력사무국-2026-0002", "label": "배분 도구 열기"}
+    results = [json.loads(message["content"]) for message in sent[-1] if message["role"] == "tool"]
+    assert results[0]["notices"][0]["doc_no"] == "발전협력사무국-2026-0002"
+    plans = results[2]["plans"]
+    assert results[2]["budget"] == 100_000_000 and results[2]["start_by"] == "2026-03-30" and plans[-1]["label"] == "직접 정한 기준"
+    assert results[2]["ignored_sentences"] and results[2]["recommended"]["label"]
+    system = [message["content"] for message in sent[0] if message["role"] == "system"]
+    assert len(system) == 2 and "change_workspace" in system[0] and "W1 미래드림 배분" in system[1] and "2026-03-16" not in system[0]
+    everything = json.dumps(sent, ensure_ascii=False)
+    names = {row[0] for row in query(client, "SELECT name FROM portal_students")}
+    numbers = {row[0] for row in query(client, "SELECT student_no FROM portal_students")}
+    assert not any(name in everything for name in names) and not any(number in everything for number in numbers)
+
+    # another unit: the workspace may be changed, the scholarship screens and fund functions may not be reached
+    sent.clear()
+    script[0] = {"content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_allocation", "arguments": "{}"}},
+                                                 {"id": "c2", "function": {"name": "open_screen", "arguments": json.dumps({"view": "recheck"})}},
+                                                 {"id": "c3", "function": {"name": "change_workspace", "arguments": json.dumps({"ops": ops[:1]})}}]}
+    other = ask(client, "정리해줘", OTHER).json()
+    assert [item["type"] for item in other["blocks"]] == ["ops"]
+
+
+def test_the_guide_the_model_reads_holds_no_student_and_no_secret():
+    guide = assistant.knowledge()
+    assert "change_workspace" in guide and "get_allocation" in guide and "사용자가 배분 도구에서 [정하기]" in guide
+    assert not assistant.NUMBER.search(guide) and "sk-" not in guide
 
 
 def test_a_failing_model_falls_back_to_the_rules(client, monkeypatch):

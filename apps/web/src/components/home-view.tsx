@@ -1,13 +1,13 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addDays, diffDays, dueLabel, formatDay, weekdayOf } from '@/lib/core/dates.ts';
 import { roleInfo, type ViewId } from '@/lib/core/roles.ts';
 import type { TaskCard } from '@/lib/core/types.ts';
 import { INBOX_FOLDER_ID } from '@/lib/documents.ts';
 import { FileGlyph } from './file-glyph';
 import { useLinked } from './linked';
-import { Icon, TaskStatusIcon } from './ui';
+import { Fold, Icon, TaskStatusIcon } from './ui';
 import { useWorkspace } from './workspace-context';
 
 /*
@@ -16,6 +16,19 @@ import { useWorkspace } from './workspace-context';
  */
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** One group of tasks under a head that opens and closes it. Only what is due now starts open. */
+function TaskGroup({ label, count, late, startOpen, children }: { label: string; count: number; late: boolean; startOpen: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <li>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`group-head tabular w-full text-left outline-none hover:bg-[var(--toss-blue-50)] focus-visible:underline ${late ? 'group-head--late' : ''}`}>
+        <Icon name="chevron" size={14} className={`text-accent transition-transform ${open ? 'rotate-90' : ''}`} />{label} <b>{count}건</b>
+      </button>
+      {open && <ul className="divide-y divide-border/70">{children}</ul>}
+    </li>
+  );
+}
 const LIMIT = 6;
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -49,7 +62,7 @@ function Figures({ items }: { items: { label: string; value: number; urgent?: bo
   );
 }
 
-type TodayItem = { key: string; view: ViewId; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string };
+type TodayItem = { key: string; view: ViewId; label: string; value: string; note: string; tone: 'must' | 'ready' | 'done'; action: string; ref?: string };
 
 /** The scholarship office's block: only what needs a person today, two lines at most. The rest is on the 장학금 screen. */
 function TodayBlock({ onOpen }: { onOpen: (view: ViewId) => void }) {
@@ -59,14 +72,14 @@ function TodayBlock({ onOpen }: { onOpen: (view: ViewId) => void }) {
   return (
     <section className="overflow-hidden ios-card">
       <ul>
-        {must.slice(0, 2).map(item => (
-          <li key={item.key} className="flex items-center gap-4 border-b border-border px-6 py-4">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{item.label} <span className="tabular">{item.value}</span></span><span className="block truncate text-sm text-muted">{item.note}</span></span>
-            <button type="button" onClick={() => onOpen(item.view)} className="act act--soft">{item.action}</button>
+        {must.slice(0, 2).map((item, index) => (
+          <li key={`${item.key}${item.ref ?? ''}`} className="flex items-center gap-4 border-b border-[var(--line)] px-6 py-4">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-semibold">{item.label} <span className="tabular">{item.value}</span></span><span className="block truncate text-xs text-muted">{item.note}</span></span>
+            <button type="button" onClick={() => onOpen(item.view)} className={`act ${index === 0 ? 'act--primary' : 'act--soft'}`}>{item.action}</button>
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => onOpen('scholarship')} className="flex w-full items-center justify-center gap-1 px-6 py-3 text-sm text-muted outline-none hover:text-foreground focus-visible:underline">
+      <button type="button" onClick={() => onOpen('scholarship')} className="flex w-full items-center justify-center gap-1 px-6 py-3 text-sm font-semibold text-accent outline-none hover:bg-[var(--toss-blue-50)] focus-visible:underline">
         장학금 할 일 {data.items.filter(item => item.tone !== 'done').length}건 모두 보기<Icon name="chevron" size={14} />
       </button>
     </section>
@@ -106,19 +119,16 @@ export function HomeView() {
       </li>
     );
   };
-  const group = (label: string, tasks: TaskCard[]) => tasks.length > 0 && (
-    <li key={label}>
-      <p className={`group-head tabular ${label.includes('지난') ? 'group-head--late' : ''}`}>{label} <b>{tasks.length}건</b></p>
-      <ul className="divide-y divide-border/70">{tasks.slice(0, LIMIT).map(taskRow)}</ul>
-    </li>
+  const group = (label: string, tasks: TaskCard[], startOpen = false) => tasks.length > 0 && (
+    <TaskGroup key={label} label={label} count={tasks.length} late={label.includes('지난')} startOpen={startOpen}>{tasks.slice(0, LIMIT).map(taskRow)}</TaskGroup>
   );
 
   if (!views.includes('tasks')) return <p className="py-10 text-center text-sm text-muted">이 역할에서 볼 수 있는 홈 내용이 없어요</p>;
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <p className="text-sm text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
+      <div className="border-b-2 border-foreground pb-4">
+        <p className="text-xs text-muted">{today.slice(0, 4)}년 {formatDay(today)}</p>
         <h1 className="mt-0.5 ios-title">오늘</h1>
       </div>
 
@@ -144,8 +154,8 @@ export function HomeView() {
           <Section title="내 할 일" action={<More label="업무함" onPress={go('tasks')} />}>
             {mine.length ? (
               <ul>
-                {group('기한이 지난 일', overdue)}
-                {group('오늘 마감인 일', dueToday)}
+                {group('기한이 지난 일', overdue, true)}
+                {group('오늘 마감인 일', dueToday, true)}
                 {group('이번 주에 마감인 일', thisWeek)}
                 {group('그 뒤에 할 일', later.slice(0, 4))}
               </ul>
@@ -156,7 +166,7 @@ export function HomeView() {
             <Section title="다가오는 일정" action={<More label="캘린더" onPress={go('calendar')} />}>
               {upcoming.length ? (
                 <ul className="divide-y divide-border/70">
-                  {upcoming.slice(0, 4).map(event => (
+                  {upcoming.slice(0, 3).map(event => (
                     <li key={event.id}>
                       <button type="button" onClick={() => { if (event.workId) { setView('tasks'); openWork(event.workId); } else setView('calendar'); }} className="flex min-h-14 w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat">
                         <span className={`tabular grid size-10 shrink-0 place-items-center rounded-xl text-center leading-none ${event.date === today ? 'bg-accent text-accent-foreground' : 'bg-block'}`}>
@@ -175,8 +185,8 @@ export function HomeView() {
             </Section>
 
             {views.includes('documents') && (
-              <Section title="최근 문서" action={<More label="문서" onPress={go('documents')} />}>
-                <ul className="divide-y divide-border/70">
+              <Fold label={`최근 문서 ${recent.length}건`}>
+                <ul className="-mx-5 -my-4 divide-y divide-border/70">
                   {recent.map(document => (
                     <li key={document.id}>
                       <button type="button" onClick={() => openInDocuments({ documentId: document.id })} className="flex min-h-12 w-full items-center gap-3 px-4 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat">
@@ -188,7 +198,7 @@ export function HomeView() {
                   ))}
                   {!recent.length && <li className="px-5 py-8 text-sm text-muted">문서가 없어요</li>}
                 </ul>
-              </Section>
+              </Fold>
             )}
           </div>
         </div>

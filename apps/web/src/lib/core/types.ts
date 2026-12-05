@@ -28,6 +28,11 @@ export interface Requirement { id: string; text: string; done: boolean }
 /** A field the user added to a work card. */
 export interface CustomField { id: string; label: string; value: string }
 
+/** What a received notice said when the work was made from it: each value with the sentence it came from. */
+export interface WorkBrief { docNo: string | null; source: 'ai' | 'rules'; conditions: { label: string; value: string; quote: string }[]; ignored: string[] }
+/** A calculator that belongs to this work. `ref` says which notice it works on. */
+export interface WorkTool { id: 'allocation'; ref: string }
+
 export interface Work {
   id: string;
   title: string;
@@ -50,6 +55,10 @@ export interface Work {
   /** Code in the invite link. It only resolves inside this browser's data. */
   inviteCode: string;
   source: 'ai' | 'manual' | 'seed';
+  brief?: WorkBrief | null;
+  tool?: WorkTool | null;
+  /** Set when the work was deleted. A deleted record is kept but not shown, so the deletion can be undone. */
+  deletedAt?: string | null;
 }
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
@@ -64,6 +73,7 @@ export interface TaskCard {
   source: 'plan' | 'manual' | 'system';
   createdAt: string;
   doneAt: string | null;
+  deletedAt?: string | null;
 }
 
 export type EventKind = 'deadline' | 'meeting' | 'milestone';
@@ -78,6 +88,7 @@ export interface CalendarEvent {
   time: string | null;
   kind: EventKind;
   createdAt: string;
+  deletedAt?: string | null;
 }
 
 export interface Folder {
@@ -86,6 +97,7 @@ export interface Folder {
   parentId: string | null;
   workId: string | null;
   createdAt: string;
+  deletedAt?: string | null;
 }
 
 export interface AuditEvent {

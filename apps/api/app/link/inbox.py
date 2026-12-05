@@ -23,6 +23,7 @@ MAX_ROWS = 5000
 def summary(item: sqlite3.Row) -> dict:
     return {"id": item["id"], "kind": item["kind"], "title": item["title"], "file_name": item["file_name"],
             "doc_no": json.loads(item["payload"]).get("doc_no"), "section": json.loads(item["payload"]).get("section"),
+            "code": json.loads(item["payload"]).get("scholarship_code"),
             "row_count": item["row_count"], "total_amount": item["total_amount"], "status": item["status"],
             "created_at": item["created_at"], "note": item["note"]}
 

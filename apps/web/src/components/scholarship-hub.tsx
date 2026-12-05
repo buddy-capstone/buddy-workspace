@@ -16,12 +16,12 @@ import { useWorkspace } from './workspace-context';
  */
 
 type Tone = 'must' | 'ready' | 'done';
-type Item = { key: string; view: ViewId; label: string; value: string; note: string; tone: Tone; action: string; group: string; due: string | null; days_left: number | null };
+type Item = { key: string; view: ViewId; label: string; value: string; note: string; tone: Tone; action: string; group: string; due: string | null; days_left: number | null; ref?: string };
 type Sent = { title: string; status: 'PENDING' | 'IMPORTED' | 'RETURNED'; row_count: number };
 type Board = { today: string; items: Item[]; inbox: { pending: number; imported: number; returned: number; recent: Sent[] } };
 type Mode = 'due' | 'kind';
 
-const ICONS: Record<string, IconName> = { tie: 'flag', roster: 'users', deadline: 'clock', recheck: 'refresh', accounts: 'user', semester: 'tag', voucher: 'file' };
+const ICONS: Record<string, IconName> = { tie: 'flag', roster: 'users', deadline: 'clock', recheck: 'refresh', accounts: 'user', semester: 'tag', voucher: 'file', allocation: 'database' };
 const SENT: Record<Sent['status'], { label: string; tone: 'wait' | 'done' | 'check' }> = { PENDING: { label: '포털 대기', tone: 'wait' }, IMPORTED: { label: '완료', tone: 'done' }, RETURNED: { label: '반려', tone: 'check' } };
 const KINDS = ['지급', '대상자', '설정'];
 const dday = (days: number | null) => (days === null ? '-' : days < 0 ? `${-days}일 지남` : days === 0 ? '오늘' : `D-${days}`);
@@ -29,7 +29,8 @@ const soon = (item: Item) => (item.days_left === null ? 9999 : item.days_left);
 const hot = (item: Item) => item.days_left !== null && item.days_left <= 3;
 
 export function ScholarshipHub() {
-  const { setView } = useWorkspace();
+  const { setView, openTool } = useWorkspace();
+  const go = (item: Item) => (item.ref ? openTool(item.ref) : setView(item.view));
   const { data, problem, reload, syncedAt } = useLinked<Board>('/api/backend/buddy/today');
   const [mode, setMode] = useState<Mode>('due');
 
@@ -50,12 +51,12 @@ export function ScholarshipHub() {
   return (
     <div className="mx-auto max-w-[1440px]">
       <h1 className="ios-title">장학금</h1>
-      <p className="mt-1 text-[15px] text-muted">
+      <p className="mt-1 border-b-2 border-foreground pb-5 text-[15px] text-muted">
         <span className="tabular font-semibold text-foreground">남은 일 {open.length}건</span><span className="mx-1.5">·</span>
         <span className="font-semibold text-danger">확인 {must}건</span><span className="mx-1.5">·</span><span className="font-semibold text-accent">대기 {open.length - must}건</span>
         {done.length > 0 && <><span className="mx-1.5">·</span><span className="font-semibold text-[var(--success)]">끝남 {done.length}건</span></>}
       </p>
-      <div className="mt-4 border-t border-[var(--line)] pt-4"><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>
+      <div className="mt-5"><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="overflow-hidden ios-card">
@@ -66,7 +67,7 @@ export function ScholarshipHub() {
               <h2 className={`group-head tabular ${section.late ? 'group-head--late' : ''}`}>{section.title} <b>{section.items.length}건</b></h2>
               <ul>
                 {section.items.map(item => (
-                  <li key={item.key} className="flex items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0">
+                  <li key={`${item.key}${item.ref ?? ''}`} className="flex items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0">
                     <span className="flex min-w-0 flex-1 items-center gap-3">
                       <Icon name={ICONS[item.key] ?? 'check'} size={18} className="hidden text-muted sm:block" />
                       <span className="min-w-0">
@@ -78,7 +79,7 @@ export function ScholarshipHub() {
                     <span className={`tabular w-16 shrink-0 text-right text-[13px] font-semibold ${hot(item) ? 'text-danger' : 'text-muted'}`}>{dday(item.days_left)}</span>
                     <span className="flex w-20 shrink-0 justify-center"><Badge tone={item.tone === 'must' ? 'check' : 'wait'}>{item.tone === 'must' ? '확인 필요' : '대기'}</Badge></span>
                     <span className="flex w-32 shrink-0 justify-end">
-                      <button type="button" onClick={() => setView(item.view)} className={`act act--sm ${item.tone === 'must' ? 'act--soft' : 'act--grey'}`}>{item.action}</button>
+                      <button type="button" onClick={() => go(item)} className={`act act--sm ${item.tone === 'must' ? 'act--soft' : 'act--grey'}`}>{item.action}</button>
                     </span>
                   </li>
                 ))}
@@ -99,7 +100,7 @@ export function ScholarshipHub() {
                 <p className="mt-2 text-[17px] font-semibold leading-snug">{first.label}</p>
                 <p className="tabular mt-0.5 text-[22px] font-semibold text-danger">{first.value}</p>
                 <p className="mt-0.5 text-[13px] text-muted">{first.group} · {first.note}</p>
-                <button type="button" onClick={() => setView(first.view)} className="act act--wide act--primary mt-4">{first.action}</button>
+                <button type="button" onClick={() => go(first)} className="act act--wide act--primary mt-4">{first.action}</button>
               </>
             ) : <p className="mt-2 text-sm text-muted">없음</p>}
           </section>
@@ -126,8 +127,8 @@ export function ScholarshipHub() {
               <h2 className="border-b border-border px-5 py-3 text-[13px] font-semibold">끝난 일</h2>
               <ul>
                 {done.map(item => (
-                  <li key={item.key} className="border-b border-border last:border-b-0">
-                    <button type="button" onClick={() => setView(item.view)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[13px] outline-none hover:bg-block focus-visible:bg-block">
+                  <li key={`${item.key}${item.ref ?? ''}`} className="border-b border-border last:border-b-0">
+                    <button type="button" onClick={() => go(item)} className="flex w-full items-center gap-2 px-5 py-2 text-left text-[13px] outline-none hover:bg-block focus-visible:bg-block">
                       <span className="min-w-0 flex-1 truncate">{item.label}</span><Badge tone={item.note === '포털 대기' ? 'wait' : 'done'}>{item.note}</Badge>
                     </button>
                   </li>

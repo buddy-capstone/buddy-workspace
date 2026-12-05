@@ -10,7 +10,7 @@ Amounts are integer KRW. Dates are ``YYYY-MM-DD`` text, timestamps are ISO 8601
 text. Everything here is synthetic.
 """
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -226,13 +226,15 @@ CREATE TABLE portal_edocs (
   doc_no          TEXT PRIMARY KEY,
   title           TEXT NOT NULL,
   kind            TEXT NOT NULL CHECK (kind IN (
-    'PAYMENT_BASIS', 'ROSTER', 'COMPLETION_LIST', 'NEW_SCHOLARSHIP', 'REORG_NOTICE', 'BUDGET_NOTICE', 'RAW_DATA')),
+    'PAYMENT_BASIS', 'ROSTER', 'COMPLETION_LIST', 'NEW_SCHOLARSHIP', 'REORG_NOTICE', 'BUDGET_NOTICE', 'RAW_DATA', 'FUND_NOTICE')),
   sender_unit_id  TEXT NOT NULL REFERENCES portal_units(id),
   receiver_unit_id TEXT NOT NULL REFERENCES portal_units(id),
   status          TEXT NOT NULL CHECK (status IN ('IN_PROGRESS', 'APPROVED')),
   dated_on        TEXT NOT NULL,
   attachment_name TEXT,
-  scholarship_hint TEXT
+  scholarship_hint TEXT,
+  -- The text of the document. Kept only for a fund notice (FUND_NOTICE), which BUDDY reads to plan an allocation.
+  body            TEXT
 );
 
 -- Rows of a list attached to a received document (nominee roster or

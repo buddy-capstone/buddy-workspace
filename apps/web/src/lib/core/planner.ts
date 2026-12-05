@@ -10,7 +10,7 @@
 import { addDays, diffDays, formatDay, parseKoreanDate } from './dates.ts';
 import { suggestFolder } from './filing.ts';
 import type { Member } from './roles.ts';
-import { DEFAULT_WORK_FIELDS, type CalendarEvent, type CustomField, type EventKind, type Folder, type RoleCode, type TaskCard, type Work, type WorkFieldKey, type WorkKind } from './types.ts';
+import { DEFAULT_WORK_FIELDS, type CalendarEvent, type CustomField, type EventKind, type Folder, type RoleCode, type TaskCard, type Work, type WorkBrief, type WorkFieldKey, type WorkKind, type WorkTool } from './types.ts';
 
 export interface PlanTask { key: string; title: string; dueDate: string | null; ownerRole: RoleCode }
 export interface PlanEvent { key: string; title: string; date: string; time: string | null; kind: EventKind }
@@ -46,6 +46,9 @@ export interface ActionPlan {
   /** 'manual' cards are typed by a person; the planner did not write them. */
   source: 'ai' | 'manual';
   status: 'draft' | 'approved' | 'discarded';
+  /** Set when the card was drawn from a received notice. */
+  brief?: WorkBrief | null;
+  tool?: WorkTool | null;
   createdAt: string;
   decidedAt: string | null;
   decidedBy: RoleCode | null;
@@ -474,6 +477,7 @@ export function applyPlan(plan: ActionPlan, now: string = new Date().toISOString
     requirements: plan.requirements.map((text, index) => ({ id: `${workId}-r${index + 1}`, text, done: false })),
     memberIds: [...new Set([ownerId, ...plan.memberIds])], ownerId, customFields: plan.customFields.filter(field => field.label.trim()),
     fields: [...plan.fields], inviteCode: hash(`${plan.id}|invite`), source: plan.source,
+    ...(plan.brief ? { brief: plan.brief } : {}), ...(plan.tool ? { tool: plan.tool } : {}),
   };
   const folders: Folder[] = [
     { id: rootId, name: title, parentId: null, workId, createdAt: now },

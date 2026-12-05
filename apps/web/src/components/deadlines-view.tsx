@@ -59,7 +59,7 @@ export function DeadlinesView() {
       <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} count={`결의 ${data.rows.length}건`} />
 
       {nearest && nearest.blockers.length > 0 && (
-        <section className="mb-4 rounded-lg bg-[var(--danger-soft)] px-5 py-4">
+        <section className="mb-4 rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-5 py-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-semibold text-danger">막힌 이유</p>

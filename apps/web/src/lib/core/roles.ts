@@ -1,6 +1,6 @@
 import type { DepartmentId, RoleCode } from './types.ts';
 
-export type ViewId = 'home' | 'assistant' | 'tasks' | 'calendar' | 'documents' | 'scholarship' | 'regional' | 'roster' | 'voucher' | 'accounts' | 'recheck' | 'deadlines' | 'semester' | 'audit' | 'settings';
+export type ViewId = 'home' | 'assistant' | 'tasks' | 'calendar' | 'documents' | 'scholarship' | 'regional' | 'roster' | 'voucher' | 'accounts' | 'recheck' | 'deadlines' | 'semester' | 'allocation' | 'audit' | 'settings';
 
 export interface RoleInfo { code: RoleCode; label: string; scope: string; views: ViewId[]; canUseAssistant: boolean }
 
@@ -9,8 +9,8 @@ export interface RoleInfo { code: RoleCode; label: string; scope: string; views:
  * or send to the portal is decided by the API from the portal account.
  */
 export const ROLES: RoleInfo[] = [
-  { code: 'SCHOLARSHIP_OFFICER', label: '장학 담당자', scope: '선별·검증·초안 준비, 포털로 보내기', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'audit', 'settings'], canUseAssistant: true },
-  { code: 'SCHOLARSHIP_MANAGER', label: '학생지원팀장', scope: '규정 확인·진행 관리', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'audit', 'settings'], canUseAssistant: true },
+  { code: 'SCHOLARSHIP_OFFICER', label: '장학 담당자', scope: '선별·검증·초안 준비, 포털로 보내기', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'allocation', 'audit', 'settings'], canUseAssistant: true },
+  { code: 'SCHOLARSHIP_MANAGER', label: '학생지원팀장', scope: '규정 확인·진행 관리', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'allocation', 'audit', 'settings'], canUseAssistant: true },
   { code: 'STAFF', label: '담당자', scope: '공통 업무 공간', views: ['home', 'assistant', 'tasks', 'calendar', 'documents', 'audit', 'settings'], canUseAssistant: true },
   { code: 'IT_ADMIN', label: '시스템 관리자', scope: '계정·접근정책 (학생 자료 열람 없음)', views: ['audit', 'settings'], canUseAssistant: false },
   { code: 'AI_SERVICE', label: 'AI 보조', scope: '분류·추출·요약·초안', views: [], canUseAssistant: false },
@@ -33,14 +33,14 @@ export interface Department { id: DepartmentId | 'unit'; label: string; modules:
  * its own tools so far; the others work with the common screens.
  */
 export const DEPARTMENTS: Department[] = [
-  { id: 'student-support', label: '학생지원팀', modules: ['scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester'] },
+  { id: 'student-support', label: '학생지원팀', modules: ['scholarship', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester', 'allocation'] },
   { id: 'international', label: '국제교류팀', modules: [] },
   { id: 'academic', label: '교무팀', modules: [] },
   { id: 'general-affairs', label: '총무팀', modules: [] },
 ];
 
 /** The scholarship jobs. They open from the one "장학금" entry instead of each having a menu line. */
-export const SCHOLARSHIP_TASKS: ViewId[] = ['regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester'];
+export const SCHOLARSHIP_TASKS: ViewId[] = ['allocation', 'regional', 'roster', 'voucher', 'accounts', 'recheck', 'deadlines', 'semester'];
 
 export const MODULE_VIEWS: ViewId[] = DEPARTMENTS.flatMap(department => department.modules);
 
