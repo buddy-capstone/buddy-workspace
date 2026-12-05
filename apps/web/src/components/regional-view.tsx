@@ -186,7 +186,7 @@ export function RegionalView() {
           ? <Button variant="primary" size="lg" isDisabled={busy} onPress={() => void run()}>{busy ? '선별 중' : '선별 실행'}</Button>
           : linkedRun && seat.canSend && !alreadySent
             ? <Button variant="primary" size="lg" isDisabled={!canExport} onPress={() => setConfirming(true)}><Icon name="send" size={16} />{canExport ? `${roster.length}명 ` : ''}포털로 보내기</Button>
-            : linkedRun && alreadySent ? <a href={INBOX_URL} target="_blank" rel="noopener" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털 연계함 열기<Icon name="chevron" size={14} /></a>
+            : linkedRun && alreadySent ? <a href={INBOX_URL} target="_blank" rel="noopener" className="act act--lg act--soft">포털 연계함 열기<Icon name="chevron" size={14} /></a>
               : !linkedRun && <Button variant="primary" size="lg" isDisabled={!canExport} onPress={exportRoster}><Icon name="download" size={16} />업로드 파일 받기</Button>}>
         {summary
           ? alreadySent ? <b>{SENT_LABELS[sent[0].status]}</b>

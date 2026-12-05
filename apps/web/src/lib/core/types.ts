@@ -73,6 +73,8 @@ export interface CalendarEvent {
   workId: string | null;
   title: string;
   date: string;
+  /** Last day of an event that runs over several days. Absent or equal to `date` for a one-day event. */
+  endDate?: string | null;
   time: string | null;
   kind: EventKind;
   createdAt: string;

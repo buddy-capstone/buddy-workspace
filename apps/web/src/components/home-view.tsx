@@ -31,18 +31,18 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 }
 
 function More({ label, onPress }: { label: string; onPress: () => void }) {
-  return <button type="button" onClick={onPress} className="flex h-8 items-center gap-1 rounded-lg px-3 text-[13px] text-muted outline-none transition-colors hover:bg-stat hover:text-accent focus-visible:ring-2 focus-visible:ring-accent">{label}<Icon name="chevron" size={14} /></button>;
+  return <button type="button" onClick={onPress} className="flex h-8 items-center gap-1 rounded-lg px-3 text-[13px] text-muted outline-none transition-colors hover:bg-stat hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent">{label}<Icon name="chevron" size={14} /></button>;
 }
 
 /** One row of numbers in a single box, split by lines. */
-function Figures({ items }: { items: { label: string; value: number; onPress: () => void }[] }) {
+function Figures({ items }: { items: { label: string; value: number; urgent?: boolean; onPress: () => void }[] }) {
   return (
     <nav aria-label="바로 가기" className="grid grid-cols-2 overflow-hidden ios-card sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {items.map(item => (
         <button key={item.label} type="button" onClick={item.onPress} aria-label={`${item.label} ${item.value}건`}
-          className="flex flex-col gap-1 border-border px-5 py-4 text-left outline-none transition-colors hover:bg-stat focus-visible:bg-stat max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(n+3)]:border-t sm:[&+&]:border-l">
-          <span className="text-xs text-muted">{item.label}</span>
-          <span className={`tabular text-[26px] font-semibold leading-none ${item.value ? 'text-accent' : 'text-muted/50'}`}>{item.value}<span className="ml-0.5 text-sm font-medium">건</span></span>
+          className="flex flex-col gap-2 border-[var(--line)] px-5 py-4 text-left outline-none transition-colors hover:bg-block focus-visible:bg-block max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(n+3)]:border-t sm:[&+&]:border-l">
+          <span className="text-[13px] text-muted">{item.label}</span>
+          <span className={`tabular text-[24px] font-semibold leading-none ${!item.value ? 'text-[var(--ios-label-3)]' : item.urgent ? 'text-danger' : 'text-foreground'}`}>{item.value}<span className="ml-0.5 text-sm font-medium">건</span></span>
         </button>
       ))}
     </nav>
@@ -62,7 +62,7 @@ function TodayBlock({ onOpen }: { onOpen: (view: ViewId) => void }) {
         {must.slice(0, 2).map(item => (
           <li key={item.key} className="flex items-center gap-4 border-b border-border px-6 py-4">
             <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{item.label} <span className="tabular">{item.value}</span></span><span className="block truncate text-sm text-muted">{item.note}</span></span>
-            <button type="button" onClick={() => onOpen(item.view)} className="h-10 shrink-0 rounded-xl border border-accent bg-surface px-4 text-sm font-semibold text-accent outline-none transition-opacity hover:bg-[var(--toss-blue-50)] focus-visible:ring-2 focus-visible:ring-accent/40">{item.action}</button>
+            <button type="button" onClick={() => onOpen(item.view)} className="act act--soft">{item.action}</button>
           </li>
         ))}
       </ul>
@@ -125,16 +125,16 @@ export function HomeView() {
       {views.includes('scholarship') && <TodayBlock onOpen={setView} />}
 
       {drafts.length > 0 && (
-        <button type="button" onClick={() => openPlan(drafts[0].id)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-accent/50 bg-stat/60 px-5 text-left text-sm outline-none transition-colors hover:bg-stat focus-visible:ring-2 focus-visible:ring-accent">
-          <Icon name="edit" size={18} className="text-accent" />
+        <button type="button" onClick={() => openPlan(drafts[0].id)} className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-[var(--line)] bg-surface px-5 text-left text-sm outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent">
+          <Icon name="edit" size={18} className="text-muted" />
           <span className="min-w-0 flex-1 truncate"><span className="font-medium">확인할 업무 카드 초안 {drafts.length}건</span><span className="ml-2 text-muted">{drafts[0].title}</span></span>
           <span className="shrink-0 text-[13px] font-medium text-accent">열기</span>
         </button>
       )}
 
       <Figures items={[
-        { label: '지난 할 일', value: overdue.length, onPress: go('tasks') },
-        { label: '오늘 마감', value: dueToday.length, onPress: go('tasks') },
+        { label: '지난 할 일', value: overdue.length, urgent: true, onPress: go('tasks') },
+        { label: '오늘 마감', value: dueToday.length, urgent: true, onPress: go('tasks') },
         { label: '2주 안 일정', value: upcoming.length, onPress: go('calendar') },
         { label: '받은 문서함', value: inbox.length, onPress: () => openInDocuments({ folderId: INBOX_FOLDER_ID }) },
       ]} />

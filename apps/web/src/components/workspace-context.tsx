@@ -6,8 +6,8 @@ import { answer, type Answer, type AnswerBlock } from '@/lib/core/assistant.ts';
 import { suggestFolder } from '@/lib/core/filing.ts';
 import { applyPlan, blankPlan, draftPlan, fileIntoFolders, planFromSpec, revisePlan, type ActionPlan } from '@/lib/core/planner.ts';
 import { MEMBERS, roleInfo, type Department, type Member, type Seat, type ViewId } from '@/lib/core/roles.ts';
-import { whoDoes, type AuditEvent, type CalendarEvent, type Folder, type RoleCode, type Settings, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
-import { INBOX_FOLDER_ID, readUpload, type DocRecord } from '@/lib/documents.ts';
+import { whoDoes, type AuditEvent, type CalendarEvent, type EventKind, type Folder, type RoleCode, type Settings, type TaskCard, type TaskStatus, type Work } from '@/lib/core/types.ts';
+import { INBOX_FOLDER_ID, readUpload, type DocKind, type DocRecord } from '@/lib/documents.ts';
 import { DEMO_DATE } from '@/lib/core/seed.ts';
 import { loadWorkspace, resetWorkspace, saveChanges, type Changes, type WorkspaceData } from '@/lib/store.ts';
 
@@ -62,7 +62,8 @@ interface WorkspaceValue {
   dismissInvite: () => void;
   addTask: (title: string, dueDate: string | null, workId: string | null) => Promise<Result>;
   setTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
-  addEvent: (title: string, date: string, time: string | null, workId: string | null) => Promise<Result>;
+  addEvent: (title: string, date: string, time: string | null, workId: string | null, options?: { endDate?: string | null; kind?: EventKind }) => Promise<Result>;
+  setDocumentKind: (id: string, kind: DocKind) => Promise<Result>;
   uploadFiles: (files: File[], target: UploadTarget) => Promise<void>;
   createFolder: (name: string, parentId: string | null) => Promise<Result>;
   renameFolder: (id: string, name: string) => Promise<Result>;
@@ -395,12 +396,25 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       await commitQuietly({ tasks: [{ ...task, status, doneAt: status === 'done' ? at : null }], audit: [audit({ action: 'task.status', targetType: 'task', targetId: id, summary: `카드 상태: ${task.status} → ${status}`, result: 'ok' }, at)] });
     };
 
-    const addEvent = (title: string, date: string, time: string | null, workId: string | null) => guarded(async () => {
+    const addEvent = (title: string, date: string, time: string | null, workId: string | null, options: { endDate?: string | null; kind?: EventKind } = {}) => guarded(async () => {
       const name = title.trim();
       if (!name || !date) return { ok: false, error: '일정 이름과 날짜를 입력해 주세요.' };
+      const endDate = options.endDate && options.endDate !== date ? options.endDate : null;
+      if (endDate && endDate < date) return { ok: false, error: '끝나는 날이 시작하는 날보다 빨라요.' };
       const at = now();
-      const event: CalendarEvent = { id: `event-${Date.parse(at)}-${Math.random().toString(36).slice(2, 6)}`, workId, title: name.slice(0, 80), date, time, kind: 'milestone', createdAt: at };
-      await commit({ events: [event], audit: [audit({ action: 'event.create', targetType: 'event', targetId: event.id, summary: '일정 추가', result: 'ok' }, at)] });
+      const event: CalendarEvent = { id: `event-${Date.parse(at)}-${Math.random().toString(36).slice(2, 6)}`, workId, title: name.slice(0, 80), date, endDate, time: endDate ? null : time, kind: options.kind ?? 'milestone', createdAt: at };
+      await commit({ events: [event], audit: [audit({ action: 'event.create', targetType: 'event', targetId: event.id, summary: endDate ? '기간 일정 추가' : '일정 추가', result: 'ok' }, at)] });
+      return { ok: true };
+    });
+
+    /** A person corrects the kind the rules gave a file; every version follows. */
+    const setDocumentKind = (id: string, kind: DocKind) => guarded(async () => {
+      const document = data.documents.find(item => item.id === id);
+      if (!document) return { ok: false, error: '문서를 찾지 못했어요.' };
+      if (document.kind === kind) return { ok: true };
+      const at = now();
+      const versions = data.documents.filter(item => item.name === document.name && item.folderId === document.folderId);
+      await commit({ documents: versions.map(item => ({ ...item, kind, classification: { confidence: 1, reason: '사용자가 지정' } })), audit: [audit({ action: 'document.kind', targetType: 'document', targetId: id, summary: '문서 종류 바꾸기', result: 'ok' }, at)] });
       return { ok: true };
     });
 
@@ -517,7 +531,7 @@ export function WorkspaceProvider({ seat, signOut, children, fallback }: { seat:
       openPlan: (id: string) => { setManualDraft(null); setPlanId(id); }, closePlan: () => { setManualDraft(null); setPlanId(null); },
       editPlan, attachToPlan, approvePlan, discardPlan, updateWork, joinWork,
       dismissInvite: () => { setInviteCode(null); window.history.replaceState(null, '', `#/${view}`); },
-      addTask, setTaskStatus, addEvent, uploadFiles, createFolder, renameFolder, renameDocument, moveDocuments, logDownload,
+      addTask, setTaskStatus, addEvent, setDocumentKind, uploadFiles, createFolder, renameFolder, renameDocument, moveDocuments, logDownload,
       updateSettings, reset,
     };
   }, [data, today, role, seat, signOut, view, openWorkId, manualDraft, planId, commandOpen, chat, inviteCode, docTarget, audit, commit, commitQuietly, commitNow, guarded]);

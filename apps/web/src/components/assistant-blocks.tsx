@@ -36,7 +36,7 @@ function Block({ block }: { block: AnswerBlock }) {
               <span className="block truncate text-xs text-muted">{item.note}</span>
             </span>
             <button type="button" onClick={() => open(item.view)}
-              className={`h-8 shrink-0 rounded-lg px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${item.tone === 'must' ? 'border border-accent bg-surface text-accent' : 'border border-[#b6d3fb] bg-surface text-accent'}`}>{item.action}</button>
+              className={`act act--sm ${item.tone === 'must' ? 'act--soft' : 'act--grey'}`}>{item.action}</button>
           </li>
         ))}
       </ul>
@@ -45,7 +45,7 @@ function Block({ block }: { block: AnswerBlock }) {
   if (block.type === 'table') return <Table block={block} />;
   if (block.type === 'action' && block.kind === 'open') {
     return (
-      <button type="button" onClick={() => open(block.view)} className="flex h-10 items-center gap-1.5 rounded-xl border border-[#b6d3fb] bg-surface px-4 text-sm font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+      <button type="button" onClick={() => open(block.view)} className="act act--soft">
         {block.label}<Icon name="chevron" size={14} />
       </button>
     );
@@ -111,7 +111,7 @@ function SendCard({ block }: { block: Extract<AnswerBlock, { type: 'action'; kin
         <p className="mt-3 flex items-center gap-2 text-sm font-medium text-accent"><Icon name="check" size={16} />{message}
           <a href={portalLink('BUDDY 연계함')} target="_blank" rel="noreferrer" className="ml-auto shrink-0 underline-offset-2 outline-none hover:underline focus-visible:underline">포털 연계함 열기</a></p>
       ) : (
-        <button type="button" disabled={state === 'busy'} onClick={send} className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-accent bg-surface text-[15px] font-semibold text-accent outline-none transition-opacity hover:bg-[var(--toss-blue-50)] focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60">
+        <button type="button" disabled={state === 'busy'} onClick={send} className="act act--lg act--wide act--primary mt-3">
           <Icon name="send" size={16} />{state === 'busy' ? '보내는 중' : block.label}
         </button>
       )}

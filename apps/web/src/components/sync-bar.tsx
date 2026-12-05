@@ -22,10 +22,9 @@ export function SyncBar({ at, failed, onRefresh, count }: { at: number | null; f
   return (
     <div className="sync-bar">
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${failed ? 'bg-danger' : 'bg-success'}`} />
-      <span className={failed ? 'font-medium text-danger' : ''}>{failed ? '포털 연결 안 됨' : '포털 연동'}</span>
-      {at !== null && <span className="tabular">· {CLOCK.format(at)} 조회{count ? ` · ${count}` : ''}</span>}
-      <button type="button" disabled={busy} onClick={() => void refresh()}
-        className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-[#d1d6db] bg-surface px-3 text-[13px] font-semibold text-foreground outline-none transition-colors hover:bg-block focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60">
+      <span className={`font-medium ${failed ? 'text-danger' : 'text-foreground'}`}>{failed ? '포털 연결 안 됨' : '포털 연동'}</span>
+      {at !== null && <span className="tabular">{CLOCK.format(at)} 조회{count ? ` · ${count}` : ''}</span>}
+      <button type="button" disabled={busy} onClick={() => void refresh()} className="act act--sm act--grey ml-auto">
         <Icon name="refresh" size={14} className={busy ? 'animate-spin' : ''} />{busy ? '조회 중' : '조회'}
       </button>
     </div>

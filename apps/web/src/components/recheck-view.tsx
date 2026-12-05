@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from 'react';
+import { Button } from '@heroui/react';
 import { Empty, Hero, Icon, ListHead, won } from './ui';
+import { DraftPanel } from './draft-panel';
 import { portalLink, useLinked } from './linked';
 import { SyncBar } from './sync-bar';
 
@@ -22,6 +24,7 @@ type Rechecked = { rows: Row[]; resolved: string[]; total_excess: number; term: 
 export function RecheckView() {
   const { data, problem, reload, syncedAt } = useLinked<Rechecked>('/api/backend/buddy/recheck');
   const [open, setOpen] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState<string | null>(null);
   if (!data) return problem ? <Empty icon="warning">{problem}</Empty> : <p className="py-16 text-center text-sm text-muted">불러오는 중</p>;
 
   if (!data.rows.length) return <div className="mx-auto max-w-[1440px]"><Hero title="재처리" value="없음" /><SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} /></div>;
@@ -29,7 +32,7 @@ export function RecheckView() {
   return (
     <div className="mx-auto max-w-[1440px]">
       <Hero label="장학금 회수" title="재처리" value={won(data.total_excess)}
-        aside={<a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-accent bg-surface px-5 text-[15px] font-semibold text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40">포털에서 처리하기<Icon name="chevron" size={14} /></a>}>
+        aside={<a href={portalLink('지출결의')} target="_blank" rel="noreferrer" className="act act--lg act--primary">포털에서 처리하기<Icon name="chevron" size={14} /></a>}>
         <b>{data.rows.length}명</b> · 등록금 범위 초과
       </Hero>
       <SyncBar at={syncedAt} failed={Boolean(problem)} onRefresh={reload} count={`${data.rows.length}명`} />
@@ -55,6 +58,7 @@ export function RecheckView() {
                   <div className="flex gap-4"><dt className="w-16 shrink-0 text-muted">계산</dt><dd className="tabular">{row.formula}</dd></div>
                   {row.changed && <div className="flex gap-4"><dt className="w-16 shrink-0 text-muted">바뀐 것</dt><dd className="tabular">국가장학금 {won(row.changed.before)} → {won(row.changed.after)}</dd></div>}
                   <div className="flex gap-4"><dt className="w-16 shrink-0 text-muted">내역</dt><dd>{row.awards.map(award => `${award.name} ${won(award.amount)}`).join(' · ')} · 등록금 {won(row.tuition)}</dd></div>
+                  <div className="flex gap-4"><dt className="w-16 shrink-0 text-muted">안내</dt><dd><Button size="sm" variant="secondary" onPress={() => setDrafting(row.student_no)}>회수 안내 초안</Button></dd></div>
                 </dl>
               )}
             </li>
@@ -62,6 +66,7 @@ export function RecheckView() {
         })}
         </ul>
       </div>
+      {drafting && <DraftPanel kind="recheck-student" refId={drafting} onClose={() => setDrafting(null)} />}
     </div>
   );
 }
